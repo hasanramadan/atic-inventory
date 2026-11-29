@@ -396,6 +396,15 @@
     m.materials.forEach(function (mat) { var by = useOn(mm, mat.id, its).by; Object.keys(by).forEach(function (p) { if (!by[p]) return; (use[p] = use[p] || {})[mat.id] = by[p]; }); });
     return { batches: b, use: use };
   }
-  var api = { forecast: forecast, recipeUse: recipeUse, recipeUseBy: recipeUseBy, buildModel: buildModel, productRecipes: productRecipes, avgWeekly: avgWeekly, orderEvents: orderEvents, emailHTML: emailHTML, util: { iso: iso, addDays: addDays, weekStart: weekStart, nice: nice, fmt: fmt, diffDays: diffDays } };
+  /* raw materials per section that day: { 'SEC-1': { batches: {product: n}, use: {material: qty} } } */
+  function recipeUseSec(m, day) {
+    var mm = Object.assign({}, m, { useFactor: {} }), out = {};
+    if (!(m.actualDays && m.actualDays[day])) return null;
+    var its = batchesOn(mm, day, null, { demandPct: 100, extraGM: 0 }).filter(function (x) { return x.source === 'actual'; });
+    its.forEach(function (it) { var o = out[it.section] = out[it.section] || { batches: {}, use: {} }; o.batches[it.product] = (o.batches[it.product] || 0) + it.batches; });
+    Object.keys(out).forEach(function (sec) { var sub = its.filter(function (x) { return x.section === sec; }); m.materials.forEach(function (mat) { var u = useOn(mm, mat.id, sub).total; if (u) out[sec].use[mat.id] = u; }); });
+    return out;
+  }
+  var api = { forecast: forecast, recipeUse: recipeUse, recipeUseBy: recipeUseBy, recipeUseSec: recipeUseSec, buildModel: buildModel, productRecipes: productRecipes, avgWeekly: avgWeekly, orderEvents: orderEvents, emailHTML: emailHTML, util: { iso: iso, addDays: addDays, weekStart: weekStart, nice: nice, fmt: fmt, diffDays: diffDays } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ATICEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
