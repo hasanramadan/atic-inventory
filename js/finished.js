@@ -14,9 +14,9 @@
   function nice(d) { if (!d) return ''; var p = d.split('-'); return +p[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + (p[0] !== TODAY.slice(0, 4) ? ' ' + p[0] : ''); }
   function addYears(d, y) { var t = new Date(d + 'T00:00:00Z'); t.setUTCFullYear(t.getUTCFullYear() + y); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }
   function who() { return (A.profile && (A.profile.full_name || A.profile.username)) || ''; }
-  function itemKey(l) { return l.product + '|' + l.size; }
-  function itemName(k) { var p = k.split('|'); return (NAMES[p[0]] || p[0]) + ' ' + p[1]; }
-  function cap(k) { var c = CAP[k.replace('|', '')] || {}; return { cpp: c.cpp || null, ppt: c.ppt || null, ctn: c.cpp && c.ppt ? c.cpp * c.ppt : null }; }
+  function itemKey(l) { return l.product + '|' + l.size + (l.brand && l.brand !== 'Yamama' ? '|' + l.brand : ''); }
+  function itemName(k) { var p = k.split('|'); return (p[2] ? p[2] + ' ' : '') + (NAMES[p[0]] || p[0]) + ' ' + p[1]; }
+  function cap(k) { var p = k.split('|'), c = CAP[p[0] + p[1].replace(/ml$/i, '')] || {}; return { cpp: c.cpp || null, ppt: c.ppt || null, ctn: c.cpp && c.ppt ? c.cpp * c.ppt : null }; }
 
   /* all lines: the count + runs packed after it */
   function lines() {
