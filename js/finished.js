@@ -243,7 +243,9 @@
   }
   function withSamples(picks) {
     var L = lines(), seen = {}, out = picks.map(function (p) { return { line: p.line, qty: p.qty }; });
-    picks.forEach(function (p) { var l = L.filter(function (x) { return x.id === p.line; })[0]; if (!l || seen[l.k]) return; var used = out.filter(function (q) { return q.line === l.id; }).reduce(function (t, q) { return t + q.qty; }, 0); if (l.left - used >= 1) { seen[l.k] = 1; out.push({ line: l.id, qty: 1, sample: true }); } });
+    picks.forEach(function (p) { var l = L.filter(function (x) { return x.id === p.line; })[0]; if (!l || seen[l.k]) return; var used = out.filter(function (q) { return q.line === l.id; }).reduce(function (t, q) { return t + q.qty; }, 0); var used2 = function (id) { return out.filter(function (q) { return q.line === id; }).reduce(function (t, q) { return t + q.qty; }, 0); };
+      var src = l.left - used >= 1 ? l : L.filter(function (x) { return x.k === l.k && x.left - (x.planned || 0) - used2(x.id) >= 1; }).sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; })[0];
+      if (src) { seen[l.k] = 1; out.push({ line: src.id, qty: 1, sample: true }); } });
     return out;
   }
   /* ---------- Delivery note: one printable page per truck ---------- */
