@@ -128,7 +128,9 @@
   function loadInfo(ld, L) {
     var rows = (ld.picks || []).map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0] || { lot: '?', k: '?|?' }; return { i: i, p: p, l: l, pal: p.qty / cpp(l.k) }; });
     var pal = rows.reduce(function (t, r) { return t + r.pal; }, 0), ctn = rows.reduce(function (t, r) { return t + r.p.qty; }, 0);
-    return { rows: rows, pal: pal, ctn: ctn, cap: ld.pallets || 22 };
+    var prods = {}; rows.forEach(function (r) { if (!r.p.sample) prods[r.l.k] = 1; });
+    var hasS = rows.some(function (r) { return r.p.sample; });
+    return { rows: rows, pal: pal, ctn: ctn, cap: ld.pallets || 22, samples: hasS ? 0 : Object.keys(prods).length };
   }
   function truck3d(I) {
     /* the container from the side: one block per pallet, coloured by product, in the order they are loaded */
@@ -170,9 +172,16 @@
     ls.forEach(function (ld) {
       var I = loadInfo(ld, L), open = S.load === ld.id && A.canWrite && ld.status !== 'loaded', pct = Math.min(100, I.pal / I.cap * 100);
       h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + (ld.auto ? ' <span class="chip info" style="font-size:11px;vertical-align:middle">from the lots with DN ' + esc(ld.dn) + '</span>' : '') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
-        '<div class="row" style="gap:6px">' + (A.canWrite && ld.status !== 'loaded' && ld.auto ? '<button class="btn" data-tcap="' + esc(ld.id.slice(5)) + '">Pallets in this truck: ' + ld.pallets + '</button><button class="btn primary" data-aload="' + esc(ld.id) + '">Mark loaded</button>' : '') + (A.canWrite && ld.status !== 'loaded' && !ld.auto ? (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Choose lots</button>') + '<button class="btn primary" data-lload="' + ld.id + '">Mark loaded</button><button class="btn ghost" data-ldel="' + ld.id + '" title="Delete">✕</button>' : '') + '</div></div>';
+        '<div class="row" style="gap:6px">' + (!A.canWrite ? '' : ld.status === 'loaded' ? '<button class="btn" data-unload="' + esc(ld.id) + '" title="Put these cartons back in the stock">Undo loading</button>' : ('<button class="btn" data-tedit="' + esc(ld.id) + '">Edit truck</button>' + (ld.auto ? '' : (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Add lots</button>')) + '<button class="btn primary" data-' + (ld.auto ? 'aload' : 'lload') + '="' + esc(ld.id) + '">Mark loaded</button><button class="btn ghost" data-tdel="' + esc(ld.id) + '" title="Delete this truck">Delete</button>')) + '</div></div>';
+      if (S.tedit === ld.id && A.canWrite) h += '<div class="aform" style="margin-top:10px"><input id="tDest" list="destList" value="' + esc(ld.dest || '') + '" placeholder="Destination"><input id="tDn" value="' + esc(ld.dn || '') + '" placeholder="DN"><input id="tDate" type="date" value="' + (ld.date || '') + '" title="Loading date"><input id="tPal" type="number" min="1" value="' + (ld.pallets || 22) + '" title="Pallets in a full truck"><div class="row" style="gap:6px"><button class="btn primary" id="tSave" data-id="' + esc(ld.id) + '">Save</button><button class="btn ghost" id="tX">Cancel</button><span class="small muted">Changing the DN or destination moves every lot on this truck with it.</span></div></div>';
       h += '<div class="ldbody">' + truck3d(I) + '<div class="fill"><div class="fb"><i style="width:' + pct + '%"></i></div><div><b>' + n1(I.pal) + ' of ' + I.cap + ' pallets</b> · ' + n(I.ctn) + ' cartons · ' + (I.pal >= I.cap - .01 ? '<b style="color:var(--green)">Full</b>' : n1(I.cap - I.pal) + ' pallets of space left') + '</div></div></div>';
-      h += '<div class="tablewrap" style="margin-top:10px"><table class="rec"><thead><tr><th>Product</th><th>Lot</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th class="n">Pallets</th><th></th></tr></thead><tbody>' + (I.rows.length ? I.rows.map(function (r) { return '<tr><td><span class="dot" style="background:' + (COL[r.l.k.split('|')[0]] || '#888') + '"></span>' + esc(shortName(r.l.k)) + '</td><td><b>' + esc(r.l.lot) + '</b></td><td>' + nice(r.l.prod) + '</td><td>' + nice(r.l.exp) + '</td><td class="n"><b>' + n(r.p.qty) + '</b></td><td class="n">' + n1(r.pal) + '</td><td>' + (open && !r.p.fromLot ? '<button class="btn ghost" data-pdel="' + ld.id + '|' + r.i + '" style="padding:2px 8px">✕</button>' : (r.p.fromLot ? '<span class="small muted">from the lot</span>' : '')) + '</td></tr>'; }).join('') + '<tr><td colspan="4"><b>Total</b></td><td class="n"><b>' + n(I.ctn) + '</b></td><td class="n"><b>' + n1(I.pal) + '</b></td><td></td></tr>' : '<tr><td colspan="7" class="muted">Nothing in it yet' + (A.canWrite && ld.status !== 'loaded' ? ': press Choose lots.' : '.') + '</td></tr>') + '</tbody></table></div>';
+      var canEd = A.canWrite && ld.status !== 'loaded';
+      h += '<div class="tablewrap" style="margin-top:10px"><table class="rec"><thead><tr><th>Product</th><th>Lot</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th class="n">Pallets</th><th></th></tr></thead><tbody>' + (I.rows.length ? I.rows.map(function (r) {
+        var key = ld.id + '|' + r.i, ed = S.pedit === key && canEd;
+        return '<tr' + (ed ? ' style="background:#f7f9fc"' : '') + '><td><span class="dot" style="background:' + (COL[r.l.k.split('|')[0]] || '#888') + '"></span>' + esc(shortName(r.l.k)) + '</td><td><b>' + esc(r.l.lot) + '</b></td><td>' + nice(r.l.prod) + '</td><td>' + nice(r.l.exp) + '</td>' +
+          (ed ? '<td class="n" colspan="2"><input id="pQ" type="number" min="1" value="' + r.p.qty + '" style="width:100px;padding:6px;border:1px solid #cfd8e3;border-radius:8px;text-align:right"> <span class="small muted">of ' + n(r.l.left - (r.p.fromLot ? 0 : r.l.planned - r.p.qty)) + '</span></td><td style="white-space:nowrap"><button class="mini" id="pSave" data-k="' + esc(key) + '">Save</button> <button class="mini ghosty" style="margin:0" id="pX">Cancel</button></td>'
+            : '<td class="n"><b>' + n(r.p.qty) + '</b>' + (r.p.sample ? ' <span class="small muted">sample</span>' : '') + '</td><td class="n">' + n1(r.pal) + '</td><td style="white-space:nowrap">' + (canEd ? '<button class="mini" data-ped="' + esc(key) + '">Change</button> <button class="mini" data-prm="' + esc(key) + '" style="color:#b42318;border-color:#f0c9c4">Remove</button>' : '') + (r.p.fromLot ? ' <span class="small muted">set on the lot</span>' : '') + '</td>') + '</tr>';
+      }).join('') + '<tr><td colspan="4"><b>Total</b></td><td class="n"><b>' + n(I.ctn) + '</b></td><td class="n"><b>' + n1(I.pal) + '</b></td><td></td></tr>' : '<tr><td colspan="7" class="muted">Nothing on this truck yet.</td></tr>') + '</tbody></table></div>';
       if (open) {
         var G = groupsOf(L.filter(function (l) { return l.left - l.planned > 0; }));
         h += '<div class="pick"><div class="row" style="justify-content:space-between"><b>Take cartons from these lots</b><span class="small muted">Type the cartons next to each lot (or press All), then press Add to the load. Lots already meant for ' + esc(ld.dest || 'this destination') + ' are highlighted.</span></div>' + G.map(function (g) {
@@ -232,6 +241,11 @@
     h += S.tab === 'loads' ? vLoads() : vStock();
     m.innerHTML = h; bind(); window.scrollTo(0, y);
   }
+  function withSamples(picks) {
+    var L = lines(), seen = {}, out = picks.map(function (p) { return { line: p.line, qty: p.qty }; });
+    picks.forEach(function (p) { var l = L.filter(function (x) { return x.id === p.line; })[0]; if (!l || seen[l.k]) return; var used = out.filter(function (q) { return q.line === l.id; }).reduce(function (t, q) { return t + q.qty; }, 0); if (l.left - used >= 1) { seen[l.k] = 1; out.push({ line: l.id, qty: 1, sample: true }); } });
+    return out;
+  }
   function ldOf(id) { return (F.loads || []).filter(function (x) { return x.id === id; })[0]; }
   function bind() {
     /* gentle 3D tilt of each product stage under the mouse */
@@ -270,12 +284,42 @@
       save();
     }; });
     $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
-    $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = allLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: al.picks.map(function (p) { return { line: p.line, qty: p.qty }; }), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
+    $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = allLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)\nOne sample carton per product is added to what leaves the stock.', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: withSamples(al.picks), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
+    function truckOf(id) { return allLoads(lines()).filter(function (x) { return x.id === id; })[0]; }
+    function allocsOn(t) { var out = []; Object.keys(F.alloc || {}).forEach(function (lid) { (F.alloc[lid] || []).forEach(function (x, i) { if (x.dn && tkey(x.dest, x.dn) === tkey(t.dest, t.dn)) out.push({ lid: lid, i: i, x: x }); }); }); return out; }
+    function ensureAlloc() { lines().forEach(function (l) { if (l.alloc.length && !(F.alloc || {})[l.id]) { F.alloc = F.alloc || {}; F.alloc[l.id] = l.alloc.map(function (x) { return Object.assign({}, x); }); } }); }
+    $$('[data-tedit]').forEach(function (b) { b.onclick = function () { S.tedit = b.dataset.tedit; render(); }; });
+    if ($('#tX')) $('#tX').onclick = function () { S.tedit = null; render(); };
+    if ($('#tSave')) $('#tSave').onclick = function () {
+      ensureAlloc(); var t = truckOf(this.dataset.id), nd = $('#tDest').value.trim(), ndn = $('#tDn').value.trim(), dt = $('#tDate').value || null, pal = Number($('#tPal').value) || 22;
+      allocsOn(t).forEach(function (a) { a.x.dest = nd || a.x.dest; a.x.dn = ndn; a.x.loadDate = dt; });
+      var ld = ldOf(t.id); if (ld) { ld.dest = nd; ld.dn = ndn; ld.date = dt; ld.pallets = pal; }
+      F.trucks = F.trucks || {}; F.trucks[tkey(nd || t.dest, ndn)] = { pallets: pal }; S.tedit = null; save();
+    };
+    $$('[data-tdel]').forEach(function (b) { b.onclick = function () {
+      var t = truckOf(b.dataset.tdel); if (!t) return;
+      if (!confirm('Delete the truck ' + (t.dest || '') + (t.dn ? ' DN ' + t.dn : '') + '?\nIts cartons stay in the stock' + (t.auto || t.dn ? ' and the lots keep their destination without this DN.' : '.'))) return;
+      ensureAlloc(); allocsOn(t).forEach(function (a) { a.x.dn = ''; a.x.loadDate = null; });
+      F.loads = (F.loads || []).filter(function (x) { return x.id !== t.id; }); save();
+    }; });
+    $$('[data-unload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.unload); if (!ld || !confirm('Undo the loading of ' + (ld.dest || '') + (ld.dn ? ' DN ' + ld.dn : '') + '? Its cartons go back into the stock.')) return; ld.status = 'planned'; delete ld.loadedOn; if (ld.fromDn) { F.loads = F.loads.filter(function (x) { return x !== ld; }); } save(); }; });
+    $$('[data-ped]').forEach(function (b) { b.onclick = function () { S.pedit = b.dataset.ped; render(); var i = $('#pQ'); if (i) i.select(); }; });
+    if ($('#pX')) $('#pX').onclick = function () { S.pedit = null; render(); };
+    function pickAt(k) { var p = k.split('|'), id = p.slice(0, -1).join('|'), i = +p[p.length - 1], t = truckOf(id); return { t: t, r: t && t.picks[i] }; }
+    function setPick(k, q) {
+      var o = pickAt(k); if (!o.r) return;
+      if (o.r.fromLot) { ensureAlloc(); var al = (F.alloc[o.r.line] || []).filter(function (x) { return x.dn && tkey(x.dest, x.dn) === tkey(o.t.dest, o.t.dn); })[0]; if (al) { if (q > 0) al.qty = q; else F.alloc[o.r.line] = F.alloc[o.r.line].filter(function (x) { return x !== al; }); } }
+      else { var ld = ldOf(o.t.id), j = ld ? ld.picks.findIndex(function (p) { return p.line === o.r.line && p.qty === o.r.qty; }) : -1; if (j >= 0) { if (q > 0) ld.picks[j].qty = q; else ld.picks.splice(j, 1); } }
+      S.pedit = null; save();
+    }
+    if ($('#pSave')) $('#pSave').onclick = function () { var q = Number($('#pQ').value); if (!(q > 0)) { A.toast('Type the cartons'); return; } setPick(this.dataset.k, q); };
+    if ($('#pQ')) $('#pQ').onkeydown = function (e) { if (e.key === 'Enter') $('#pSave').click(); if (e.key === 'Escape') $('#pX').click(); };
+    $$('[data-prm]').forEach(function (b) { b.onclick = function () { var o = pickAt(b.dataset.prm); if (!o.r || !confirm('Take lot ' + (lines().filter(function (l) { return l.id === o.r.line; })[0] || {}).lot + ' (' + n(o.r.qty) + ' cartons) off this truck? The cartons stay in the stock.')) return; setPick(b.dataset.prm, 0); }; });
     $$('[data-tcap]').forEach(function (b) { b.onclick = function () { var v = prompt('How many pallets fill this truck / container?', b.textContent.replace(/\D+/g, '')); if (!(Number(v) > 0)) return; F.trucks = F.trucks || {}; F.trucks[b.dataset.tcap] = { pallets: Number(v) }; save(); }; });
     if ($('#aTruck')) $('#aTruck').onchange = function () { var t = openTrucks(lines()).filter(function (x) { return tkey(x.dest, x.dn) === this.value; }, this)[0]; if (!t) return; $('#aDest').value = t.dest; $('#aDn').value = t.dn; if (t.date) $('#aDate').value = t.date; var I = loadInfo(t, lines()), l = lineOf(($('#aSave') || {}).dataset.id), sp = Math.floor((I.cap - I.pal) * cpp(l.k)); var q = $('#aQty'); if (sp > 0 && (!q.value || +q.value > sp)) q.value = Math.min(sp, Math.max(0, l.left - l.dq)); };
     $$('[data-fp]').forEach(function (b) { b.onclick = function () { S.fp = b.dataset.fp; render(); }; });
     if ($('#fd')) $('#fd').onchange = function () { S.fd = this.value; render(); };
-    $$('[data-lload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.lload), mg = allLoads(lines()).filter(function (x) { return x.id === ld.id; })[0]; if (mg) ld.picks = mg.picks.map(function (p) { return { line: p.line, qty: p.qty }; }); if (!ld.picks.length) { A.toast('Choose the lots first'); return; } var d = prompt('Loaded on which day? (YYYY-MM-DD)', TODAY); if (!d) return; ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); S.load = null; save(); }; });
+    $$('[data-lload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.lload), mg = allLoads(lines()).filter(function (x) { return x.id === ld.id; })[0], pk = (mg || ld).picks.filter(function (p) { return !p.sample; }); if (!pk.length) { A.toast('Add lots first'); return; } var d = prompt('Loaded on which day? (YYYY-MM-DD)\nOne sample carton per product is added to what leaves the stock.', TODAY); if (!d) return; ld.picks = withSamples(pk); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); S.load = null; save(); }; });
     $$('[data-ldel]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this load? The lots stay in the stock.')) return; F.loads = F.loads.filter(function (x) { return x.id !== b.dataset.ldel; }); save(); }; });
   }
 
