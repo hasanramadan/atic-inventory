@@ -72,7 +72,7 @@
       '<div class="kpi order"><span class="l">Order now</span><span class="v">' + red.length + '</span><span class="small muted">runs out before a new order can arrive</span></div>' +
       '<div class="kpi soon"><span class="l">Order soon</span><span class="v">' + amb.length + '</span><span class="small muted">within about 2 weeks of that</span></div></div>';
     if (Object.keys(C.miss).length) h += '<div class="banner note" style="margin-bottom:12px">No packaging recipe yet for: ' + Object.keys(C.miss).map(function (k) { return '<b>' + esc(k.replace(/\|/g, ' ')) + '</b> (' + n(C.miss[k]) + ' cartons)'; }).join(', ') + '. Those cartons are not taken off.</div>';
-    if (A.canWrite) h += adjPanel(R);
+    if (A.canWrite) h += recvPanel(R) + adjPanel(R);
     var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
     h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ['all', 'used'].concat(groups).map(function (g) { return '<button class="btn' + (S.grp === g ? ' primary' : '') + '" data-grp="' + g + '" style="padding:5px 12px">' + (g === 'all' ? 'All' : g === 'used' ? 'In use now' : g) + '</button>'; }).join('') + '</div>';
     h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Changed by hand</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Enough for</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">On order</th><th>Status</th></tr></thead><tbody>';
@@ -89,6 +89,21 @@
     return h;
   }
 
+  function unitsOf(i) { var o = [['1', 'pieces']]; (i.count || []).forEach(function (c) { if (c.per > 1 && !o.some(function (x) { return x[0] === String(c.per); })) o.push([String(c.per), c.unit + 's (' + n(c.per) + ' each)']); }); return o; }
+  function recvPanel(R) {
+    var opts = R.slice().sort(function (a, b) { return a.i.group === b.i.group ? (a.i.name < b.i.name ? -1 : 1) : (a.i.group < b.i.group ? -1 : 1); }).map(function (x) { return '<option value="' + x.i.id + '"' + (S.rItem === x.i.id ? ' selected' : '') + '>' + esc(x.i.group + ' · ' + x.i.name) + '</option>'; }).join('');
+    var it = item(S.rItem || (R[0] && R[0].i.id));
+    var h = '<details class="panel" style="margin-bottom:8px;padding:12px 16px"' + (S.recvOpen ? ' open' : '') + ' id="recvBox"><summary style="cursor:pointer;font-weight:700">＋ Add a delivery (something we received)</summary>' +
+      '<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="small">Item<br><select id="rItem" style="padding:7px;max-width:340px">' + opts + '</select></label>' +
+      '<label class="small">How many<br><input id="rQty" type="number" min="0" style="width:120px;padding:7px"></label>' +
+      '<label class="small">In<br><select id="rUnit" style="padding:7px">' + unitsOf(it).map(function (u) { return '<option value="' + u[0] + '">' + esc(u[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="small">Date received<br><input id="rDate" type="date" value="' + TODAY + '" style="padding:6px"></label>' +
+      '<label class="small">From / note<br><input id="rNote" placeholder="supplier, PO…" style="width:200px;padding:7px"></label><button class="btn primary" id="rSave">Add</button></div>';
+    var L = (P.receipts || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (L.length) h += '<div class="tablewrap" style="margin-top:12px"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>From / note</th><th>By</th><th></th></tr></thead><tbody>' + L.map(function (r) { var k = (P.receipts || []).indexOf(r); return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref || '') + '</td><td class="small muted">' + esc(r.by || '') + '</td><td><button class="btn ghost" data-rdel="' + k + '" style="padding:2px 8px" title="Delete this delivery">✕</button></td></tr>'; }).join('') + '</tbody></table></div>';
+    else h += '<p class="small muted" style="margin:10px 0 0">No deliveries added since the count yet.</p>';
+    return h + '</details>';
+  }
   function adjPanel(R) {
     var opts = R.slice().sort(function (a, b) { return a.i.group === b.i.group ? (a.i.name < b.i.name ? -1 : 1) : (a.i.group < b.i.group ? -1 : 1); }).map(function (x) { return '<option value="' + x.i.id + '">' + esc(x.i.group + ' · ' + x.i.name) + ' (now ' + n(x.now) + ')</option>'; }).join('');
     var h = '<details class="panel" style="margin-bottom:12px;padding:12px 16px"' + (S.adjOpen ? ' open' : '') + ' id="adjBox"><summary style="cursor:pointer;font-weight:700">Change the stock by hand</summary><p class="hint" style="margin:8px 0">Found more or less than the page says, or something arrived that is not in Odoo (stretch film, pallets…)? Change it here. It is kept with your name and the reason.</p>' +
@@ -172,18 +187,22 @@
 
   function vCount(C) {
     var c = C.count; if (!c) return '<p class="muted">No count yet.</p>';
-    var h = '<p class="hint" style="margin:0 0 10px">The packaging count you sent (' + esc(c.source || '') + ') and how each line was turned into pieces (pallets, rolls, boxes → pieces). Below it: deliveries after the count and orders still to come, from Odoo. Please check the "per" column: it comes from the "Packing" column of the sheet.</p><div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th>Line in the sheet</th><th class="n">Counted</th><th>Unit</th><th class="n">Per unit</th><th class="n">Pieces</th></tr></thead><tbody>';
-    P.items.forEach(function (i) {
-      var cl = i.count || []; if (!cl.length) { h += '<tr><td><b>' + esc(i.name) + '</b></td><td colspan="5" class="small muted">' + esc(i.note || 'not in the sheet') + '</td></tr>'; return; }
-      cl.forEach(function (l, j) { h += '<tr><td>' + (j ? '' : '<b>' + esc(i.name) + '</b>') + '</td><td class="small">' + esc(l.line) + '</td><td class="n">' + n(l.qty, 3) + (l.plus ? ' + ' + n(l.plus) : '') + '</td><td>' + esc(l.unit) + '</td><td class="n">' + n(l.per) + '</td><td class="n">' + (j === cl.length - 1 ? '<b>' + n(c.qty[i.id]) + '</b>' : '') + '</td></tr>'; });
+    var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var h = '<p class="hint" style="margin:0 0 10px">All the packaging counts from the inventory Excel files, in pieces. The page starts from the last one (' + nice(c.date) + '). Click an item to see how its sheet line was turned into pieces.</p><div class="tablewrap"><table class="rec"><thead><tr><th>Item</th>' + cs.map(function (x) { return '<th class="n">' + nice(x.date) + '</th>'; }).join('') + '<th>How it is counted</th></tr></thead><tbody>';
+    ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'].forEach(function (g) {
+      h += '<tr><td colspan="' + (cs.length + 2) + '" style="background:var(--surface-2);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase">' + g + '</td></tr>';
+      P.items.filter(function (i) { return i.group === g; }).forEach(function (i) {
+        var how = (i.count || []).map(function (l) { return n(l.qty, 3) + (l.plus ? ' + ' + n(l.plus) : '') + ' ' + l.unit + (l.per > 1 ? ' × ' + n(l.per) : ''); }).join(' + ');
+        h += '<tr><td><b>' + esc(i.name) + '</b></td>' + cs.map(function (x) { var v = x.qty[i.id]; return '<td class="n">' + (v == null ? '<span class="muted">–</span>' : n(v)) + '</td>'; }).join('') + '<td class="small muted">' + (how ? esc(how) : esc(i.note || 'not in the sheet')) + '</td></tr>';
+      });
     });
     h += '</tbody></table></div>';
-    h += '<h3 style="font-size:15px;margin:18px 0 8px">Received after the count (Odoo)</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>Order</th></tr></thead><tbody>' + (P.receipts || []).map(function (r) { return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if ((P.odooReceipts || []).length) h += '<h3 style="font-size:15px;margin:18px 0 8px">Deliveries Odoo shows after the count (not added, for checking only)</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>Order</th></tr></thead><tbody>' + P.odooReceipts.map(function (r) { return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h3 style="font-size:15px;margin:18px 0 8px">Open orders (Odoo, ' + nice(P.odooAt) + ')</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Order</th><th>Supplier</th><th>Item</th><th class="n">Still to come</th><th>Ordered</th><th>Due</th><th>Note</th></tr></thead><tbody>' + (P.orders || []).map(function (o) { return '<tr><td>' + esc(o.ref) + '</td><td>' + esc(o.supplier) + '</td><td>' + esc(item(o.item).name) + '</td><td class="n">' + n(o.left) + '</td><td>' + nice(o.ordered) + '</td><td>' + (o.due ? nice(o.due) : '<span class="muted">–</span>') + '</td><td class="small">' + esc(o.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     return h;
   }
 
-  var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'Count sheet & orders']];
+  var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts & orders']];
   function render() {
     var C = compute(), m = $('#main');
     var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials</h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
@@ -194,6 +213,15 @@
     $$('[data-rng]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rng.split('|'); S.from = p[0]; S.to = p[1]; S.lot = ''; render(); }; });
     if ($('#uFrom')) { $('#uFrom').onchange = function () { S.from = this.value; if (S.to < S.from) S.to = S.from; S.lot = ''; render(); }; $('#uTo').onchange = function () { S.to = this.value; S.lot = ''; render(); }; $('#uLot').onkeydown = function (e) { if (e.key === 'Enter') { S.lot = this.value; render(); } }; $('#uLot').onchange = function () { S.lot = this.value; render(); }; }
     if ($('#uLotX')) $('#uLotX').onclick = function () { S.lot = ''; render(); };
+    if ($('#recvBox')) $('#recvBox').ontoggle = function () { S.recvOpen = this.open; };
+    if ($('#rItem')) $('#rItem').onchange = function () { S.rItem = this.value; S.recvOpen = true; render(); };
+    if ($('#rSave')) $('#rSave').onclick = function () {
+      var id = $('#rItem').value, v = Number($('#rQty').value), per = Number($('#rUnit').value) || 1;
+      if (!(v > 0)) { A.toast('Type how many were received'); return; }
+      P.receipts = (P.receipts || []).concat([{ date: $('#rDate').value || TODAY, item: id, qty: Math.round(v * per * 1000) / 1000, ref: $('#rNote').value.trim() + (per > 1 ? (($('#rNote').value.trim() ? ' · ' : '') + v + ' × ' + per) : ''), by: (A.profile && (A.profile.full_name || A.profile.username)) || '', at: new Date().toISOString() }]);
+      S.recvOpen = true; S.rItem = id; save();
+    };
+    $$('[data-rdel]').forEach(function (b) { b.onclick = function () { var k = +b.dataset.rdel, r = P.receipts[k]; if (!r || !confirm('Delete the delivery of ' + n(r.qty) + ' ' + item(r.item).name + ' on ' + nice(r.date) + '?')) return; P.receipts.splice(k, 1); S.recvOpen = true; save(); }; });
     if ($('#adjBox')) $('#adjBox').ontoggle = function () { S.adjOpen = this.open; };
     if ($('#adjSave')) $('#adjSave').onclick = function () {
       var id = $('#adjItem').value, mode = $('#adjMode').value, v = Number($('#adjQty').value), note = $('#adjNote').value.trim(), date = $('#adjDate').value || TODAY;
