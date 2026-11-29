@@ -3,7 +3,7 @@
    Used = cartons packed in the Line actuals × the per-carton recipe (from the Odoo BoMs) + samples + breakage.
    Saved in app_docs "packaging": { items, recipes, counts, receipts, orders, lead, damage, brand }. */
 (function () {
-  var A, P, ACT = [], S = { tab: 'stock', grp: 'all' };
+  var A, P, ACT = [], S = { tab: 'stock', grp: 'used' };
   var BRANDS = ['Yamama', 'Haley', 'Al Mouneh', 'Momento', 'Layla Khanum', 'AQT'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
