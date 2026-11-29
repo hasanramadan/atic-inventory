@@ -3,7 +3,7 @@
    Used = cartons packed in the Line actuals × the per-carton recipe (from the Odoo BoMs) + samples + breakage.
    Saved in app_docs "packaging": { items, recipes, counts, receipts, orders, lead, damage, brand }. */
 (function () {
-  var A, P, ACT = [], S = { tab: 'overview', grp: 'used' }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  var A, P, ACT = [], LD = {}, S = { tab: 'overview', grp: 'used', ovAll: true }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
   var BRANDS = ['Yamama', 'Haley', 'Al Mouneh', 'Momento', 'Layla Khanum', 'AQT'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
@@ -47,18 +47,20 @@
     (P.receipts || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
     var adj = {}; (P.adjust || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { adj[x.item] = (adj[x.item] || 0) + x.qty; });
     var nd = Object.keys(days).length, last = Object.keys(days).sort().pop();
-    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss, iDays: iDays, mainOf: mainOf, adj: adj, usedBy: usedBy };
+    var pd = Object.keys(rows.reduce(function (o, x) { if (x.u) o[x.a.date] = 1; return o; }, {})).sort(), recentDays = pd.slice(-10), lastProd = pd[pd.length - 1] || null, rUse = {}, rDays = {}, rMain = {};
+    rows.forEach(function (x) { if (!x.u || recentDays.indexOf(x.a.date) < 0) return; Object.keys(x.u).forEach(function (k) { rUse[k] = (rUse[k] || 0) + x.u[k]; (rDays[k] = rDays[k] || {})[x.a.date] = 1; var m = rMain[k] = rMain[k] || {}; m[x.key] = (m[x.key] || 0) + x.r.boxes; }); });
+    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss, iDays: iDays, mainOf: mainOf, adj: adj, usedBy: usedBy, rUse: rUse, rDays: rDays, rMain: rMain, lastProd: lastProd, recentFrom: recentDays[0] || null };
   }
   function stockRows(C) {
     var oo = {}; (P.orders || []).forEach(function (o) { oo[o.item] = (oo[o.item] || 0) + (o.left || 0); });
     return P.items.map(function (i) {
       var cnt = C.count && C.count.qty[i.id], got = C.rec[i.id] || 0, use = C.used[i.id] || 0, ad = C.adj[i.id] || 0, base = cnt == null ? (ad || got ? 0 : null) : cnt, now = base == null ? null : base + got + ad - use;
-      var dU = Object.keys(C.iDays[i.id] || {}).length, perDay = dU ? use / dU : 0, left = perDay > 0 && now != null ? now / perDay : null, lead = (P.lead || {})[i.id];
+      var dU = Object.keys(C.rDays[i.id] || {}).length, perDay = dU ? (C.rUse[i.id] || 0) / dU : 0, left = perDay > 0 && now != null ? now / perDay : null, lead = (P.lead || {})[i.id];
       var leadP = lead != null ? lead * 6 / 7 : null; /* production days in the lead time (Friday off) */
       var st = base == null ? 'nocount' : !(perDay > 0) ? 'idle' : left < (leadP || 0) ? 'red' : left < (leadP || 0) + 12 ? 'amber' : 'ok';
-      var mk = Object.keys(C.mainOf[i.id] || {}).sort(function (a, b) { return C.mainOf[i.id][b] - C.mainOf[i.id][a]; })[0], per1 = mk ? P.recipes[mk][i.id] : null;
+      var MO = C.rMain[i.id] || C.mainOf[i.id] || {}, mk = Object.keys(MO).sort(function (a, b) { return MO[b] - MO[a]; })[0], per1 = mk ? P.recipes[mk][i.id] : null;
       var enough = per1 && now != null ? { ctn: now / per1, of: mk.split('|').slice(0, 2).join(' ') } : null;
-      if (perDay > 0 && !(C.iDays[i.id] || {})[C.last]) st = 'notnow';
+      if (perDay > 0 && !(C.rDays[i.id] || {})[C.lastProd]) st = 'notnow';
       if ((st === 'red' || st === 'amber') && (oo[i.id] || 0) > 0) st = st === 'red' ? 'chase' : 'chaseS';
       return { i: i, cnt: cnt, got: got, ad: ad, use: use, now: now, perDay: perDay, dU: dU, left: left, lead: lead, onOrder: oo[i.id] || 0, st: st, enough: enough };
     });
@@ -140,6 +142,12 @@
       return x.a.date >= S.from && x.a.date <= S.to;
     });
   }
+  function peTxt(a, r) {
+    var t = a.notes || '', re = /P\s*(\d{1,2})\/(\d{1,2})\/(\d{4})[,;]?\s*E\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/g, m, out = [];
+    while ((m = re.exec(t))) out.push('P ' + m[1] + '/' + m[2] + '/' + m[3] + ' · E ' + m[4] + '/' + m[5] + '/' + m[6]);
+    if (!out.length) { var ld = ((LD.byActual || {})[a.id] || []).filter(function (x) { return x.product === r.product && x.size === r.size; })[0]; if (ld) ld.pe.forEach(function (q) { out.push('P ' + (q.p ? nice(q.p) : '?') + ' · E ' + (q.e ? nice(q.e) : '?')); }); }
+    return out.length ? ' · <span class="pe">' + out.join(' + ') + '</span>' : '';
+  }
   function vUsage(C) {
     var days = Object.keys(ACT.reduce(function (o, a) { o[a.date] = 1; return o; }, {})).sort();
     if (!S.from) { S.from = S.to = days[days.length - 1] || TODAY; }
@@ -158,7 +166,7 @@
     /* one card per run = one lot */
     rs.forEach(function (x) {
       var u = x.u || {}, raw = rawFor(x.a), sel = A.canWrite ? '<select data-brand="' + esc(x.a.id + '|' + x.r.product + '|' + x.r.size) + '" style="padding:3px 6px">' + BRANDS.map(function (bn) { return '<option' + (bn === x.brand ? ' selected' : '') + '>' + bn + '</option>'; }).join('') + '</select>' : esc(x.brand);
-      h += '<div class="panel" style="margin-bottom:8px;padding:12px 16px"><div class="row" style="justify-content:space-between;gap:8px"><div><b>' + nice(x.a.date) + ' · ' + esc(x.a.sec === 'S1' ? 'Section 1' : 'Section 2') + ' · ' + esc(x.r.product + ' ' + x.r.size) + '</b> · ' + n(x.r.boxes) + ' cartons</div><div class="row" style="gap:8px"><span class="chip info">Lot ' + esc(x.a.lot || '–') + '</span><span class="small">Brand ' + sel + '</span></div></div>';
+      h += '<div class="panel" style="margin-bottom:8px;padding:12px 16px"><div class="row" style="justify-content:space-between;gap:8px"><div><b>' + nice(x.a.date) + ' · ' + esc(x.a.sec === 'S1' ? 'Section 1' : 'Section 2') + ' · ' + esc(x.r.product + ' ' + x.r.size) + '</b> · ' + n(x.r.boxes) + ' cartons' + peTxt(x.a, x.r) + '</div><div class="row" style="gap:8px"><span class="chip info">Lot ' + esc(x.a.lot || '–') + '</span><span class="small">Brand ' + sel + '</span></div></div>';
       h += '<div class="small" style="margin-top:8px"><b>Packaging:</b> ' + (x.u ? Object.keys(u).map(function (k) { return n(u[k]) + ' ' + esc(item(k).name); }).join(' · ') : '<span style="color:var(--amber)">no recipe for ' + esc(x.key.replace(/\|/g, ' ')) + '</span>') + '</div>';
       if (raw && Object.keys(raw.use).length) h += '<div class="small" style="margin-top:6px"><b>Raw materials</b> (batches prepared in this section that day: ' + Object.keys(raw.batches).map(function (p) { return esc(p) + ' ' + n(raw.batches[p]); }).join(', ') + '): ' + Object.keys(raw.use).map(function (m) { return n(raw.use[m], 2) + ' ' + esc(rawName(m)); }).join(' · ') + '</div>';
       h += '</div>';
@@ -220,10 +228,10 @@
   /* ---------- Overview: one clear card per item, like the raw materials ---------- */
   function usedFor(id) { var ks = Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }), y = ks.filter(function (k) { return /\|Yamama$/.test(k); }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1]; }).sort(), o = {}; ks.forEach(function (k) { var b = k.split('|')[2]; if (b !== 'Yamama') o[b] = 1; }); var ob = Object.keys(o); return y.length || ob.length ? [y.join(', ') + (ob.length ? (y.length ? ' (also ' : '(') + ob.join(', ') + ')' : '')] : []; }
   function vOver(C) {
-    var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.use > 0; });
+    var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.perDay > 0; });
     var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
     R.sort(function (a, b) { return (o[a.st] - o[b.st]) || (a.i.group < b.i.group ? -1 : a.i.group > b.i.group ? 1 : 0); });
-    var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p><div class="row" style="gap:6px"><button class="btn' + (S.ovAll ? '' : ' primary') + '" data-ov="0" style="padding:5px 12px">In use now</button><button class="btn' + (S.ovAll ? ' primary' : '') + '" data-ov="1" style="padding:5px 12px">Everything counted</button></div></div>';
+    var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">In use now = used by the Line in the last 10 production days (' + (C.recentFrom ? nice(C.recentFrom) + ' to ' + nice(C.lastProd) : '–') + '). Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p><div class="row" style="gap:6px"><button class="btn' + (S.ovAll ? '' : ' primary') + '" data-ov="0" style="padding:5px 12px">In use now</button><button class="btn' + (S.ovAll ? ' primary' : '') + '" data-ov="1" style="padding:5px 12px">Everything counted</button></div></div>';
     h += '<div class="pgrid">' + R.map(function (x) {
       var ub = C.usedBy[x.i.id] || {}, by = Object.keys(ub).sort(function (a, b) { return ub[b] - ub[a]; }), uf = usedFor(x.i.id);
       return '<div class="pcard st-' + x.st + '"><div class="row" style="justify-content:space-between;gap:6px"><div><div class="small muted" style="letter-spacing:.06em;text-transform:uppercase">' + esc(x.i.group) + '</div><h3>' + esc(x.i.name) + '</h3></div>' + STC[x.st] + '</div>' +
@@ -415,6 +423,7 @@
   async function load() {
     var d = await A.sb.from('app_docs').select('data').eq('name', 'packaging').maybeSingle();
     P = (d.data && d.data.data) || null;
+    try { var ldd = await A.sb.from('app_docs').select('data').eq('name', 'lotdates').maybeSingle(); LD = (ldd.data && ldd.data.data) || {}; } catch (e) { LD = {}; }
     var a = await A.sb.from('planner_docs').select('id,data').eq('coll', 'actuals');
     try {
       var docs = (await A.sb.from('app_docs').select('name,data').in('name', ['baseline', 'materials', 'recipes', 'plan'])).data || [], D = {}; docs.forEach(function (x) { D[x.name] = x.data; });
