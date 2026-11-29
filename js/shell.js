@@ -22,6 +22,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
 
+  /* the whole site is light, whatever the computer's dark mode (29 Nov 2026) */
+  try { document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
   var ADMIN_ALSO = [];
   function allowed(profile, key) {
     if (!profile) return false;
