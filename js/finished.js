@@ -185,6 +185,45 @@
     return h;
   }
 
+
+  /* ---------- Ask ATIC on this page ---------- */
+  function rcRow(dot, title, sub, badge, bcls) { return '<div class="rc-row"><i class="dot ' + dot + '"></i><div><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (badge ? '<span class="rc-b ' + (bcls || '') + '">' + badge + '</span>' : '') + '</div>'; }
+  function rcHead(t, sub) { return '<div class="rc-h"><span>' + t + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+  function peS(l) { return 'P ' + (l.prod ? nice(l.prod) : '?') + ' · E ' + (l.exp ? nice(l.exp) : '?'); }
+  function prodCard(g) { return rcHead('📦 ' + esc(itemName(g.k)), n(g.t) + ' cartons · ' + n1(g.t / cpp(g.k)) + ' pallets · ' + n(g.d) + ' with a destination') + '<div class="rc-list">' + g.lots.map(function (l) { var free = Math.max(0, l.left - l.dq); return rcRow(l.dq ? 'warn' : 'ok', 'Lot ' + esc(l.lot) + ' · ' + n(l.left) + ' ctn', peS(l) + (l.alloc.length ? ' · ' + l.alloc.map(function (x) { return esc(x.dest) + ' ' + n(Math.min(x.qty, l.left)) + (x.dn ? ' (DN ' + esc(x.dn) + ')' : ''); }).join(', ') : '') + (free && l.dq ? ' · free ' + n(free) : ''), l.dq ? (free ? 'part promised' : esc(l.alloc[0].dest)) : 'free', l.dq ? 'warn' : 'ok'); }).join('') + '</div>'; }
+  function whichProducts(q) {
+    var P0 = [[/grenadine|\bgm\b|دبس/, 'GM'], [/blossom|\bbw\b|زهر/, 'BW'], [/rose|\brw\b|ورد/, 'RW'], [/lemon|\bls\b|ليمون/, 'LS'], [/vinegar|\bwv\b|خل/, 'WV'], [/cordial|\bfc\b/, 'FC']], ps = P0.filter(function (x) { return x[0].test(q); }).map(function (x) { return x[1]; }), sz = (q.match(/\b(300|750|500|710|1\s?l|3\.785)\b/) || [])[1];
+    if (!ps.length && !sz) return null;
+    return groupsOf(lines().filter(function (l) { return l.left > 0; })).filter(function (g) { var p = g.k.split('|'); return (!ps.length || ps.indexOf(p[0]) >= 0) && (!sz || p[1].replace(/\s/g, '').toLowerCase().indexOf(sz.replace(/\s/g, '').toLowerCase()) === 0); });
+  }
+  function stockCard() { var G = groupsOf(lines().filter(function (l) { return l.left > 0; })), t = 0, d = 0; G.forEach(function (g) { t += g.t; d += g.d; }); return rcHead('🏬 In the warehouse', n(t) + ' cartons · ' + n(d) + ' with a destination · ' + n(t - d) + ' free') + '<div class="rc-list">' + G.map(function (g) { return rcRow('ok', esc(itemName(g.k)), n(g.t) + ' cartons · ' + n1(g.t / cpp(g.k)) + ' pallets · ' + g.lots.length + ' lot' + (g.lots.length > 1 ? 's' : ''), g.d ? n(g.d) + ' promised' : 'all free', g.d ? 'warn' : 'ok'); }).join('') + '</div>'; }
+  function trucksCard() { var L = lines(), T = openTrucks(L); if (!T.length) return rcHead('🚚 Trucks', '') + '<div class="rc-note">No truck is being filled. Give lots a destination with a DN to start one.</div>'; return rcHead('🚚 Trucks being filled', T.length + '') + '<div class="rc-list">' + T.map(function (t) { var I = loadInfo(t, L), full = I.pal >= I.cap - .05; return rcRow(full ? 'ok' : 'warn', esc(t.dest) + ' · DN ' + esc(t.dn), n1(I.pal) + ' of ' + I.cap + ' pallets · ' + n(I.ctn) + ' cartons · lots ' + I.rows.map(function (r) { return esc(r.l.lot); }).join(', '), full ? 'Ready' : n1(I.cap - I.pal) + ' pal space', full ? 'ok' : 'warn'); }).join('') + '</div>'; }
+  function destCard(dq) { var L = lines().filter(function (l) { return l.left > 0; }), rows = []; L.forEach(function (l) { l.alloc.forEach(function (x) { if (!dq || x.dest.toLowerCase().indexOf(dq) >= 0) { var q = Math.min(x.qty, l.left); if (q > 0) rows.push({ l: l, x: x, q: q }); } }); }); if (!rows.length) return null; var by = {}; rows.forEach(function (r) { (by[r.x.dest] = by[r.x.dest] || []).push(r); }); return Object.keys(by).map(function (d) { var tt = by[d].reduce(function (s, r) { return s + r.q; }, 0); return rcHead(flag(d) + ' ' + esc(d), n(tt) + ' cartons') + '<div class="rc-list">' + by[d].map(function (r) { return rcRow('warn', esc(shortName(r.l.k)) + ' · lot ' + esc(r.l.lot), n(r.q) + ' ctn · ' + peS(r.l) + (r.x.dn ? ' · DN ' + esc(r.x.dn) : '') + (r.x.loadDate ? ' · loading ' + nice(r.x.loadDate) : ''), '', ''); }).join('') + '</div>'; }).join(''); }
+  function expiryCard() { var L = lines().filter(function (l) { return l.left > 0 && l.exp; }).sort(function (a, b) { return a.exp < b.exp ? -1 : 1; }).slice(0, 10); return rcHead('⌛ Expires first', 'oldest stock to send first') + '<div class="rc-list">' + L.map(function (l) { return rcRow(l.exp < addYears(TODAY, 1) ? 'bad' : 'ok', esc(shortName(l.k)) + ' · lot ' + esc(l.lot), n(l.left) + ' ctn · ' + peS(l), 'E ' + nice(l.exp), ''); }).join('') + '</div>'; }
+  function lotFind(q) { var m = q.match(/\b(26\d{3}(?:-\d)?)\b/); if (!m) return null; var L = lines().filter(function (l) { return String(l.lot).indexOf(m[1]) === 0; }); if (!L.length) return rcHead('🏷 Lot ' + m[1], '') + '<div class="rc-note">Not in the warehouse (loaded, or not in the count).</div>'; return L.map(function (l) { return rcHead('🏷 Lot ' + esc(l.lot) + ' · ' + esc(itemName(l.k)), peS(l) + ' · section ' + String(l.section || '').replace(/^S/, '/')) + '<div class="rc-list">' + rcRow('ok', n(l.left) + ' cartons · ' + n1(l.left / cpp(l.k)) + ' pallets', l.loaded ? n(l.loaded) + ' already loaded' : '') + l.alloc.map(function (x) { return rcRow('warn', esc(x.dest) + ' ' + n(Math.min(x.qty, l.left)), (x.dn ? 'DN ' + esc(x.dn) : 'no DN yet') + (x.loadDate ? ' · loading ' + nice(x.loadDate) : '')); }).join('') + '</div>'; }).join(''); }
+  window.ATIC_ASK = {
+    help: 'Ask me about the finished goods, for example:\n• What do we have?\n• How much GM 750?\n• Rose water 300 lots\n• What goes to KSA?\n• Trucks / DN 759\n• Lot 26330-1\n• What expires first?\n• Free stock',
+    menu: function () { return [['🏬 What we have', 'x:stock'], ['📦 One product…', 'x:prods'], ['🚚 Trucks being filled', 'x:trucks'], ['🏳 By destination', 'x:dests'], ['⌛ Expires first', 'x:exp'], ['🟢 Free stock', 'x:free']]; },
+    run: function (v) {
+      if (v === 'stock') return { h: stockCard() }; if (v === 'trucks') return { h: trucksCard() }; if (v === 'exp') return { h: expiryCard() }; if (v === 'dests') return { h: destCard('') || 'No lot has a destination.' };
+      if (v === 'free') { var G = groupsOf(lines().filter(function (l) { return l.left - l.dq > 0; })); return { h: rcHead('🟢 Free stock', 'no destination yet') + '<div class="rc-list">' + G.map(function (g) { var f = g.lots.reduce(function (t, l) { return t + Math.max(0, l.left - l.dq); }, 0); return rcRow('ok', esc(itemName(g.k)), n1(f / cpp(g.k)) + ' pallets', n(f) + ' ctn', 'ok'); }).join('') + '</div>' }; }
+      if (v === 'prods') return { t: 'Which product?', o: groupsOf(lines().filter(function (l) { return l.left > 0; })).map(function (g) { return [itemName(g.k), 'x:p:' + g.k]; }) };
+      if (v.indexOf('p:') === 0) { var g = groupsOf(lines().filter(function (l) { return l.left > 0; })).filter(function (x) { return x.k === v.slice(2); })[0]; return { h: g ? prodCard(g) : 'Not found' }; }
+      return { t: 'Nothing for that.' };
+    },
+    ask: function (q0) {
+      var q = q0.toLowerCase();
+      var lf = lotFind(q); if (lf) return { h: lf };
+      if (/truck|load|dn\b|container|شاحنة|تحميل/.test(q)) return { h: trucksCard() };
+      if (/expir|oldest|first out|fifo|انتهاء/.test(q)) return { h: expiryCard() };
+      var ds = knownDests().filter(function (d) { return q.indexOf(d.toLowerCase()) >= 0; }); if (/saudi|السعودية/.test(q)) ds.push('KSA'); if (ds.length) { var dc = destCard(ds[0].toLowerCase()); return { h: dc || rcHead(esc(ds[0]), '') + '<div class="rc-note">Nothing is set for ' + esc(ds[0]) + ' yet.</div>' }; }
+      if (/free|no destination|available|متاح/.test(q)) return ATIC_ASK.run('free');
+      var G = whichProducts(q); if (G && G.length) return { h: G.map(prodCard).join('') };
+      if (/have|stock|warehouse|total|عندنا|مخزن/.test(q)) return { h: stockCard() };
+      if (/destination|where/.test(q)) return { h: destCard('') || 'No lot has a destination yet.' };
+      return null;
+    }
+  };
   var TABS = [['stock', 'Stock by product'], ['loads', 'Loads & containers']];
   function render() {
     var m = $('#main'), y = window.scrollY;

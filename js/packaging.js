@@ -285,6 +285,56 @@
     });
     return h + '</tbody></table></div><p class="hint" style="margin-top:10px">A minus difference = more was used than the cartons explain (waste, breakage, losses). A big plus = something arrived that is not in Received yet. Matches = within 3% of what was used.</p>';
   }
+
+  /* ---------- Ask ATIC on this page: answers from the packaging numbers, in the browser ---------- */
+  function rcRow(dot, title, sub, badge, bcls) { return '<div class="rc-row"><i class="dot ' + dot + '"></i><div><b>' + esc(title) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (badge ? '<span class="rc-b ' + (bcls || '') + '">' + badge + '</span>' : '') + '</div>'; }
+  function rcHead(t, sub) { return '<div class="rc-h"><span>' + t + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+  var DOT = { red: 'bad', chase: 'bad', amber: 'warn', chaseS: 'warn', ok: 'ok', notnow: 'idle', idle: 'idle', nocount: 'idle' };
+  function findItems(q) {
+    var t = q.toLowerCase().replace(/[^a-z0-9.؀-ۿ ]/g, ' '), toks = t.split(/\s+/).filter(Boolean);
+    var syn = { cap: 'caps', caps: 'caps', label: 'label', labels: 'label', sticker: 'sticker', neck: 'neck', bottle: 'bottle', bottles: 'bottle', carton: 'carton', cartons: 'carton', box: 'carton', partition: 'partition', partitions: 'partition', film: 'film', stretch: 'stretch', pallet: 'pallet', pallets: 'pallet', tape: 'tape', grenadine: 'gm', rose: 'rw', blossom: 'bw', lemon: 'lemon', vinegar: 'vinegar', green: 'green', gold: 'gold', 'غطا': 'caps', 'اغطية': 'caps', 'لصاقات': 'label', 'كرتون': 'carton', 'قناني': 'bottle' };
+    toks = toks.map(function (x) { return syn[x] || x.replace(/ml$/, ''); });
+    var kinds = ['caps', 'label', 'sticker', 'neck', 'bottle', 'carton', 'partition', 'film', 'stretch', 'pallet', 'tape'], want = toks.filter(function (x) { return kinds.indexOf(x) >= 0; });
+    var sc = P.items.map(function (i) { var nm = (i.name + ' ' + i.group + ' ' + i.id).toLowerCase().replace(/ml/g, ''), s = 0; toks.forEach(function (x) { if (x.length > 1 && nm.indexOf(x) >= 0) s += kinds.indexOf(x) >= 0 ? 3 : 2; }); if (want.length && !want.some(function (w) { return nm.indexOf(w) >= 0; })) s = 0; return { i: i, s: s }; }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });
+    return sc.length ? sc.filter(function (x) { return x.s === sc[0].s; }).map(function (x) { return x.i; }) : [];
+  }
+  function itemCard(x) {
+    return rcHead('📦 ' + esc(x.i.name), esc(x.i.group)) + '<div class="rc-list">' + rcRow(DOT[x.st] || 'idle', 'Should have now: ' + n(x.now) + ' pieces', 'counted ' + n(x.cnt) + (x.got ? ' + received ' + n(x.got) : '') + (x.ad ? ' ± ' + n(x.ad) + ' by hand' : '') + (x.use ? ' − used ' + n(x.use) : ''), String(STC[x.st] || '').replace(/<[^>]+>/g, ''), DOT[x.st]) +
+      (x.enough ? rcRow('ok', 'Enough for about ' + n(x.enough.ctn) + ' cartons of ' + x.enough.of, x.left != null ? 'about ' + n(x.left, 0) + ' production days at the last 10 days\' pace (' + n(x.perDay) + '/day)' : '') : '') +
+      rcRow('idle', 'A new order takes ' + (x.lead != null ? x.lead + ' days' : 'an unknown time'), x.onOrder ? n(x.onOrder) + ' expected' : 'nothing expected yet') + '</div>' + (usedFor(x.i.id).length ? '<div class="rc-note">Goes into: ' + esc(usedFor(x.i.id)[0]) + '</div>' : '');
+  }
+  function orderList() { var R = stockRows(compute()).filter(function (x) { return /red|chase|amber|chaseS/.test(x.st); }); return R.length ? rcHead('🛒 Packaging to order', R.length + ' items') + '<div class="rc-list">' + R.map(function (x) { return rcRow(DOT[x.st], x.i.name, 'about ' + n(x.left, 0) + ' production days left · order takes ' + (x.lead != null ? x.lead + ' days' : '?') + (x.onOrder ? ' · ' + n(x.onOrder) + ' expected' : ''), String(STC[x.st] || '').replace(/<[^>]+>/g, ''), DOT[x.st]); }).join('') + '</div>' : rcHead('🛒 Packaging to order', '') + '<div class="rc-note">Nothing needs ordering right now.</div>'; }
+  function daysList() { var R = stockRows(compute()).filter(function (x) { return x.perDay > 0; }).sort(function (a, b) { return (a.left || 1e9) - (b.left || 1e9); }); return rcHead('⏳ Production days left', 'pace of the last 10 production days') + '<div class="rc-list">' + R.map(function (x) { return rcRow(DOT[x.st], x.i.name, n(x.now) + ' left · ' + n(x.perDay) + ' a day', n(x.left, 0) + ' days', DOT[x.st]); }).join('') + '</div>'; }
+  function lotCard(q) {
+    var C = compute(), m = q.match(/\b(26\d{3}(?:-\d)?)\b/), rs = C.rows.filter(function (x) { return m && String(x.a.lot || '').indexOf(m[1]) === 0; });
+    if (!rs.length) return null; var tot = {}; rs.forEach(function (x) { Object.keys(x.u || {}).forEach(function (k) { tot[k] = (tot[k] || 0) + x.u[k]; }); });
+    return rcHead('🏷 Lot ' + esc(m[1]), rs.map(function (x) { return nice(x.a.date) + ' · ' + x.r.product + ' ' + x.r.size + ' · ' + n(x.r.boxes) + ' ctn' + peTxt(x.a, x.r).replace(/<[^>]+>/g, ''); }).join(' / ')) + '<table class="rc-t"><thead><tr><th>Packaging used</th><th class="r">Pieces</th></tr></thead><tbody>' + Object.keys(tot).map(function (k) { return '<tr><td>' + esc(item(k).name) + '</td><td class="r"><b>' + n(tot[k]) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function checkCard() { var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); if (cs.length < 2) return 'Needs two counts.'; var K = checkPeriod(cs[cs.length - 2], cs[cs.length - 1]), R = K.rows.filter(function (r) { return r.u > 0 || Math.abs(r.gap) > 0; }); return rcHead('📊 Count check ' + nice(K.a.date) + ' → ' + nice(K.b.date), K.days + ' production days · ' + n(K.ctn) + ' cartons') + '<div class="rc-list">' + R.map(function (r) { var c = r.res === 'ok' ? 'ok' : r.res === 'near' ? 'warn' : r.res === 'in' || r.res === 'out' ? 'idle' : 'bad'; return rcRow(c, r.i.name, 'should be ' + n(r.est) + ' · counted ' + n(r.af), (r.gap > 0 ? '+' : '') + n(r.gap), c); }).join('') + '</div>'; }
+  function recvCard() { var L = (P.receipts || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 8), E = P.orders || []; return rcHead('🚚 Deliveries', '') + '<div class="rc-list">' + (E.length ? E.map(function (o) { return rcRow('warn', item(o.item).name, n(o.left) + ' expected' + (o.supplier ? ' · ' + esc(o.supplier) : ''), o.due ? nice(o.due) : 'no date', o.due && o.due < TODAY ? 'bad' : ''); }).join('') : '<div class="rc-note">Nothing expected is entered yet.</div>') + L.map(function (r) { return rcRow('ok', item(r.item).name, '+' + n(r.qty) + ' · ' + esc(r.ref || ''), nice(r.date), 'ok'); }).join('') + '</div>'; }
+  function dayUse(d1, d2, label) { var C = compute(), rs = C.rows.filter(function (x) { return x.a.date >= d1 && x.a.date <= d2 && x.u; }); if (!rs.length) return rcHead('📅 ' + label, '') + '<div class="rc-note">Nothing packed in the Line actuals for that day yet.</div>'; var tot = {}, ctn = 0; rs.forEach(function (x) { ctn += x.r.boxes; Object.keys(x.u).forEach(function (k) { tot[k] = (tot[k] || 0) + x.u[k]; }); }); return rcHead('📅 Packaging used · ' + label, n(ctn) + ' cartons · ' + rs.map(function (x) { return x.r.product + ' ' + x.r.size + ' (lot ' + (x.a.lot || '–') + ')'; }).join(', ')) + '<table class="rc-t"><tbody>' + Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).map(function (k) { return '<tr><td>' + esc(item(k).name) + '</td><td class="r"><b>' + n(tot[k]) + '</b></td></tr>'; }).join('') + '</tbody></table>'; }
+  window.ATIC_ASK = {
+    help: 'Ask me about packaging, for example:\n• What should I order?\n• How many green caps do we have?\n• GM 750 labels\n• Days left\n• What did lot 26330-1 use?\n• Packaging used yesterday\n• Count check\n• Deliveries expected',
+    menu: function () { return [['🛒 What to order', 'x:order'], ['⏳ Days left', 'x:days'], ['📦 One item…', 'x:items'], ['📅 Used on the last production day', 'x:lastday'], ['📊 Last count check', 'x:check'], ['🚚 Deliveries', 'x:recv']]; },
+    run: function (v) {
+      if (v === 'order') return { h: orderList() }; if (v === 'days') return { h: daysList() }; if (v === 'check') return { h: checkCard() }; if (v === 'recv') return { h: recvCard() };
+      if (v === 'lastday') { var C = compute(); return { h: dayUse(C.lastProd, C.lastProd, nice(C.lastProd)) }; }
+      if (v === 'items') return { t: 'Which item?', o: stockRows(compute()).filter(function (x) { return x.perDay > 0; }).map(function (x) { return [x.i.name, 'x:i:' + x.i.id]; }) };
+      if (v.indexOf('i:') === 0) { var x = stockRows(compute()).filter(function (r) { return r.i.id === v.slice(2); })[0]; return { h: x ? itemCard(x) : 'Not found' }; }
+      return { t: 'Nothing for that.' };
+    },
+    ask: function (q0) {
+      var q = q0.toLowerCase();
+      var lc = lotCard(q); if (lc) return { h: lc };
+      if (/order|buy|run.?out|finish|نطلب|ينفذ|يخلص/.test(q) && !findItems(q).length) return { h: orderList() };
+      if (/days? left|how long|last|كم يوم/.test(q) && !findItems(q).length) return { h: daysList() };
+      if (/check|match|waste|lost|differ|count/.test(q) && !findItems(q).length) return { h: checkCard() };
+      if (/deliver|receiv|expect|coming|arriv|وصل|شحنة/.test(q)) return { h: recvCard() };
+      if (/yesterday|today|used on|امس|اليوم/.test(q) && !findItems(q).length) { var C = compute(), d = /yesterday|امس/.test(q) ? addDays(TODAY, -1) : TODAY; if (/last production/.test(q)) d = C.lastProd; return { h: dayUse(d, d, nice(d)) }; }
+      var its = findItems(q); if (its.length) { var R = stockRows(compute()); return { h: its.slice(0, 3).map(function (i) { return itemCard(R.filter(function (x) { return x.i.id === i.id; })[0]); }).join('') }; }
+      return null;
+    }
+  };
   var TABS = [['overview', 'Overview'], ['check', 'Count check'], ['stock', 'Stock table'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');

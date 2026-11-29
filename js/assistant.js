@@ -277,8 +277,10 @@
 
   /* ---------- the guided menu (free: everything is worked out here, nothing is sent outside) ---------- */
   var onLab = /lab/.test(location.pathname);
+  function plug() { return window.ATIC_ASK || null; }
   function menu() {
     var lab = labAllowed(), o = [];
+    if (plug()) return plug().menu().concat([['❓ What can I ask?', 'help']]);
     if (onLab) return [['Today in the lab', 'l:today'], ['Yesterday in the lab', 'l:yday'], ['Records for a product…', 'lprod'], ['Gaps and missing results', 'l:gaps'], ['Out of limits (14 days)', 'l:out'], ['Who tested what (7 days)', 'l:who'], ['❓ What can I ask?', 'help']];
     o.push(['🏭 Production', 'prod'], ['📦 Raw materials', 'mat'], ['🗓 Factory plan', 'plan']);
     if (!onLab && lab) o.push(['🧪 Lab', 'lab']);
@@ -288,7 +290,7 @@
   var HOME = ['🏠 Menu', 'menu'];
   var NODES = {
     menu: function () { return { t: 'What do you want to know?', o: menu() }; },
-    help: function () { if (onLab) return { t: 'Here in the lab you can ask, for example:\n• Lab today / yesterday\n• LS results (or GM, BW, RW, water…)\n• Lab gaps / missing results\n• Out of limits\n• Who tested what\n\nI work it out from the lab records, for free.', o: menu() }; return { t: 'Tap a topic, or type a question like:\n• What did we produce yesterday?\n• Line 2 yesterday stoppages\n• When does salt run out?\n• What should I order?\n• Deliveries coming\n• Raw materials for tomorrow\n• Plan next week\n• GM recipe\n• Lot for tomorrow' + (labAllowed() ? '\n• Lab LS results\n• Lab gaps\n• Out of limits' : '') + '\n\nEverything is worked out from the website\'s own numbers, for free.', o: menu() }; },
+    help: function () { if (plug()) return { t: plug().help, o: menu() }; if (onLab) return { t: 'Here in the lab you can ask, for example:\n• Lab today / yesterday\n• LS results (or GM, BW, RW, water…)\n• Lab gaps / missing results\n• Out of limits\n• Who tested what\n\nI work it out from the lab records, for free.', o: menu() }; return { t: 'Tap a topic, or type a question like:\n• What did we produce yesterday?\n• Line 2 yesterday stoppages\n• When does salt run out?\n• What should I order?\n• Deliveries coming\n• Raw materials for tomorrow\n• Plan next week\n• GM recipe\n• Lot for tomorrow' + (labAllowed() ? '\n• Lab LS results\n• Lab gaps\n• Out of limits' : '') + '\n\nEverything is worked out from the website\'s own numbers, for free.', o: menu() }; },
     prod: function () { return { t: 'Production: what do you want to see?', o: [['Yesterday, both lines', 'q:what did we produce yesterday'], ['Today\'s forecast', 'f:today'], ['This week', 'q:cartons this week'], ['Last week', 'q:produced last week'], ['This month', 'f:month'], ['Top stop reasons (30 days)', 'f:stops'], ['Forecast accuracy', 'f:acc'], ['Pick a day…', 'pday'], HOME] }; },
     pday: function () { var o = []; for (var i = 1; o.length < 6 && i < 14; i++) { var d = addD(DATA.today, -i); if (wd(d) !== 5) o.push([nice(d), 'q:produced on ' + d.slice(8) + '/' + d.slice(5, 7)]); } o.push(HOME); return { t: 'Which day?', o: o }; },
     mat: function () { return { t: 'Raw materials: what do you want to see?', o: [['What to order now', 'q:what should i order'], ['Run-out dates', 'f:runout'], ['Deliveries coming', 'q:deliveries coming'], ['One material…', 'mlist'], ['Raw materials for today', 'q:raw materials for today'], ['Raw materials for tomorrow', 'q:raw materials for tomorrow'], ['Recipes…', 'rlist'], HOME] }; },
@@ -515,6 +517,8 @@
     return null;
   }
   async function run(act) {
+    if (plug() && act.indexOf('x:') === 0) { var pr = await plug().run(act.slice(2)); return { t: pr.t || '', h: pr.h, o: (pr.o || []).concat([HOME]) }; }
+    if (plug() && (act === 'menu' || act === 'help')) return NODES[act]();
     await context();
     if (onLab && !/^(l:|lp:|ls:|lsm:|lab$|lprod$|menu$|help$)/.test(act)) return { t: 'Here in the lab I can help with lab records. Production and stock are on the production pages.', o: menu() };
     if (NODES[act]) { if (/^(lab|lprod)$/.test(act) && labAllowed()) await labLoad(); return NODES[act](); }
@@ -557,6 +561,7 @@
     return out !== last || ln || dy ? out : null;
   }
   async function typed(q0) {
+    if (plug()) { var st0 = q0.toLowerCase().trim().split(/\s+/).length <= 5 ? smalltalk(q0.toLowerCase().trim().replace(/[?!.،]+$/, ''), /[؀-ۿ]/.test(q0)) : null; if (st0) return st0; var pa = await plug().ask(q0); if (pa) return { t: pa.t || '', h: pa.h, o: (pa.o || []).concat([HOME]) }; return { t: 'I didn\'t catch that. Tap one of these, or ask like the examples in "What can I ask?":', o: menu() }; }
     await context();
     var raw = q0.toLowerCase().trim().replace(/[?!.،]+$/, ''), ar = /[؀-ۿ]/.test(q0);
     var greet = /^(hi|hello|hey|salam|good (morning|afternoon|evening)|مرحبا|هلا|اهلا)[\s,!]+/;
