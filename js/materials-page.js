@@ -1567,3 +1567,21 @@ function usedLines(model, d, matId) {
   vOverview = function (fc) { var h = _vOvC(fc); try { h += countCheck(fc); } catch (e) { h += '<div class="panel"><p class="hint">Count check could not be built: ' + esc(e.message || String(e)) + '</p></div>'; } return h; };
   after.overview = function (fc) { if (_aOvC) _aOvC(fc); var p = $('#ccPer'); if (p) p.onchange = function () { S.ccPer = p.value; render(); }; };
 })();
+
+/* Overview (29 Nov 2026): materials used by what is in production now come first (only the order changes). */
+(function () {
+  var _aOvU = after.overview;
+  after.overview = function (fc) {
+    if (_aOvU) _aOvU(fc);
+    try {
+      var end = U.addDays(TODAY, 6), used = {};
+      (fc.results || []).forEach(function (r) { (r.daily || []).forEach(function (x) { if (x.date >= TODAY && x.date <= end && Number(x.use) > 0) used[r.id] = true; }); });
+      document.querySelectorAll('#main .grid').forEach(function (g) {
+        var cards = [].slice.call(g.querySelectorAll(':scope > .card[data-m]')); if (cards.length < 2) return;
+        var first = cards.filter(function (c) { return used[c.dataset.m]; }), rest = cards.filter(function (c) { return !used[c.dataset.m]; });
+        if (!first.length) return;
+        first.concat(rest).forEach(function (c) { g.appendChild(c); });
+      });
+    } catch (e) {}
+  };
+})();
