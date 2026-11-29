@@ -29,7 +29,7 @@
 
   /* everything packed from the count onward */
   function compute() {
-    var c = lastCount(), from = c ? c.date : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {};
+    var c = lastCount(), from = c ? c.date : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {};
     ACT.filter(function (a) { return a.date >= from; }).forEach(function (a) {
       var runs = (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }), d = dmg(a), first = true;
       runs.forEach(function (r) {
@@ -40,28 +40,31 @@
           var b = bottleOf(R), cp = capOf(R), lb = labelOf(R), s = d.sample || 0, br2 = d.bottle || 0;
           if (b) u[b] = (u[b] || 0) + s + br2; if (cp) u[cp] = (u[cp] || 0) + s; if (lb) u[lb] = (u[lb] || 0) + s; first = false;
         }
-        Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; });
+        Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; (iDays[k] = iDays[k] || {})[a.date] = 1; var mo = mainOf[k] = mainOf[k] || {}; mo[key] = (mo[key] || 0) + r.boxes; });
         days[a.date] = 1; rows.push({ a: a, r: r, brand: br, key: key, u: u });
       });
     });
     (P.receipts || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
     var nd = Object.keys(days).length, last = Object.keys(days).sort().pop();
-    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss };
+    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss, iDays: iDays, mainOf: mainOf };
   }
   function stockRows(C) {
     var oo = {}; (P.orders || []).forEach(function (o) { oo[o.item] = (oo[o.item] || 0) + (o.left || 0); });
     return P.items.map(function (i) {
       var cnt = C.count && C.count.qty[i.id], got = C.rec[i.id] || 0, use = C.used[i.id] || 0, now = cnt == null ? null : cnt + got - use;
-      var perDay = C.nDays ? use / C.nDays : 0, left = perDay > 0 && now != null ? now / perDay : null, lead = (P.lead || {})[i.id];
+      var dU = Object.keys(C.iDays[i.id] || {}).length, perDay = dU ? use / dU : 0, left = perDay > 0 && now != null ? now / perDay : null, lead = (P.lead || {})[i.id];
       var leadP = lead != null ? lead * 6 / 7 : null; /* production days in the lead time (Friday off) */
       var st = cnt == null ? 'nocount' : !(perDay > 0) ? 'idle' : left < (leadP || 0) ? 'red' : left < (leadP || 0) + 12 ? 'amber' : 'ok';
-      return { i: i, cnt: cnt, got: got, use: use, now: now, perDay: perDay, left: left, lead: lead, onOrder: oo[i.id] || 0, st: st };
+      var mk = Object.keys(C.mainOf[i.id] || {}).sort(function (a, b) { return C.mainOf[i.id][b] - C.mainOf[i.id][a]; })[0], per1 = mk ? P.recipes[mk][i.id] : null;
+      var enough = per1 && now != null ? { ctn: now / per1, of: mk.split('|').slice(0, 2).join(' ') } : null;
+      if ((st === 'red' || st === 'amber') && (oo[i.id] || 0) > 0) st = st === 'red' ? 'chase' : 'chaseS';
+      return { i: i, cnt: cnt, got: got, use: use, now: now, perDay: perDay, dU: dU, left: left, lead: lead, onOrder: oo[i.id] || 0, st: st, enough: enough };
     });
   }
-  var STC = { red: '<span class="chip order">Order now</span>', amber: '<span class="chip soon">Order soon</span>', ok: '<span class="chip ok">OK</span>', idle: '<span class="chip idle">Not used lately</span>', nocount: '<span class="chip idle">Not counted</span>' };
+  var STC = { chase: '<span class="chip order">On order, chase it</span>', chaseS: '<span class="chip soon">On order, check date</span>', red: '<span class="chip order">Order now</span>', amber: '<span class="chip soon">Order soon</span>', ok: '<span class="chip ok">OK</span>', idle: '<span class="chip idle">Not used lately</span>', nocount: '<span class="chip idle">Not counted</span>' };
 
   function vStock(C) {
-    var R = stockRows(C), red = R.filter(function (x) { return x.st === 'red'; }), amb = R.filter(function (x) { return x.st === 'amber'; });
+    var R = stockRows(C), red = R.filter(function (x) { return x.st === 'red' || x.st === 'chase'; }), amb = R.filter(function (x) { return x.st === 'amber' || x.st === 'chaseS'; });
     var h = '<div class="kpis" style="margin-bottom:14px"><div class="kpi"><span class="l">Last count</span><span class="v">' + (C.count ? nice(C.count.date) : '–') + '</span><span class="small muted">converted to pieces</span></div>' +
       '<div class="kpi"><span class="l">Taken off up to</span><span class="v">' + (C.last ? nice(C.last) : '–') + '</span><span class="small muted">' + C.nDays + ' production day' + (C.nDays === 1 ? '' : 's') + ' from the Line actuals</span></div>' +
       '<div class="kpi order"><span class="l">Order now</span><span class="v">' + red.length + '</span><span class="small muted">runs out before a new order can arrive</span></div>' +
@@ -69,17 +72,17 @@
     if (Object.keys(C.miss).length) h += '<div class="banner note" style="margin-bottom:12px">No packaging recipe yet for: ' + Object.keys(C.miss).map(function (k) { return '<b>' + esc(k.replace(/\|/g, ' ')) + '</b> (' + n(C.miss[k]) + ' cartons)'; }).join(', ') + '. Those cartons are not taken off.</div>';
     var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
     h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ['all', 'used'].concat(groups).map(function (g) { return '<button class="btn' + (S.grp === g ? ' primary' : '') + '" data-grp="' + g + '" style="padding:5px 12px">' + (g === 'all' ? 'All' : g === 'used' ? 'In use now' : g) + '</button>'; }).join('') + '</div>';
-    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">On order</th><th>Status</th></tr></thead><tbody>';
+    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Enough for</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">On order</th><th>Status</th></tr></thead><tbody>';
     groups.forEach(function (g) {
       var rs = R.filter(function (x) { return x.i.group === g && (S.grp === 'all' || S.grp === g || (S.grp === 'used' && x.perDay > 0)); });
-      rs.sort(function (a, b) { var o = { red: 0, amber: 1, ok: 2, idle: 3, nocount: 4 }; return (o[a.st] - o[b.st]) || ((a.left == null ? 1e9 : a.left) - (b.left == null ? 1e9 : b.left)); });
+      rs.sort(function (a, b) { var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, idle: 3, nocount: 4 }; return (o[a.st] - o[b.st]) || ((a.left == null ? 1e9 : a.left) - (b.left == null ? 1e9 : b.left)); });
       if (!rs.length) return;
-      h += '<tr><td colspan="10" style="background:var(--surface-2);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase">' + g + '</td></tr>';
+      h += '<tr><td colspan="11" style="background:var(--surface-2);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase">' + g + '</td></tr>';
       rs.forEach(function (x) {
-        h += '<tr><td><b>' + esc(x.i.name) + '</b>' + (x.i.note ? '<div class="small muted">' + esc(x.i.note) + '</div>' : '') + '</td><td class="n">' + n(x.cnt) + '</td><td class="n">' + (x.got ? '+' + n(x.got) : '') + '</td><td class="n">' + (x.use ? '−' + n(x.use) : '') + '</td><td class="n"><b>' + n(x.now) + '</b></td><td class="n">' + (x.perDay ? n(x.perDay) : '') + '</td><td class="n">' + (x.left != null ? '<b>' + n(x.left, 0) + '</b>' : '') + '</td><td class="n">' + (x.lead != null ? x.lead + ' d' : '<span class="muted">?</span>') + '</td><td class="n">' + (x.onOrder ? n(x.onOrder) : '') + '</td><td>' + STC[x.st] + '</td></tr>';
+        h += '<tr><td><b>' + esc(x.i.name) + '</b>' + (x.i.note ? '<div class="small muted">' + esc(x.i.note) + '</div>' : '') + '</td><td class="n">' + n(x.cnt) + '</td><td class="n">' + (x.got ? '+' + n(x.got) : '') + '</td><td class="n">' + (x.use ? '−' + n(x.use) : '') + '</td><td class="n"><b>' + n(x.now) + '</b></td><td class="n">' + (x.enough ? n(x.enough.ctn) + ' <span class="small muted">ctn ' + esc(x.enough.of) + '</span>' : '') + '</td><td class="n">' + (x.perDay ? n(x.perDay) : '') + '</td><td class="n">' + (x.left != null ? '<b>' + n(x.left, 0) + '</b>' : '') + '</td><td class="n">' + (x.lead != null ? x.lead + ' d' : '<span class="muted">?</span>') + '</td><td class="n">' + (x.onOrder ? n(x.onOrder) : '') + '</td><td>' + STC[x.st] + '</td></tr>';
       });
     });
-    h += '</tbody></table></div><p class="hint" style="margin-top:10px">Now = counted + received − used. Used = cartons packed (Line actuals) × the per-carton recipe + bottle samples + breakage. Use per day and days left count production days only. Lead time = how long this supplier usually takes in Odoo. "Order now" = runs out before a new order would arrive.</p>';
+    h += '</tbody></table></div><p class="hint" style="margin-top:10px">Now = counted + received − used. Used = cartons packed (Line actuals) × the per-carton recipe + bottle samples + breakage. Enough for = how many cartons of the product that uses it most. Use per day = average on the days it was used; days left = production days at that pace. Lead time = how long this supplier usually takes in Odoo. "Order now" = runs out before a new order would arrive.</p>';
     return h;
   }
 
