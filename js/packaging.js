@@ -254,12 +254,12 @@
     var rows = P.items.map(function (i) {
       var bf = a.qty[i.id], af = b.qty[i.id]; if (bf == null || af == null) return null;
       var u = used[i.id] || 0, g = rec[i.id] || 0, est = bf + g - u, gap = af - est, rel = u > 0 ? gap / u : null;
-      var res = Math.abs(gap) <= Math.max(1, u * 0.03) ? 'ok' : gap > 0 && (u === 0 || gap > u * 0.5) ? 'in' : Math.abs(rel == null ? 1 : rel) <= 0.10 ? 'near' : 'off';
+      var res = Math.abs(gap) <= Math.max(1, u * 0.03) ? 'ok' : u === 0 && gap < 0 ? 'out' : gap > 0 && (u === 0 || gap > u * 0.5) ? 'in' : Math.abs(rel == null ? 1 : rel) <= 0.10 ? 'near' : 'off';
       return { i: i, bf: bf, g: g, u: u, est: est, af: af, gap: gap, rel: rel, res: res };
     }).filter(Boolean);
     return { a: a, b: b, w: w, rows: rows, ctn: ctn, days: Object.keys(days).length };
   }
-  var RES = { ok: '<span class="chip ok">Matches</span>', near: '<span class="chip soon">Close (within 10%)</span>', off: '<span class="chip order">Check</span>', 'in': '<span class="chip info">More than expected: delivery not recorded?</span>' };
+  var RES = { ok: '<span class="chip ok">Matches</span>', near: '<span class="chip soon">Close (within 10%)</span>', off: '<span class="chip order">Check</span>', 'in': '<span class="chip info">More than expected: delivery not recorded?</span>', out: '<span class="chip idle">Used, not by the Line (hummus, tape…)</span>' };
   function vCheck() {
     var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); if (cs.length < 2) return '<p class="muted">Needs two counts.</p>';
     var pairs = []; for (var i = 1; i < cs.length; i++) pairs.push([cs[i - 1], cs[i]]);
