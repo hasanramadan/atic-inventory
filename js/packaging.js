@@ -179,7 +179,7 @@
   }
 
   function vRec() {
-    var keys = Object.keys(P.recipes).sort(), W = A.canWrite;
+    var bo = function (k) { var b = k.split('|')[2]; return b === 'Yamama' ? '0' : '1' + b; }, keys = Object.keys(P.recipes).sort(function (a, b) { var x = bo(a) + a, y = bo(b) + b; return x < y ? -1 : 1; }), W = A.canWrite;
     var h = '<p class="hint" style="margin:0 0 10px">For each product: what goes into <b>one carton</b> (bottles, caps, labels, the carton, the partition inside, and a share of the pallet and film). Cartons packed × these numbers = what is taken off the stock. Started from the Odoo bills of materials.' + (W ? ' Press <b>Edit</b> on a product to change it.' : '') + '</p>';
     keys.forEach(function (k) {
       var R = P.recipes[k], p = k.split('|'), ed = W && S.editRec === k;
@@ -219,7 +219,7 @@
   var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
-    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials</h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
+    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
     h += S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
