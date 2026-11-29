@@ -72,10 +72,10 @@
       '<div class="kpi order"><span class="l">Order now</span><span class="v">' + red.length + '</span><span class="small muted">runs out before a new order can arrive</span></div>' +
       '<div class="kpi soon"><span class="l">Order soon</span><span class="v">' + amb.length + '</span><span class="small muted">within about 2 weeks of that</span></div></div>';
     if (Object.keys(C.miss).length) h += '<div class="banner note" style="margin-bottom:12px">No packaging recipe yet for: ' + Object.keys(C.miss).map(function (k) { return '<b>' + esc(k.replace(/\|/g, ' ')) + '</b> (' + n(C.miss[k]) + ' cartons)'; }).join(', ') + '. Those cartons are not taken off.</div>';
-    if (A.canWrite) h += recvPanel(R) + adjPanel(R);
+    if (A.canWrite) h += adjPanel(R);
     var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
     h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ['all', 'used'].concat(groups).map(function (g) { return '<button class="btn' + (S.grp === g ? ' primary' : '') + '" data-grp="' + g + '" style="padding:5px 12px">' + (g === 'all' ? 'All' : g === 'used' ? 'In use now' : g) + '</button>'; }).join('') + '</div>';
-    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Changed by hand</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Enough for</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">On order</th><th>Status</th></tr></thead><tbody>';
+    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Changed by hand</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Enough for</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">Expected</th><th>Status</th></tr></thead><tbody>';
     groups.forEach(function (g) {
       var rs = R.filter(function (x) { return x.i.group === g && (S.grp === 'all' || S.grp === g || (S.grp === 'used' && x.perDay > 0)); });
       rs.sort(function (a, b) { var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 }; return (o[a.st] - o[b.st]) || ((a.left == null ? 1e9 : a.left) - (b.left == null ? 1e9 : b.left)); });
@@ -90,19 +90,24 @@
   }
 
   function unitsOf(i) { var o = [['1', 'pieces']]; (i.count || []).forEach(function (c) { if (c.per > 1 && !o.some(function (x) { return x[0] === String(c.per); })) o.push([String(c.per), c.unit + 's (' + n(c.per) + ' each)']); }); return o; }
-  function recvPanel(R) {
-    var opts = R.slice().sort(function (a, b) { return a.i.group === b.i.group ? (a.i.name < b.i.name ? -1 : 1) : (a.i.group < b.i.group ? -1 : 1); }).map(function (x) { return '<option value="' + x.i.id + '"' + (S.rItem === x.i.id ? ' selected' : '') + '>' + esc(x.i.group + ' · ' + x.i.name) + '</option>'; }).join('');
-    var it = item(S.rItem || (R[0] && R[0].i.id));
-    var h = '<details class="panel" style="margin-bottom:8px;padding:12px 16px"' + (S.recvOpen ? ' open' : '') + ' id="recvBox"><summary style="cursor:pointer;font-weight:700">＋ Add a delivery (something we received)</summary>' +
-      '<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="small">Item<br><select id="rItem" style="padding:7px;max-width:340px">' + opts + '</select></label>' +
-      '<label class="small">How many<br><input id="rQty" type="number" min="0" style="width:120px;padding:7px"></label>' +
-      '<label class="small">In<br><select id="rUnit" style="padding:7px">' + unitsOf(it).map(function (u) { return '<option value="' + u[0] + '">' + esc(u[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="small">Date received<br><input id="rDate" type="date" value="' + TODAY + '" style="padding:6px"></label>' +
-      '<label class="small">From / note<br><input id="rNote" placeholder="supplier, PO…" style="width:200px;padding:7px"></label><button class="btn primary" id="rSave">Add</button></div>';
+  function itemOpts(sel) { return P.items.slice().sort(function (a, b) { return a.group === b.group ? (a.name < b.name ? -1 : 1) : (a.group < b.group ? -1 : 1); }).map(function (i) { return '<option value="' + i.id + '"' + (sel === i.id ? ' selected' : '') + '>' + esc(i.group + ' · ' + i.name) + '</option>'; }).join(''); }
+  function formRow(pfx, it, dateLbl, extra) {
+    return '<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="small">Item<br><select id="' + pfx + 'Item" style="padding:7px;max-width:340px">' + itemOpts(it.id) + '</select></label>' +
+      '<label class="small">How many<br><input id="' + pfx + 'Qty" type="number" min="0" style="width:120px;padding:7px"></label>' +
+      '<label class="small">In<br><select id="' + pfx + 'Unit" style="padding:7px">' + unitsOf(it).map(function (u) { return '<option value="' + u[0] + '">' + esc(u[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="small">' + dateLbl + '<br><input id="' + pfx + 'Date" type="date" value="' + (pfx === 'r' ? TODAY : '') + '" style="padding:6px"></label>' +
+      '<label class="small">Supplier / PO / note<br><input id="' + pfx + 'Note" style="width:200px;padding:7px"></label>' + (extra || '') + '<button class="btn primary" id="' + pfx + 'Save">Add</button></div>';
+  }
+  function vRecv() {
+    var it = item(S.rItem || P.items[0].id), it2 = item(S.eItem || P.items[0].id), h = '';
+    h += '<div class="panel" style="margin-bottom:14px"><h3 style="font-size:16px;margin:0">Received</h3><p class="hint" style="margin:4px 0 0">What arrived since the last count. It is added to the stock.</p>' + (A.canWrite ? formRow('r', it, 'Date received') : '');
     var L = (P.receipts || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    if (L.length) h += '<div class="tablewrap" style="margin-top:12px"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>From / note</th><th>By</th><th></th></tr></thead><tbody>' + L.map(function (r) { var k = (P.receipts || []).indexOf(r); return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref || '') + '</td><td class="small muted">' + esc(r.by || '') + '</td><td><button class="btn ghost" data-rdel="' + k + '" style="padding:2px 8px" title="Delete this delivery">✕</button></td></tr>'; }).join('') + '</tbody></table></div>';
-    else h += '<p class="small muted" style="margin:10px 0 0">No deliveries added since the count yet.</p>';
-    return h + '</details>';
+    h += L.length ? '<div class="tablewrap" style="margin-top:12px"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>Supplier / note</th><th>By</th><th></th></tr></thead><tbody>' + L.map(function (r) { var k = P.receipts.indexOf(r); return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref || '') + '</td><td class="small muted">' + esc(r.by || '') + '</td><td>' + (A.canWrite ? '<button class="btn ghost" data-rdel="' + k + '" style="padding:2px 8px" title="Delete">✕</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="small muted" style="margin:12px 0 0">Nothing added since the count yet.</p>';
+    h += '</div>';
+    h += '<div class="panel"><h3 style="font-size:16px;margin:0">Expected (what we might receive)</h3><p class="hint" style="margin:4px 0 0">Orders on the way. They are not in the stock until they arrive: press <b>Arrived</b> and they move to Received.</p>' + (A.canWrite ? formRow('e', it2, 'Expected date') : '');
+    var E = (P.orders || []).slice().sort(function (a, b) { return (a.due || '9') < (b.due || '9') ? -1 : 1; });
+    h += E.length ? '<div class="tablewrap" style="margin-top:12px"><table class="rec"><thead><tr><th>Expected</th><th>Item</th><th class="n">Pieces</th><th>Supplier / note</th><th></th></tr></thead><tbody>' + E.map(function (o) { var k = P.orders.indexOf(o), late = o.due && o.due < TODAY; return '<tr><td>' + (o.due ? nice(o.due) + (late ? ' <span class="chip order" style="padding:0 6px">late</span>' : '') : '<span class="muted">no date</span>') + '</td><td>' + esc(item(o.item).name) + '</td><td class="n">' + n(o.left) + '</td><td class="small">' + esc([o.supplier, o.ref, o.note].filter(Boolean).join(' · ')) + '</td><td style="white-space:nowrap">' + (A.canWrite ? '<button class="btn" data-earr="' + k + '" style="padding:2px 10px">Arrived</button> <button class="btn ghost" data-edel="' + k + '" style="padding:2px 8px" title="Delete">✕</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="small muted" style="margin:12px 0 0">Nothing expected yet.</p>';
+    return h + '</div>';
   }
   function adjPanel(R) {
     var opts = R.slice().sort(function (a, b) { return a.i.group === b.i.group ? (a.i.name < b.i.name ? -1 : 1) : (a.i.group < b.i.group ? -1 : 1); }).map(function (x) { return '<option value="' + x.i.id + '">' + esc(x.i.group + ' · ' + x.i.name) + ' (now ' + n(x.now) + ')</option>'; }).join('');
@@ -174,14 +179,19 @@
   }
 
   function vRec() {
-    var keys = Object.keys(P.recipes).sort(), cols = {};
-    keys.forEach(function (k) { Object.keys(P.recipes[k]).forEach(function (i) { cols[i] = 1; }); });
-    var h = '<p class="hint" style="margin:0 0 10px">For each product: what goes into <b>one carton</b> (bottles, caps, labels, the carton, the partition inside, and a share of the pallet and film). Cartons packed × these numbers = what is taken off the stock. From the Odoo bills of materials (per batch ÷ cartons per batch). Labels include Odoo\'s waste allowance (13 labels for 12 bottles). The counts will show if that is right.</p>';
+    var keys = Object.keys(P.recipes).sort(), W = A.canWrite;
+    var h = '<p class="hint" style="margin:0 0 10px">For each product: what goes into <b>one carton</b>. Cartons packed × these numbers = what is taken off the stock. Started from the Odoo bills of materials' + (W ? '; change any number and it saves. Small things (pallet, film) are written as "1 per N cartons": change N.' : '.') + '</p>';
     keys.forEach(function (k) {
       var R = P.recipes[k], p = k.split('|');
-      h += '<div class="panel" style="padding:12px 14px;margin-bottom:8px"><div style="font-weight:700;margin-bottom:6px">' + esc(p[0] + ' ' + p[1]) + ' <span class="chip info" style="margin-left:6px">' + esc(p[2]) + '</span></div><div class="row" style="gap:6px 18px;flex-wrap:wrap">' +
-        Object.keys(R).map(function (i) { var v = R[i]; return '<span class="small"><b>' + (v >= 1 ? n(v, 2) : '1 per ' + n(1 / v, 0) + ' cartons') + '</b> ' + esc(item(i).name) + '</span>'; }).join('') + '</div></div>';
+      h += '<div class="panel" style="padding:12px 14px;margin-bottom:8px"><div style="font-weight:700;margin-bottom:8px">' + esc(p[0] + ' ' + p[1]) + ' <span class="chip info" style="margin-left:6px">' + esc(p[2]) + '</span></div><div class="row" style="gap:8px 20px;flex-wrap:wrap">' +
+        Object.keys(R).map(function (i) {
+          var v = R[i], small = v < 1;
+          if (!W) return '<span class="small"><b>' + (small ? '1 per ' + n(1 / v, 0) + ' cartons' : n(v, 2)) + '</b> ' + esc(item(i).name) + '</span>';
+          return '<span class="small" style="white-space:nowrap">' + (small ? '1 per <input type="number" min="0" step="any" data-rk="' + esc(k) + '" data-rv="' + i + '" data-per="1" value="' + Math.round(1 / v) + '" style="width:64px;padding:3px;text-align:right"> cartons' : '<input type="number" min="0" step="any" data-rk="' + esc(k) + '" data-rv="' + i + '" value="' + (Math.round(v * 1000) / 1000) + '" style="width:64px;padding:3px;text-align:right">') + ' ' + esc(item(i).name) + ' <button class="btn ghost" data-rk="' + esc(k) + '" data-rx="' + i + '" style="padding:0 6px" title="Remove">✕</button></span>';
+        }).join('') + '</div>' +
+        (W ? '<div class="row" style="gap:6px;margin-top:10px"><select data-raddi="' + esc(k) + '" style="padding:4px;max-width:280px">' + itemOpts('') + '</select><input type="number" min="0" step="any" data-raddq="' + esc(k) + '" placeholder="per carton" style="width:90px;padding:4px"><button class="btn" data-radd="' + esc(k) + '" style="padding:3px 10px">Add item</button></div>' : '') + '</div>';
     });
+    if (W) h += '<div class="panel" style="padding:12px 14px"><b>New product</b><div class="row" style="gap:6px;margin-top:8px"><input id="rcP" placeholder="Product (GM, BW…)" style="width:140px;padding:5px"><input id="rcS" placeholder="Size (750ml, 300ml, 1L…)" style="width:170px;padding:5px"><select id="rcB" style="padding:5px">' + BRANDS.map(function (b) { return '<option>' + b + '</option>'; }).join('') + '</select><button class="btn" id="rcNew">Add product</button></div><p class="small muted" style="margin:6px 0 0">Use the same product code and size as the Line actuals (for example GM and 750ml).</p></div>';
     return h;
   }
 
@@ -198,30 +208,35 @@
     });
     h += '</tbody></table></div>';
     if ((P.odooReceipts || []).length) h += '<h3 style="font-size:15px;margin:18px 0 8px">Deliveries Odoo shows after the count (not added, for checking only)</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>Order</th></tr></thead><tbody>' + P.odooReceipts.map(function (r) { return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    h += '<h3 style="font-size:15px;margin:18px 0 8px">Open orders (Odoo, ' + nice(P.odooAt) + ')</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Order</th><th>Supplier</th><th>Item</th><th class="n">Still to come</th><th>Ordered</th><th>Due</th><th>Note</th></tr></thead><tbody>' + (P.orders || []).map(function (o) { return '<tr><td>' + esc(o.ref) + '</td><td>' + esc(o.supplier) + '</td><td>' + esc(item(o.item).name) + '</td><td class="n">' + n(o.left) + '</td><td>' + nice(o.ordered) + '</td><td>' + (o.due ? nice(o.due) : '<span class="muted">–</span>') + '</td><td class="small">' + esc(o.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if ((P.odooOrders || []).length) h += '<h3 style="font-size:15px;margin:18px 0 8px">Open orders in Odoo on ' + nice(P.odooAt) + ' (for checking only)</h3><div class="tablewrap"><table class="rec"><thead><tr><th>Order</th><th>Supplier</th><th>Item</th><th class="n">Still to come</th><th>Ordered</th><th>Due</th><th>Note</th></tr></thead><tbody>' + (P.odooOrders || []).map(function (o) { return '<tr><td>' + esc(o.ref) + '</td><td>' + esc(o.supplier) + '</td><td>' + esc(item(o.item).name) + '</td><td class="n">' + n(o.left) + '</td><td>' + nice(o.ordered) + '</td><td>' + (o.due ? nice(o.due) : '<span class="muted">–</span>') + '</td><td class="small">' + esc(o.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     return h;
   }
 
-  var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts & orders']];
+  var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
     var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials</h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'usage' ? vUsage(C) : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
+    h += S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
     $$('[data-grp]').forEach(function (b) { b.onclick = function () { S.grp = b.dataset.grp; render(); }; });
     $$('[data-rng]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rng.split('|'); S.from = p[0]; S.to = p[1]; S.lot = ''; render(); }; });
     if ($('#uFrom')) { $('#uFrom').onchange = function () { S.from = this.value; if (S.to < S.from) S.to = S.from; S.lot = ''; render(); }; $('#uTo').onchange = function () { S.to = this.value; S.lot = ''; render(); }; $('#uLot').onkeydown = function (e) { if (e.key === 'Enter') { S.lot = this.value; render(); } }; $('#uLot').onchange = function () { S.lot = this.value; render(); }; }
     if ($('#uLotX')) $('#uLotX').onclick = function () { S.lot = ''; render(); };
-    if ($('#recvBox')) $('#recvBox').ontoggle = function () { S.recvOpen = this.open; };
-    if ($('#rItem')) $('#rItem').onchange = function () { S.rItem = this.value; S.recvOpen = true; render(); };
-    if ($('#rSave')) $('#rSave').onclick = function () {
-      var id = $('#rItem').value, v = Number($('#rQty').value), per = Number($('#rUnit').value) || 1;
-      if (!(v > 0)) { A.toast('Type how many were received'); return; }
-      P.receipts = (P.receipts || []).concat([{ date: $('#rDate').value || TODAY, item: id, qty: Math.round(v * per * 1000) / 1000, ref: $('#rNote').value.trim() + (per > 1 ? (($('#rNote').value.trim() ? ' · ' : '') + v + ' × ' + per) : ''), by: (A.profile && (A.profile.full_name || A.profile.username)) || '', at: new Date().toISOString() }]);
-      S.recvOpen = true; S.rItem = id; save();
-    };
-    $$('[data-rdel]').forEach(function (b) { b.onclick = function () { var k = +b.dataset.rdel, r = P.receipts[k]; if (!r || !confirm('Delete the delivery of ' + n(r.qty) + ' ' + item(r.item).name + ' on ' + nice(r.date) + '?')) return; P.receipts.splice(k, 1); S.recvOpen = true; save(); }; });
+    var who = (A.profile && (A.profile.full_name || A.profile.username)) || '';
+    function readForm(pfx) { var v = Number($('#' + pfx + 'Qty').value), per = Number($('#' + pfx + 'Unit').value) || 1, note = $('#' + pfx + 'Note').value.trim(); if (!(v > 0)) { A.toast('Type how many'); return null; } return { item: $('#' + pfx + 'Item').value, qty: Math.round(v * per * 1000) / 1000, date: $('#' + pfx + 'Date').value, note: note + (per > 1 ? (note ? ' · ' : '') + v + ' × ' + per : '') }; }
+    if ($('#rItem')) $('#rItem').onchange = function () { S.rItem = this.value; render(); };
+    if ($('#eItem')) $('#eItem').onchange = function () { S.eItem = this.value; render(); };
+    if ($('#rSave')) $('#rSave').onclick = function () { var f = readForm('r'); if (!f) return; P.receipts = (P.receipts || []).concat([{ date: f.date || TODAY, item: f.item, qty: f.qty, ref: f.note, by: who, at: new Date().toISOString() }]); S.rItem = f.item; save(); };
+    if ($('#eSave')) $('#eSave').onclick = function () { var f = readForm('e'); if (!f) return; P.orders = (P.orders || []).concat([{ item: f.item, qty: f.qty, left: f.qty, due: f.date || '', supplier: '', ref: '', note: f.note, by: who, added: TODAY }]); S.eItem = f.item; save(); };
+    $$('[data-rdel]').forEach(function (b) { b.onclick = function () { var k = +b.dataset.rdel, r = P.receipts[k]; if (!r || !confirm('Delete ' + n(r.qty) + ' ' + item(r.item).name + ' received on ' + nice(r.date) + '?')) return; P.receipts.splice(k, 1); save(); }; });
+    $$('[data-edel]').forEach(function (b) { b.onclick = function () { var k = +b.dataset.edel, o = P.orders[k]; if (!o || !confirm('Delete the expected ' + n(o.left) + ' ' + item(o.item).name + '?')) return; P.orders.splice(k, 1); save(); }; });
+    $$('[data-earr]').forEach(function (b) { b.onclick = function () { var k = +b.dataset.earr, o = P.orders[k]; if (!o) return; var q = prompt('How many pieces of ' + item(o.item).name + ' arrived?', o.left); if (q == null) return; q = Number(q); if (!(q > 0)) return; P.receipts = (P.receipts || []).concat([{ date: TODAY, item: o.item, qty: q, ref: [o.supplier, o.ref, o.note].filter(Boolean).join(' · '), by: who, at: new Date().toISOString() }]); o.left = Math.max(0, (o.left || 0) - q); if (!o.left) P.orders.splice(k, 1); save(); }; });
+    $$('[data-lead]').forEach(function (inp) { inp.onchange = function () { P.lead = P.lead || {}; if (inp.value === '') delete P.lead[inp.dataset.lead]; else P.lead[inp.dataset.lead] = Number(inp.value); save(); }; });
+    $$('[data-rv]').forEach(function (inp) { inp.onchange = function () { var k = inp.dataset.rk, i = inp.dataset.rv, v = Number(inp.value); if (!(v > 0)) { A.toast('Type a number above 0, or press ✕ to remove'); return; } P.recipes[k][i] = inp.dataset.per ? Math.round(1 / v * 1e6) / 1e6 : v; save(); }; });
+    $$('[data-rx]').forEach(function (b) { b.onclick = function () { var k = b.dataset.rk, i = b.dataset.rx; if (!confirm('Remove ' + item(i).name + ' from ' + k.replace(/\|/g, ' ') + '?')) return; delete P.recipes[k][i]; save(); }; });
+    $$('[data-radd]').forEach(function (b) { b.onclick = function () { var k = b.dataset.radd, sel = $('[data-raddi="' + k + '"]'), q = $('[data-raddq="' + k + '"]'), v = Number(q.value); if (!(v > 0)) { A.toast('Type how many per carton'); return; } P.recipes[k][sel.value] = v; save(); }; });
+    if ($('#rcNew')) $('#rcNew').onclick = function () { var pr = $('#rcP').value.trim().toUpperCase(), sz = $('#rcS').value.trim(), br = $('#rcB').value; if (!pr || !sz) { A.toast('Type the product and size'); return; } var k = pr + '|' + sz + '|' + br; if (P.recipes[k]) { A.toast('Already there'); return; } P.recipes[k] = {}; save(); };
     if ($('#adjBox')) $('#adjBox').ontoggle = function () { S.adjOpen = this.open; };
     if ($('#adjSave')) $('#adjSave').onclick = function () {
       var id = $('#adjItem').value, mode = $('#adjMode').value, v = Number($('#adjQty').value), note = $('#adjNote').value.trim(), date = $('#adjDate').value || TODAY;
