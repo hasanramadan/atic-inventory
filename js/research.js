@@ -194,7 +194,7 @@
     chip();
   }
   function rerender() { var a = document.activeElement, k = a && a.dataset && a.dataset.k, y = window.scrollY, sx = {}; document.querySelectorAll('.tablewrap').forEach(function (w, i) { sx[i] = w.scrollLeft; }); render(); window.scrollTo(0, y); document.querySelectorAll('.tablewrap').forEach(function (w, i) { if (sx[i]) w.scrollLeft = sx[i]; }); if (k) { var n = document.querySelector('[data-k="' + CSS.escape(k) + '"]'); if (n) { n.focus(); if (n.select && n.type !== 'date') try { n.select(); } catch (e) {} } } }
-  function header(title, sub, right) { return '<div class="rs-top"><div><h1>' + title + '<span class="rs-tag">Under testing</span></h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="row" style="gap:8px;align-items:center"><span class="save-chip" id="saveChip"></span>' + (right || '') + '</div></div>'; }
+  function header(title, sub, right) { return '<div class="rs-top"><div><h1>' + title + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="row" style="gap:8px;align-items:center"><span class="save-chip" id="saveChip"></span>' + (right || '') + '</div></div>'; }
   function stBadge(s) { return '<span class="st st-' + esc(s || 'idea') + '">' + esc(STL[s] || s) + '</span>'; }
   function opts(list, cur) { return list.map(function (o) { var v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join(''); }
   function dl(id, list) { return '<datalist id="' + id + '">' + list.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>'; }

@@ -4,7 +4,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/app.css?v=202611291100">
-<style>table.rec td.n,table.rec th.n{text-align:right;white-space:nowrap}</style>
+<style>table.rec td.n,table.rec th.n{text-align:right;white-space:nowrap}
+.show{position:relative;height:600px;border-radius:22px;overflow:hidden;perspective:1500px;perspective-origin:50% 38%;user-select:none;touch-action:pan-y;outline:none;cursor:grab;
+ background:radial-gradient(120% 70% at 50% 0%,#24476b 0%,#132a40 45%,#0a1622 100%);box-shadow:0 30px 60px -30px rgba(8,20,35,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+.show:active{cursor:grabbing}
+.show::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.35));border-top:1px solid rgba(255,255,255,.06);pointer-events:none}
+.spot{position:absolute;left:50%;top:-10%;width:520px;height:120%;transform:translateX(-50%);background:radial-gradient(50% 60% at 50% 40%,rgba(255,230,170,.16),transparent 70%);pointer-events:none}
+.dust{position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 12% 30%,rgba(255,220,150,.5),transparent),radial-gradient(1px 1px at 78% 18%,rgba(255,255,255,.5),transparent),radial-gradient(1.5px 1.5px at 64% 52%,rgba(255,220,150,.35),transparent),radial-gradient(1px 1px at 30% 70%,rgba(255,255,255,.4),transparent),radial-gradient(1px 1px at 90% 64%,rgba(255,220,150,.4),transparent);animation:dust 14s linear infinite;pointer-events:none;opacity:.8}
+@keyframes dust{from{transform:translateY(0)}to{transform:translateY(-40px)}}
+.shead{position:absolute;top:20px;left:26px;right:26px;display:flex;gap:34px;align-items:flex-end;color:#e9eef5;z-index:200;pointer-events:none;flex-wrap:wrap}
+.shead div{display:flex;flex-direction:column}.shead .k{font:600 11px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.shead b{font:600 34px var(--f-display);line-height:1.1}.shead b.g{color:#e7b93b}.shead .u{font-size:12px;opacity:.6}.shead .as{margin-left:auto;font-size:12px;opacity:.55}
+.ring{position:absolute;left:50%;top:62%;transform-style:preserve-3d}
+.it{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transition:opacity .25s}
+.it .tw{position:absolute;left:-10px;bottom:0;transform:translateZ(-70px) rotateY(-24deg);transform-style:preserve-3d}
+.cb{position:absolute;bottom:0;left:0;transform-style:preserve-3d}
+.cb i{position:absolute;left:0;top:0;width:100%;height:100%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);background-blend-mode:overlay}
+.cb.free i,.cb.res i{background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 16px),repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 1px,transparent 1px 24px)!important;background-color:transparent}
+.it .bt{position:absolute;bottom:0;left:-120px;transform:translateZ(40px);-webkit-box-reflect:below 1px linear-gradient(transparent 62%,rgba(255,255,255,.22));filter:drop-shadow(0 18px 18px rgba(0,0,0,.45));transition:transform .4s}
+.it .bt.gl{width:70px;border-radius:26px 26px 10px 10px}
+.it.on .bt{transform:translateZ(60px) translateY(-6px) scale(1.04)}
+.it .pl{position:absolute;top:34px;left:-150px;width:300px;text-align:center;color:#e9eef5;transform:translateZ(60px);opacity:.55;transition:opacity .3s}
+.it.on .pl{opacity:1}
+.pl .pn{font:600 15px var(--f-display);letter-spacing:.02em}.pl .pc{font:600 26px var(--f-display);color:#fff}.pl .pc span{font-size:12px;opacity:.6;font-family:inherit}.pl .pp{font-size:12px;opacity:.75}.pl .pp b{color:#e7b93b}
+.nv{position:absolute;top:50%;transform:translateY(-50%);z-index:210;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:26px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+.nv:hover{background:rgba(255,255,255,.14)}.nv.l{left:18px}.nv.r{right:18px}
+.leg{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:22px;justify-content:center;color:rgba(233,238,245,.65);font-size:12px;z-index:200;pointer-events:none;flex-wrap:wrap}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}.leg .lg{background:#d4a017}.leg .lf{background:linear-gradient(90deg,#9b2335,#e8955b,#d9708f)}
+.sdet{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow)}
+.sdh{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}.sdh h2{margin:2px 0 0;font-size:24px}.sdh .row div{display:flex;flex-direction:column}.sdh b{font:600 24px var(--f-display)}
+.lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.lot{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:linear-gradient(180deg,var(--surface),var(--surface-2));transition:transform .2s,box-shadow .2s}
+.lot:hover{transform:translateY(-3px);box-shadow:0 12px 24px -14px rgba(0,0,0,.35)}
+.lot.rs{border-color:#d4a017;background:linear-gradient(180deg,rgba(212,160,23,.10),var(--surface))}
+.lot .ln{font:600 12px var(--f-mono);letter-spacing:.06em;opacity:.7}.lot .lq{font:600 26px var(--f-display)}.lot .lq span{font-size:12px;opacity:.6}.lot .lm{font-size:12px;opacity:.7}.lot .ld{margin-top:6px;font-size:13px;font-weight:600}.lot.rs .ld{color:#b8860b}.lot .lr{font-size:11px;opacity:.6;margin-top:4px}
+.b3{position:absolute;left:0;top:0;transform-style:preserve-3d}.b3 i{position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.ct3{display:flex;align-items:center;gap:16px;margin-top:10px}.ct3cam{width:300px;height:120px;perspective:700px;position:relative}.ct3w{position:absolute;left:20px;top:10px;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(-24deg)}.ct3n b{font:600 24px var(--f-display)}
+@media (max-width:700px){.show{height:540px}.shead{gap:16px}.shead b{font-size:24px}.shead .as{display:none}.ring{top:64%}}
+</style>
 </head><body>
 <div class="app"><aside class="rail" id="rail"></aside>
 <main id="main"><div class="boot"><div><i></i>Loading…</div></div></main></div>
@@ -13,6 +50,6 @@
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=202611291530"></script>
 
-<script src="js/finished.js?v=202611291540"></script>
+<script src="js/finished.js?v=202611291600"></script>
 <script>ATICFinished.start();</script>
 </body></html>

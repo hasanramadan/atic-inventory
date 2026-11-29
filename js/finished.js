@@ -4,7 +4,7 @@
    Loads = one truck / container for one destination: lots are put in it until it is full (cartons per pallet × pallets per load).
    Saved in app_docs "finished": { asOf, source, lines, assign, loads }. */
 (function () {
-  var A, F, ACT = [], CAP = {}, S = { tab: 'stock', open: null, editLoad: null };
+  var A, F, ACT = [], CAP = {}, S = { tab: 'warehouse', open: null, editLoad: null, act: 0, pos: null };
   var NAMES = { GM: 'Grenadine Molasses', BW: 'Orange Blossom Water', RW: 'Rose Water', LS: 'Lemon Substitute', WV: 'White Vinegar', FC: 'Fruit Cordial' };
   var TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -64,6 +64,7 @@
     var c = ld.capacity || null, inL = (ld.picks || []).reduce(function (t, p) { return t + p.qty; }, 0), pct = c ? Math.min(100, inL / c * 100) : 0, cc = cap(ld.item), ed = S.editLoad === ld.id && A.canWrite && ld.status !== 'loaded';
     var h = '<div class="panel" style="margin-bottom:10px;padding:14px 16px"><div class="row" style="justify-content:space-between"><div><b>' + esc(ld.dest || 'No destination') + '</b> · ' + esc(itemName(ld.item)) + (ld.dn ? ' · DN ' + esc(ld.dn) : '') + (ld.date ? ' · loading ' + nice(ld.date) : '') + '</div><div class="row" style="gap:6px">' + (ld.status === 'loaded' ? '<span class="chip ok">Loaded ' + nice(ld.loadedOn) + '</span>' : '<span class="chip soon">Planned</span>') +
       (A.canWrite && ld.status !== 'loaded' ? (ed ? '<button class="btn" data-ldone="' + ld.id + '" style="padding:3px 10px">Done</button>' : '<button class="btn" data-ledit="' + ld.id + '" style="padding:3px 10px">Add / change lots</button>') + '<button class="btn primary" data-lload="' + ld.id + '" style="padding:3px 10px">Mark loaded</button><button class="btn ghost" data-ldel="' + ld.id + '" style="padding:3px 8px" title="Delete">✕</button>' : '') + '</div></div>';
+    h += container3d(ld);
     h += '<div style="margin:10px 0 4px;height:14px;border-radius:7px;background:var(--surface-2);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:' + (c && inL >= c ? 'var(--green)' : 'var(--gold)') + '"></div></div><div class="small">' + n(inL) + (c ? ' of ' + n(c) + ' cartons' + (cc.cpp ? ' (' + (inL / cc.cpp).toFixed(1) + ' of ' + cc.ppt + ' pallets)' : '') + ' · ' + (inL >= c ? '<b style="color:var(--green)">Full</b>' : '<b>' + n(c - inL) + ' cartons to fill</b>') : ' cartons') + '</div>';
     h += '<div class="small" style="margin-top:6px">' + ((ld.picks || []).length ? ld.picks.map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0]; return 'Lot <b>' + esc(l ? l.lot : '?') + '</b>: ' + n(p.qty) + (ed ? ' <button class="btn ghost" data-pdel="' + ld.id + '|' + i + '" style="padding:0 6px">✕</button>' : ''); }).join(' · ') : '<span class="muted">No lots yet.</span>') + '</div>';
     if (ed) {
@@ -84,15 +85,107 @@
     return h;
   }
 
-  var TABS = [['stock', 'Stock'], ['loads', 'Loads & containers']];
+
+  /* ---------- 3D warehouse ---------- */
+  var COL = { GM: '#9b2335', BW: '#e8955b', RW: '#d9708f', WV: '#6fa8d6', FC: '#7b4fa0', LS: '#c7b52f' };
+  function shade(hex, f) { var c = parseInt(hex.slice(1), 16), r = c >> 16, g = c >> 8 & 255, b = c & 255; var m = function (v) { return Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))); }; return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')'; }
+  function box(x, y, z, w, d, h, col, attrs, extra) {
+    /* a solid box on the floor plane: x,y on the floor, z up */
+    return '<div class="b3" ' + (attrs || '') + ' style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px);width:' + w + 'px;height:' + d + 'px">' +
+      '<i class="t" style="width:' + w + 'px;height:' + d + 'px;transform:translateZ(' + h + 'px);background:' + shade(col, .18) + '">' + (extra || '') + '</i>' +
+      '<i class="f" style="width:' + w + 'px;height:' + h + 'px;transform:translateY(' + d + 'px) rotateX(-90deg);background:' + col + '"></i>' +
+      '<i class="s" style="width:' + d + 'px;height:' + h + 'px;transform:translateX(' + w + 'px) rotateZ(90deg) rotateX(-90deg);background:' + shade(col, -.28) + '"></i></div>';
+  }
+  function pallets(group) {
+    /* one pallet per "cartons per pallet", oldest lot first; a part pallet is lower */
+    var out = [];
+    group.slice().sort(function (a, b) { return (a.prod || '') < (b.prod || '') ? -1 : 1; }).forEach(function (l) {
+      var cpp = cap(itemKey(l)).cpp || 70, left = l.left;
+      while (left > 0) { var q = Math.min(cpp, left); out.push({ l: l, q: q, f: q / cpp }); left -= q; }
+    });
+    return out;
+  }
+  /* ---------- 3D showroom: one pedestal per product, the real bottle in front of its carton tower ---------- */
+  var IMG = { 'GM|750ml': 'gren750', 'GM|300ml': 'gren300', 'BW|750ml': 'blossom750', 'BW|300ml': 'blossom300', 'RW|750ml': 'rose750', 'RW|300ml': 'rose300', 'LS|1L': 'lemon1l', 'WV|1L': 'vinegar1l', 'WV|3.785L': 'vinegar1l', 'GM|500ml': 'gren750' };
+  var ORDER = ['GM', 'BW', 'RW', 'LS', 'WV', 'FC'];
+  function cube(w, h, d, col, cls) {
+    var face = 'background:' + col + ';';
+    return '<div class="cb ' + (cls || '') + '" style="width:' + w + 'px;height:' + h + 'px">' +
+      '<i style="' + face + 'transform:translateZ(' + d / 2 + 'px)"></i>' +
+      '<i style="' + face + 'transform:rotateY(180deg) translateZ(' + d / 2 + 'px)"></i>' +
+      '<i style="' + face + 'width:' + d + 'px;left:' + (w - d) / 2 + 'px;transform:rotateY(90deg) translateZ(' + w / 2 + 'px);filter:brightness(.72)"></i>' +
+      '<i style="' + face + 'width:' + d + 'px;left:' + (w - d) / 2 + 'px;transform:rotateY(-90deg) translateZ(' + w / 2 + 'px);filter:brightness(.72)"></i>' +
+      '<i style="' + face + 'height:' + d + 'px;top:' + (h - d) / 2 + 'px;transform:rotateX(90deg) translateZ(' + h / 2 + 'px);filter:brightness(1.25)"></i></div>';
+  }
+  function showData() {
+    var L = lines().filter(function (l) { return l.left > 0; }), g = {};
+    L.forEach(function (l) { var k = itemKey(l); (g[k] = g[k] || { k: k, lots: [], t: 0, r: 0 }); g[k].lots.push(l); g[k].t += l.left; if (l.dest) g[k].r += l.left; });
+    return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { var pa = a.k.split('|'), pb = b.k.split('|'); return (!!pa[2] - !!pb[2]) || (ORDER.indexOf(pa[0]) - ORDER.indexOf(pb[0])) || (b.t - a.t); });
+  }
+  function vWarehouse() {
+    var D = showData(), max = Math.max.apply(null, D.map(function (x) { return x.t; }).concat([1])), tot = 0, res = 0;
+    D.forEach(function (x) { tot += x.t; res += x.r; });
+    S.act = Math.max(0, Math.min(D.length - 1, S.act || 0));
+    var items = D.map(function (x, i) {
+      var p = x.k.split('|'), col = COL[p[0]] || '#888', im = IMG[p[0] + '|' + p[1]], H = Math.max(14, Math.round(250 * x.t / max)), hr = Math.round(H * x.r / x.t), c = cap(x.k);
+      var bh = /300/.test(p[1]) ? 190 : /3\.785/.test(p[1]) ? 250 : 236;
+      var tower = '<div class="tw">' + (hr ? cube(96, hr, 96, 'linear-gradient(180deg,rgba(212,160,23,.95),rgba(170,120,10,.95))', 'res') : '') + (H - hr > 0 ? '<div style="position:absolute;bottom:' + hr + 'px;transform-style:preserve-3d">' + cube(96, H - hr, 96, 'linear-gradient(180deg,' + shade(col, .15) + ',' + shade(col, -.25) + ')', 'free') + '</div>' : '') + '</div>';
+      var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + (p[2] ? ';filter:saturate(.6) brightness(.85)' : '') + '">' : '<div class="bt gl" style="height:200px;background:linear-gradient(180deg,' + shade(col, .3) + ',' + shade(col, -.3) + ')"></div>';
+      return '<div class="it" data-i="' + i + '">' + tower + bottle + '<div class="pl"><div class="pn">' + esc(itemName(x.k)) + '</div><div class="pc">' + n(x.t) + ' <span>cartons</span></div><div class="pp">' + (c.cpp ? (x.t / c.cpp).toFixed(1) + ' pallets · ' : '') + (x.r ? '<b>' + n(x.r) + '</b> promised' : 'all free') + '</div></div></div>';
+    }).join('');
+    var h = '<div class="show" id="show" tabindex="0" aria-label="Finished goods showroom. Use the arrow keys to turn."><div class="spot"></div><div class="dust"></div>' +
+      '<div class="shead"><div><span class="k">In the warehouse</span><b>' + n(tot) + '</b><span class="u">cartons</span></div><div><span class="k">Promised</span><b class="g">' + n(res) + '</b></div><div><span class="k">Free</span><b>' + n(tot - res) + '</b></div><div class="as">Count ' + nice(F.asOf) + ' + production after it</div></div>' +
+      '<div class="ring" id="ring">' + items + '</div><button class="nv l" data-nv="-1" aria-label="Previous">‹</button><button class="nv r" data-nv="1" aria-label="Next">›</button>' +
+      '<div class="leg"><span><i class="lg"></i>Gold = has a destination</span><span><i class="lf"></i>Colour = free</span><span>Drag, scroll or use ← → to turn</span></div></div><div id="showDet"></div>';
+    S._D = D;
+    return h;
+  }
+  function showDetail() {
+    var D = S._D || [], x = D[S.act], el = $('#showDet'); if (!el || !x) return;
+    var c = cap(x.k), lots = x.lots.slice().sort(function (a, b) { return (a.prod || '') < (b.prod || '') ? -1 : 1; });
+    el.innerHTML = '<div class="sdet"><div class="sdh"><div><div class="small muted" style="letter-spacing:.08em;text-transform:uppercase">Now showing</div><h2>' + esc(itemName(x.k)) + '</h2></div><div class="row" style="gap:22px"><div><span class="small muted">Cartons</span><b>' + n(x.t) + '</b></div><div><span class="small muted">Promised</span><b style="color:var(--gold)">' + n(x.r) + '</b></div><div><span class="small muted">Free</span><b>' + n(x.t - x.r) + '</b></div>' + (c.ctn ? '<div><span class="small muted">Full loads</span><b>' + (x.t / c.ctn).toFixed(2) + '</b></div>' : '') + '</div></div>' +
+      '<div class="lots">' + lots.map(function (l) { return '<div class="lot' + (l.dest ? ' rs' : '') + '"><div class="ln">Lot ' + esc(l.lot || '–') + '</div><div class="lq">' + n(l.left) + '<span> ctn</span></div><div class="lm">' + (l.prod ? 'Made ' + nice(l.prod) : '') + (l.exp ? ' · exp ' + nice(l.exp) : '') + '</div><div class="ld">' + (l.dest ? '→ ' + esc(l.dest) + (l.dn ? ' · DN ' + esc(l.dn) : '') + (l.loadDate ? ' · ' + nice(l.loadDate) : '') : 'Free') + '</div>' + (l.remark ? '<div class="lr">' + esc(l.remark) + '</div>' : '') + '</div>'; }).join('') + '</div></div>';
+  }
+  function showLayout() {
+    var ring = $('#ring'); if (!ring) return; var its = $$('.it', ring), N = its.length, pos = S.pos;
+    its.forEach(function (el, i) {
+      var d = i - pos, a = d * 0.62, x = Math.sin(a) * 430, z = (Math.cos(a) - 1) * 380, vis = Math.abs(d) < 3.6;
+      el.style.transform = 'translate3d(' + x + 'px,0,' + z + 'px) rotateY(' + (-a * 34) + 'deg)';
+      el.style.opacity = vis ? Math.max(0, 1 - Math.abs(d) * .22) : 0; el.style.zIndex = 100 - Math.round(Math.abs(d) * 10); el.style.pointerEvents = vis ? '' : 'none';
+      el.classList.toggle('on', Math.round(pos) === i);
+    });
+  }
+  function bindShow() {
+    var sh = $('#show'); if (!sh) return; var N = (S._D || []).length;
+    if (S.pos == null) S.pos = S.act;
+    var target = S.act, raf = null;
+    function go(t) { target = Math.max(0, Math.min(N - 1, t)); if (!raf) raf = requestAnimationFrame(step); }
+    function step() { S.pos += (target - S.pos) * 0.14; if (Math.abs(target - S.pos) < 0.002) S.pos = target; showLayout(); var a = Math.round(S.pos); if (a !== S.act) { S.act = a; showDetail(); } raf = S.pos !== target ? requestAnimationFrame(step) : null; }
+    showLayout(); showDetail();
+    var drag = null;
+    sh.onpointerdown = function (e) { if (e.target.closest('.nv')) return; drag = { x: e.clientX, p: S.pos, moved: false }; sh.setPointerCapture(e.pointerId); };
+    sh.onpointermove = function (e) { if (!drag) return; var dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; S.pos = Math.max(-.4, Math.min(N - .6, drag.p - dx / 260)); target = S.pos; showLayout(); };
+    sh.onpointerup = function (e) { if (!drag) return; var mv = drag.moved; drag = null; if (!mv) { var it = document.elementsFromPoint(e.clientX, e.clientY).map(function (x) { return x.closest && x.closest('.it'); }).filter(Boolean)[0]; if (it) { go(+it.dataset.i); return; } } go(Math.round(S.pos)); };
+    sh.onwheel = function (e) { e.preventDefault(); go(Math.round(target) + (e.deltaY + e.deltaX > 0 ? 1 : -1)); };
+    sh.onkeydown = function (e) { if (e.key === 'ArrowRight') go(Math.round(target) + 1); if (e.key === 'ArrowLeft') go(Math.round(target) - 1); };
+    $$('[data-nv]').forEach(function (b) { b.onclick = function () { go(Math.round(target) + +b.dataset.nv); }; });
+  }
+  function container3d(ld) {
+    var c = ld.capacity || 0, inL = (ld.picks || []).reduce(function (t, p) { return t + p.qty; }, 0), f = c ? Math.min(1, inL / c) : 0, col = COL[ld.item.split('|')[0]] || '#888';
+    var W = 260, Dp = 70, Hh = 70;
+    return '<div class="ct3"><div class="ct3cam"><div class="ct3w">' + box(0, 0, 0, W, Dp, Hh, '#c9ced6', 'style="opacity:.25"') + box(2, 2, 0, Math.max(2, (W - 4) * f), Dp - 4, Hh - 4, col) + '</div></div><div class="ct3n"><b>' + Math.round(f * 100) + '%</b> full</div></div>';
+  }
+
+  var TABS = [['warehouse', 'Showroom'], ['stock', 'Lots'], ['loads', 'Loads & containers']];
   function render() {
     var m = $('#main');
     var h = '<div style="margin-bottom:14px"><h1 style="font-size:26px;margin:0">Finished goods & destinations <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">What we have in the warehouse: the ' + nice(F.asOf) + ' count, plus every run packed after it (with its lot), minus what was loaded.</p></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'loads' ? vLoads() : vStock();
+    h += S.tab === 'loads' ? vLoads() : S.tab === 'stock' ? vStock() : vWarehouse();
     m.innerHTML = h; bind();
   }
   function bind() {
+    bindShow();
     $$('[data-open]').forEach(function (b) { b.onclick = function () { S.open = b.dataset.open; render(); }; });
     if ($('#eX')) $('#eX').onclick = function () { S.open = null; render(); };
     if ($('#eSave')) $('#eSave').onclick = function () { var id = this.dataset.id; F.assign = F.assign || {}; F.assign[id] = Object.assign(F.assign[id] || {}, { dest: $('#eDest').value.trim(), dn: $('#eDn').value.trim(), loadDate: $('#eDate').value || null, remark: $('#eRem').value.trim(), by: who() }); S.open = null; save(); };
