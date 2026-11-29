@@ -109,7 +109,7 @@
   var IMG = { 'GM|750ml': 'gren750', 'GM|300ml': 'gren300', 'BW|750ml': 'blossom750', 'BW|300ml': 'blossom300', 'RW|750ml': 'rose750', 'RW|300ml': 'rose300', 'LS|1L': 'lemon1l', 'WV|1L': 'vinegar1l', 'WV|3.785L': 'vinegar1l', 'GM|500ml': 'gren750' };
   var ORDER = ['GM', 'BW', 'RW', 'LS', 'WV', 'FC'];
   function cube(w, h, d, col, cls) {
-    var face = 'background:' + col + ';';
+    var face = 'background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 16px),repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 1px,transparent 1px 24px),' + col + ';';
     return '<div class="cb ' + (cls || '') + '" style="width:' + w + 'px;height:' + h + 'px">' +
       '<i style="' + face + 'transform:translateZ(' + d / 2 + 'px)"></i>' +
       '<i style="' + face + 'transform:rotateY(180deg) translateZ(' + d / 2 + 'px)"></i>' +
@@ -130,7 +130,8 @@
       var p = x.k.split('|'), col = COL[p[0]] || '#888', im = IMG[p[0] + '|' + p[1]], H = Math.max(14, Math.round(250 * x.t / max)), hr = Math.round(H * x.r / x.t), c = cap(x.k);
       var bh = /300/.test(p[1]) ? 190 : /3\.785/.test(p[1]) ? 250 : 236;
       var tower = '<div class="tw">' + (hr ? cube(96, hr, 96, 'linear-gradient(180deg,rgba(212,160,23,.95),rgba(170,120,10,.95))', 'res') : '') + (H - hr > 0 ? '<div style="position:absolute;bottom:' + hr + 'px;transform-style:preserve-3d">' + cube(96, H - hr, 96, 'linear-gradient(180deg,' + shade(col, .15) + ',' + shade(col, -.25) + ')', 'free') + '</div>' : '') + '</div>';
-      var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + (p[2] ? ';filter:saturate(.6) brightness(.85)' : '') + '">' : '<div class="bt gl" style="height:200px;background:linear-gradient(180deg,' + shade(col, .3) + ',' + shade(col, -.3) + ')"></div>';
+      var fl = p[2] ? ';filter:saturate(.6) brightness(.85)' : '';
+      var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + fl + '"><img class="rf" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + fl + '">' : '<div class="bt gl" style="height:200px;background:linear-gradient(180deg,' + shade(col, .3) + ',' + shade(col, -.3) + ')"></div>';
       return '<div class="it" data-i="' + i + '">' + tower + bottle + '<div class="pl"><div class="pn">' + esc(itemName(x.k)) + '</div><div class="pc">' + n(x.t) + ' <span>cartons</span></div><div class="pp">' + (c.cpp ? (x.t / c.cpp).toFixed(1) + ' pallets · ' : '') + (x.r ? '<b>' + n(x.r) + '</b> promised' : 'all free') + '</div></div></div>';
     }).join('');
     var h = '<div class="show" id="show" tabindex="0" aria-label="Finished goods showroom. Use the arrow keys to turn."><div class="spot"></div><div class="dust"></div>' +
