@@ -1529,3 +1529,41 @@ function usedLines(model, d, matId) {
     return h.replace(/(<\/h3>|<\/h2>)/, '$1' + note);
   };
 })();
+
+/* Overview (29 Nov 2026): no "Learned from counts" / "Check the count" inside the boxes.
+   One "Count check" table under everything instead: last count vs new count for every material. */
+(function () {
+  var _cardLC = card;
+  card = function (r) {
+    return _cardLC(r)
+      .replace(/<dt[^>]*>Learned from counts<\/dt><dd>[\s\S]*?<\/dd>/, '')
+      .replace(/<dt>Check the count<\/dt><dd[^>]*>[\s\S]*?<\/dd>/, '');
+  };
+  function countCheck(fc) {
+    var counts = usCounts();
+    var h = '<div class="panel" id="countCheck" style="margin-top:18px"><div class="row" style="justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px"><h3 style="font-size:16px">Count check: last count vs new count</h3>';
+    if (counts.length < 2) return h + '</div><p class="hint" style="margin:0">Needs two inventory counts. It fills in by itself with the next count you save.</p></div>';
+    var periods = []; for (var i = 1; i < counts.length; i++) periods.push(usPeriod(fc.model, counts[i - 1], counts[i]));
+    var sel = periods.filter(function (p) { return p.to === S.ccPer; })[0] || periods[periods.length - 1];
+    if (periods.length > 1) h += '<select id="ccPer" aria-label="Which two counts" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">' + periods.slice().reverse().map(function (p) { return '<option value="' + p.to + '"' + (p === sel ? ' selected' : '') + '>' + U.nice(p.from) + ' → ' + U.nice(p.to) + '</option>'; }).join('') + '</select>';
+    h += '</div>';
+    var L = {}; try { L = learnUse(); } catch (e) { L = {}; } var odd = learnUse.odd || {};
+    var ok = 0, chk = 0;
+    var rows = sel.rows.map(function (r) {
+      var c = usGapCls(r), x = L[r.id], o = odd[r.id];
+      var match = c === 'good' || (c === '' && Math.abs(r.gap) <= 0.5) ? '<span class="chip ok" style="padding:1px 8px">Matches</span>' : c === 'bad' ? '<span class="chip order" style="padding:1px 8px">Big gap</span>' : c === 'warn' ? '<span class="chip soon" style="padding:1px 8px">Check</span>' : '<span class="small muted">–</span>';
+      if (/Matches/.test(match)) ok++; else if (/Big gap|Check/.test(match)) chk++;
+      var learned = x ? (x.f === 1 ? 'Recipes match' : (Math.round((x.f - 1) * 100) > 0 ? '+' : '') + Math.round((x.f - 1) * 100) + '% vs recipes') + ' <span class="small muted">(' + x.n + ' period' + (x.n === 1 ? '' : 's') + ')</span>' : o ? '<span class="small" style="color:var(--amber)">Too far apart to learn</span>' : '<span class="small muted">–</span>';
+      return '<tr><td><b>' + esc(r.name) + '</b> <span class="small muted">' + esc(r.unit) + '</span></td><td class="n">' + fmtN(r.before) + '</td><td class="n">' + (r.received ? '+' + fmtN(r.received) : '') + '</td><td class="n">' + fmtN(r.after) + '</td><td class="n"><b>' + fmtN(r.used) + '</b></td><td class="n">' + fmtN(r.expected) + '</td><td class="n">' + (r.gap > 0 ? '+' : '') + fmtN(r.gap) + '</td><td>' + match + '</td><td class="small">' + learned + '</td></tr>';
+    }).join('');
+    h += '<p class="small muted" style="margin:0 0 8px">' + U.nice(sel.from) + ' → ' + U.nice(sel.to) + ' · ' + sel.days + ' production day' + (sel.days === 1 ? '' : 's') + ' · <b>' + ok + '</b> match' + (chk ? ' · <b style="color:var(--amber)">' + chk + '</b> to check' : '') + '</p>';
+    if (sel.missing.length) h += '<p class="small" style="color:var(--amber);margin:0 0 8px">No Line Planner actual for ' + sel.missing.map(function (d) { return U.nice(d); }).join(', ') + ': batches from those days are missing from "Batches × recipe".</p>';
+    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Material</th><th class="n">Count ' + U.nice(sel.from) + '</th><th class="n">Received</th><th class="n">Count ' + U.nice(sel.to) + '</th><th class="n">Really used</th><th class="n">Batches × recipe</th><th class="n">Gap</th><th>Result</th><th>Learned from all counts</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="9" class="muted">No material has both counts.</td></tr>') + '</tbody></table></div>';
+    h += '<p class="hint" style="margin:10px 0 0">Really used = count before + received − count after. Batches × recipe = batches prepared in the Line Planner between the two counts × the recipe used that day. Each material is in its own unit (shown next to its name).</p></div>';
+    return h;
+  }
+  var _vOvC = vOverview, _aOvC = after.overview;
+  vOverview = function (fc) { var h = _vOvC(fc); try { h += countCheck(fc); } catch (e) { h += '<div class="panel"><p class="hint">Count check could not be built: ' + esc(e.message || String(e)) + '</p></div>'; } return h; };
+  after.overview = function (fc) { if (_aOvC) _aOvC(fc); var p = $('#ccPer'); if (p) p.onchange = function () { S.ccPer = p.value; render(); }; };
+})();
