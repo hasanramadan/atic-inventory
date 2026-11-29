@@ -307,6 +307,15 @@
       ra.replacedBy = sb.to; ra.replacedByName = rb.name; ra.status = 'idle'; ra.runOut = null; ra.daysToOrder = null; ra.orderBy = null; ra.suggestedQty = 0;
       ra.why = ['Finished: ' + rb.name + ' is used instead in the recipes (' + fmt(sb.f || 1) + ' for each 1), so nothing needs ordering for ' + ra.name + '.'];
     });
+    /* "no order, note only" (set per material in materials.items: noOrder + noOrderNote): keep the run-out date, never flag an order */
+    (m.materials || []).forEach(function (mt) {
+      if (!mt || !mt.noOrder) return;
+      var ra = results.filter(function (x) { return x.id === mt.id; })[0]; if (!ra || ra.replacedBy) return;
+      var sb = SUBS[mt.id], to = sb ? (typeof sb === 'string' ? sb : sb.to) : null, rb = to ? results.filter(function (x) { return x.id === to; })[0] : null;
+      ra.noOrder = true; ra.noOrderNote = mt.noOrderNote || ''; ra.noOrderTo = rb ? rb.name : '';
+      ra.status = 'idle'; ra.daysToOrder = null; ra.orderBy = null; ra.suggestedQty = 0;
+      ra.why = [(mt.noOrderNote || 'No order needed (set by you).') + (ra.runOut ? ' Runs out about ' + ra.runOut + '.' : '')];
+    });
     var dayBatches = {};
     for (var q = 0; q < HORIZON; q++) { var dq = addDays(start, q), bt = {}; items(dq).forEach(function (it) { bt[it.product] = (bt[it.product] || 0) + it.batches; }); dayBatches[dq] = bt; }
     var paceBt = function (d) { var o = {}; paceItems(m, d, avg, sc).forEach(function (it) { o[it.product] = (o[it.product] || 0) + it.batches; }); return o; };
