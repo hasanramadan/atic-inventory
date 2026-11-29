@@ -36,13 +36,18 @@
       });
     });
     out.forEach(function (l) { var o = (F.assign || {})[l.id]; if (o) ['dest', 'dn', 'loadDate', 'remark'].forEach(function (k) { if (o[k] !== undefined) l[k] = o[k]; }); });
+    out.forEach(function (l) {
+      var al = (F.alloc || {})[l.id];
+      if (!al) al = l.dest ? [{ dest: l.dest, qty: l.qty, dn: l.dn, loadDate: l.loadDate }] : [];
+      l.alloc = al; l.share = (F.share || {})[l.id] || null;
+    });
     var took = {}, plan = {};
     (F.loads || []).forEach(function (ld) { (ld.picks || []).forEach(function (p) { var t = ld.status === 'loaded' ? took : plan; t[p.line] = (t[p.line] || 0) + p.qty; }); });
-    out.forEach(function (l) { l.loaded = took[l.id] || 0; l.planned = plan[l.id] || 0; l.left = l.qty - l.loaded; l.k = itemKey(l); });
+    out.forEach(function (l) { l.loaded = took[l.id] || 0; l.planned = plan[l.id] || 0; l.left = l.qty - l.loaded; l.k = itemKey(l); var a = 0; l.alloc.forEach(function (x) { a += x.qty || 0; }); l.dq = Math.min(l.left, a); l.dest = l.alloc.length ? l.alloc.map(function (x) { return x.dest; }).join(', ') : ''; });
     return out;
   }
   function groupsOf(L) {
-    var g = {}; L.forEach(function (l) { (g[l.k] = g[l.k] || { k: l.k, lots: [], t: 0, d: 0 }); g[l.k].lots.push(l); g[l.k].t += l.left; if (l.dest) g[l.k].d += l.left; });
+    var g = {}; L.forEach(function (l) { (g[l.k] = g[l.k] || { k: l.k, lots: [], t: 0, d: 0 }); g[l.k].lots.push(l); g[l.k].t += l.left; g[l.k].d += l.dq; });
     return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { var pa = a.k.split('|'), pb = b.k.split('|'); return (!!pa[2] - !!pb[2]) || (ORDER.indexOf(pa[0]) - ORDER.indexOf(pb[0])) || (b.t - a.t); });
   }
   function knownDests() { var o = {}; lines().forEach(function (l) { if (l.dest) o[l.dest] = 1; }); (F.loads || []).forEach(function (x) { if (x.dest) o[x.dest] = 1; }); ['KSA', 'Kuwait', 'UAE', 'Qatar', 'Oman', 'Bahrain'].forEach(function (d) { o[d] = 1; }); return Object.keys(o).sort(); }
@@ -63,12 +68,24 @@
 
   /* ---------- Stock: every product at once ---------- */
   function lotRow(l) {
-    if (S.edit === l.id && A.canWrite) return '<div class="lr ed"><div class="lh"><b>Lot ' + esc(l.lot || '–') + '</b><span>' + n(l.left) + ' ctn</span></div><div class="ef"><input id="eDest" list="destList" value="' + esc(l.dest) + '" placeholder="Destination (empty = free)"><input id="eDn" value="' + esc(l.dn) + '" placeholder="DN"><input id="eDate" type="date" value="' + (l.loadDate || '') + '" title="Loading date"><input id="eRem" value="' + esc(l.remark) + '" placeholder="Note"></div><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="eSave" data-id="' + esc(l.id) + '" style="padding:4px 12px">Save</button><button class="btn ghost" id="eX" style="padding:4px 10px">Cancel</button></div></div>';
-    return '<div class="lr' + (l.dest ? ' has' : '') + '"><div class="lh"><b>Lot ' + esc(l.lot || '–') + '</b><span>' + n(l.left) + ' ctn</span></div><div class="lm">' + (l.prod ? 'Made ' + nice(l.prod) : 'Date not labelled') + (l.exp ? ' · exp ' + nice(l.exp) : '') + (l.section ? ' · ' + esc(l.section) : '') + (l.planned ? ' · <b>' + n(l.planned) + ' in a planned load</b>' : '') + '</div><div class="row" style="justify-content:space-between;gap:6px;margin-top:5px">' + destTag(l) + (A.canWrite ? '<button class="ebt" data-edit="' + esc(l.id) + '" title="Change destination">✎</button>' : '') + '</div>' + (l.remark ? '<div class="lnote">' + esc(l.remark) + '</div>' : '') + '</div>';
+    var W = A.canWrite, free = Math.max(0, l.left - l.dq), h = '<div class="lot1' + (l.dq ? ' has' : '') + '"><div class="lh"><div><b>Lot ' + esc(l.lot || '–') + '</b><div class="lm">' + (l.prod ? 'Made ' + nice(l.prod) : 'Date not labelled') + (l.exp ? ' · exp ' + nice(l.exp) : '') + (l.section ? ' · ' + esc(l.section) : '') + '</div></div><div class="lq">' + n(l.left) + '<span>cartons</span></div></div>';
+    h += '<div class="allocs">' + l.alloc.map(function (x, i) {
+      if (S.edit === l.id + '#' + i && W) return allocForm(l, x, i);
+      return '<div class="al"><span class="dtag">' + flag(x.dest) + '<b>' + esc(x.dest) + '</b>' + (x.dn ? '<span>DN ' + esc(x.dn) + '</span>' : '') + (x.loadDate ? '<span>' + nice(x.loadDate) + '</span>' : '') + '</span><b class="aq">' + n(Math.min(x.qty, l.left)) + ' ctn</b>' + (W ? '<button class="mini" data-aed="' + esc(l.id) + '#' + i + '">Edit</button>' : '') + (x.note ? '<div class="lnote">' + esc(x.note) + '</div>' : '') + '</div>';
+    }).join('') + (free > 0 ? '<div class="al fr"><span class="dtag free">Free · no destination</span><b class="aq">' + n(free) + ' ctn</b></div>' : '') +
+      (S.edit === l.id + '#new' && W ? allocForm(l, { dest: '', qty: free, dn: '', loadDate: '' }, 'new') : (W && free > 0 ? '<button class="mini add" data-aed="' + esc(l.id) + '#new">＋ Give a destination</button>' : '')) + '</div>';
+    if (l.share) h += '<div class="share">🔗 Last pallet shared with lot <b>' + esc(l.share.lot) + '</b>: ' + n(l.share.mine) + ' ctn from this lot' + (l.share.other ? ' + ' + n(l.share.other) + ' ctn from ' + esc(l.share.lot) : '') + (l.share.note ? ' · ' + esc(l.share.note) : '') + (W ? ' <button class="mini" data-shr="' + esc(l.id) + '">Edit</button>' : '') + '</div>';
+    else if (W && S.edit !== l.id + '#share') h += '<button class="mini ghosty" data-shr="' + esc(l.id) + '">Pallet shared with another lot?</button>';
+    if (S.edit === l.id + '#share' && W) { var sh = l.share || {}; h += '<div class="aform"><div class="small" style="margin-bottom:6px">A pallet that started on one lot and was finished with the next one.</div><input id="sLot" value="' + esc(sh.lot || '') + '" placeholder="Other lot (e.g. 26329-1)"><input id="sMine" type="number" min="0" value="' + (sh.mine || '') + '" placeholder="Cartons of this lot"><input id="sOther" type="number" min="0" value="' + (sh.other || '') + '" placeholder="Cartons of the other lot"><input id="sNote" value="' + esc(sh.note || '') + '" placeholder="Note (pallet no. …)"><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="sSave" data-id="' + esc(l.id) + '">Save</button>' + (l.share ? '<button class="btn" id="sDel" data-id="' + esc(l.id) + '">Remove</button>' : '') + '<button class="btn ghost" data-cancel="1">Cancel</button></div></div>'; }
+    if (l.remark) h += '<div class="lnote">' + esc(l.remark) + '</div>';
+    return h + '</div>';
+  }
+  function allocForm(l, x, i) {
+    return '<div class="aform"><input id="aDest" list="destList" value="' + esc(x.dest) + '" placeholder="Destination (KSA, Kuwait…)"><input id="aQty" type="number" min="1" value="' + (x.qty || '') + '" placeholder="Cartons"><input id="aDn" value="' + esc(x.dn || '') + '" placeholder="DN"><input id="aDate" type="date" value="' + (x.loadDate || '') + '" title="Loading date"><input id="aNote" value="' + esc(x.note || '') + '" placeholder="Note"><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="aSave" data-id="' + esc(l.id) + '" data-i="' + i + '">Save</button>' + (i !== 'new' ? '<button class="btn" id="aDel" data-id="' + esc(l.id) + '" data-i="' + i + '">Remove destination</button>' : '') + '<button class="btn ghost" data-cancel="1">Cancel</button></div></div>';
   }
   function vStock() {
     var G = groupsOf(lines().filter(function (l) { return l.left > 0; })), max = Math.max.apply(null, G.map(function (g) { return g.t; }).concat([1])), tot = 0, dd = 0, byDest = {};
-    G.forEach(function (g) { tot += g.t; dd += g.d; g.lots.forEach(function (l) { if (l.dest) byDest[l.dest] = (byDest[l.dest] || 0) + l.left; }); });
+    G.forEach(function (g) { tot += g.t; dd += g.d; g.lots.forEach(function (l) { l.alloc.forEach(function (x) { byDest[x.dest] = (byDest[x.dest] || 0) + Math.min(x.qty, l.left); }); }); });
     var h = '<datalist id="destList">' + knownDests().map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>';
     h += '<div class="sumrow"><div class="sm"><span>In the warehouse</span><b>' + n(tot) + '</b><i>cartons</i></div><div class="sm"><span>With a destination</span><b>' + n(dd) + '</b><i>' + Object.keys(byDest).map(function (d) { return flag(d) + ' ' + esc(d) + ' ' + n(byDest[d]); }).join(' · ') + '</i></div><div class="sm"><span>Free (no destination)</span><b>' + n(tot - dd) + '</b><i>cartons</i></div><div class="sm"><span>Count</span><b>' + nice(F.asOf) + '</b><i>+ every run packed after it</i></div></div>';
     h += '<div class="pgrid">' + G.map(function (g) {
@@ -109,7 +126,7 @@
         var G = groupsOf(L.filter(function (l) { return l.left - l.planned > 0; }));
         h += '<div class="pick"><div class="row" style="justify-content:space-between"><b>Take cartons from these lots</b><span class="small muted">Type the cartons next to each lot (or press All), then press Add to the load. Lots already meant for ' + esc(ld.dest || 'this destination') + ' are highlighted.</span></div>' + G.map(function (g) {
           return '<div class="pg"><div class="pgh"><span class="dot" style="background:' + (COL[g.k.split('|')[0]] || '#888') + '"></span><b>' + esc(itemName(g.k)) + '</b><span class="small muted">' + cpp(g.k) + ' cartons per pallet</span><button class="btn ghost" data-fill="' + esc(g.k) + '" style="padding:2px 10px;margin-left:auto">Fill the space with this (oldest lots first)</button></div>' +
-            g.lots.filter(function (l) { return l.left - l.planned > 0; }).map(function (l) { var mine = ld.dest && l.dest && l.dest.toLowerCase() === ld.dest.toLowerCase(); return '<div class="pl2' + (mine ? ' mine' : '') + '"><span>Lot <b>' + esc(l.lot) + '</b></span><span class="small">' + (l.prod ? 'made ' + nice(l.prod) : '–') + '</span><span class="small">' + n(l.left - l.planned) + ' free to load</span><span class="small">' + (l.dest ? flag(l.dest) + ' ' + esc(l.dest) : '<span class="muted">no destination</span>') + '</span><input type="number" min="0" max="' + (l.left - l.planned) + '" data-q="' + esc(l.id) + '" placeholder="cartons"><button class="btn ghost" data-all="' + esc(l.id) + '" style="padding:2px 8px" title="All of this lot">All</button></div>'; }).join('') + '</div>';
+            g.lots.filter(function (l) { return l.left - l.planned > 0; }).map(function (l) { var mine = ld.dest && l.alloc.some(function (x) { return x.dest.toLowerCase() === ld.dest.toLowerCase(); }); return '<div class="pl2' + (mine ? ' mine' : '') + '"><span>Lot <b>' + esc(l.lot) + '</b></span><span class="small">' + (l.prod ? 'made ' + nice(l.prod) : '–') + '</span><span class="small">' + n(l.left - l.planned) + ' free to load</span><span class="small">' + (l.dest ? flag(l.dest) + ' ' + esc(l.dest) : '<span class="muted">no destination</span>') + '</span><input type="number" min="0" max="' + (l.left - l.planned) + '" data-q="' + esc(l.id) + '" placeholder="cartons"><button class="btn ghost" data-all="' + esc(l.id) + '" style="padding:2px 8px" title="All of this lot">All</button></div>'; }).join('') + '</div>';
         }).join('') + '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" id="pAdd" data-ld="' + ld.id + '">Add to the load</button></div></div>';
       }
       h += '</div>';
@@ -129,10 +146,23 @@
   function bind() {
     /* gentle 3D tilt of each product stage under the mouse */
     $$('.fgc').forEach(function (c) { var st = $('.stage', c); c.onmousemove = function (e) { var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; st.style.transform = 'rotateX(' + (10 - y * 10) + 'deg) rotateY(' + (-18 + x * 30) + 'deg)'; }; c.onmouseleave = function () { st.style.transform = ''; }; });
-    $$('[data-edit]').forEach(function (b) { b.onclick = function () { S.edit = b.dataset.edit; render(); var i = $('#eDest'); if (i) i.focus(); }; });
-    if ($('#eX')) $('#eX').onclick = function () { S.edit = null; render(); };
-    if ($('#eSave')) $('#eSave').onclick = function () { var id = this.dataset.id; F.assign = F.assign || {}; F.assign[id] = { dest: $('#eDest').value.trim(), dn: $('#eDn').value.trim(), loadDate: $('#eDate').value || null, remark: $('#eRem').value.trim(), by: who(), at: new Date().toISOString() }; S.edit = null; save(); };
-    if ($('#eDest')) $('#eDest').onkeydown = function (e) { if (e.key === 'Enter') $('#eSave').click(); };
+    function lineOf(id) { return lines().filter(function (x) { return x.id === id; })[0]; }
+    function allocOf(id) { F.alloc = F.alloc || {}; if (!F.alloc[id]) F.alloc[id] = lineOf(id).alloc.map(function (x) { return Object.assign({}, x); }); return F.alloc[id]; }
+    $$('[data-aed]').forEach(function (b) { b.onclick = function () { S.edit = b.dataset.aed; render(); var i = $('#aDest'); if (i) i.focus(); }; });
+    $$('[data-shr]').forEach(function (b) { b.onclick = function () { S.edit = b.dataset.shr + '#share'; render(); }; });
+    $$('[data-cancel]').forEach(function (b) { b.onclick = function () { S.edit = null; render(); }; });
+    if ($('#aSave')) $('#aSave').onclick = function () {
+      var id = this.dataset.id, i = this.dataset.i, l = lineOf(id), al = allocOf(id), q = Number($('#aQty').value), dest = $('#aDest').value.trim();
+      if (!dest) { A.toast('Type the destination'); return; }
+      var others = al.reduce(function (t, x, j) { return t + (String(j) === i ? 0 : x.qty || 0); }, 0);
+      if (!(q > 0) || q > l.left - others) { A.toast('Cartons must be between 1 and ' + n(l.left - others)); return; }
+      var x = { dest: dest, qty: q, dn: $('#aDn').value.trim(), loadDate: $('#aDate').value || null, note: $('#aNote').value.trim(), by: who(), at: new Date().toISOString() };
+      if (i === 'new') al.push(x); else al[+i] = x;
+      if (F.assign && F.assign[id]) F.assign[id].dest = ''; S.edit = null; save();
+    };
+    if ($('#aDel')) $('#aDel').onclick = function () { var id = this.dataset.id, al = allocOf(id); al.splice(+this.dataset.i, 1); if (F.assign && F.assign[id]) F.assign[id].dest = ''; F.lines.forEach(function (x) { if (x.id === id) x.dest = ''; }); S.edit = null; save(); };
+    if ($('#sSave')) $('#sSave').onclick = function () { var id = this.dataset.id; F.share = F.share || {}; var lot = $('#sLot').value.trim(); if (!lot) { A.toast('Type the other lot'); return; } F.share[id] = { lot: lot, mine: Number($('#sMine').value) || 0, other: Number($('#sOther').value) || 0, note: $('#sNote').value.trim(), by: who() }; S.edit = null; save(); };
+    if ($('#sDel')) $('#sDel').onclick = function () { delete F.share[this.dataset.id]; S.edit = null; save(); };
     if ($('#nSave')) $('#nSave').onclick = function () { var ld = { id: 'L' + Date.now().toString(36), dest: $('#nDest').value.trim(), dn: $('#nDn').value.trim(), date: $('#nDate').value || null, pallets: Number($('#nPal').value) || 22, picks: [], status: 'planned', by: who(), at: new Date().toISOString() }; F.loads = (F.loads || []).concat([ld]); S.load = ld.id; save(); };
     $$('[data-lopen]').forEach(function (b) { b.onclick = function () { S.load = b.dataset.lopen; render(); }; });
     $$('[data-lclose]').forEach(function (b) { b.onclick = function () { S.load = null; render(); }; });
@@ -145,7 +175,7 @@
     $$('[data-fill]').forEach(function (b) { b.onclick = function () {
       var ld = ldOf(S.load), L = lines(), k = b.dataset.fill, I = loadInfo(ld, L), need = Math.floor((I.cap - I.pal) * cpp(k) + 1e-6);
       if (need <= 0) { A.toast('The load is already full'); return; }
-      L.filter(function (l) { return l.k === k && l.left - l.planned > 0 && (!l.dest || !ld.dest || l.dest.toLowerCase() === ld.dest.toLowerCase()); }).sort(function (a, c) { return (a.prod || '9') < (c.prod || '9') ? -1 : 1; }).forEach(function (l) { if (need <= 0) return; var q = Math.min(need, l.left - l.planned); ld.picks.push({ line: l.id, qty: q }); need -= q; });
+      L.filter(function (l) { return l.k === k && l.left - l.planned > 0 && (!l.alloc.length || !ld.dest || l.alloc.some(function (x) { return x.dest.toLowerCase() === ld.dest.toLowerCase(); })); }).sort(function (a, c) { return (a.prod || '9') < (c.prod || '9') ? -1 : 1; }).forEach(function (l) { if (need <= 0) return; var q = Math.min(need, l.left - l.planned); ld.picks.push({ line: l.id, qty: q }); need -= q; });
       save();
     }; });
     $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
