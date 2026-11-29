@@ -1574,8 +1574,14 @@ function usedLines(model, d, matId) {
   after.overview = function (fc) {
     if (_aOvU) _aOvU(fc);
     try {
-      var end = U.addDays(TODAY, 6), used = {};
-      (fc.results || []).forEach(function (r) { (r.daily || []).forEach(function (x) { if (x.date >= TODAY && x.date <= end && Number(x.use) > 0) used[r.id] = true; }); });
+      /* products running now = the latest Line actual + the factory plan for the next 7 days */
+      var end = U.addDays(TODAY, 6), keys = {}, used = {};
+      var ad = Object.keys((typeof LP !== 'undefined' && LP.days) || {}).filter(function (d) { return d <= TODAY; }).sort().pop();
+      if (ad) Object.keys(LP.days[ad] || {}).forEach(function (k) { keys[k] = 1; });
+      var pd = (S.saved.plan && S.saved.plan.days) || {};
+      Object.keys(pd).forEach(function (d) { if (d >= TODAY && d <= end) Object.keys(pd[d] || {}).forEach(function (k) { keys[k] = 1; }); });
+      Object.keys(keys).forEach(function (k) { var p = k.split('|'), rec = ((fc.model.recipes || {})[p[0]] || {})[p[1]] || {}; Object.keys(rec).forEach(function (m) { if (Number(rec[m]) > 0) used[m] = true; }); });
+      if (used.citric) used.citricmono = true; if (used.irani) used.uae = true;
       document.querySelectorAll('#main .grid').forEach(function (g) {
         var cards = [].slice.call(g.querySelectorAll(':scope > .card[data-m]')); if (cards.length < 2) return;
         var first = cards.filter(function (c) { return used[c.dataset.m]; }), rest = cards.filter(function (c) { return !used[c.dataset.m]; });
