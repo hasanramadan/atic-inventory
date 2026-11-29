@@ -236,13 +236,56 @@
     return h;
   }
 
-  var TABS = [['overview', 'Overview'], ['stock', 'Stock table'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
+
+  /* ---------- Count check: one count against the next, like the raw materials ---------- */
+  function winOf(c, next) { return { from: c.after ? addDays(c.date, 1) : c.date, to: next.after ? next.date : addDays(next.date, -1) }; }
+  function checkPeriod(a, b) {
+    var w = winOf(a, b), used = {}, ctn = 0, days = {};
+    ACT.forEach(function (x) {
+      if (x.date < w.from || x.date > w.to) return; var d = dmg(x), first = true;
+      (x.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }).forEach(function (r) {
+        var br = (P.brand || {})[x.id + '|' + r.product + '|' + r.size] || 'Yamama', R = P.recipes[r.product + '|' + r.size + '|' + br]; if (!R) return;
+        Object.keys(R).forEach(function (k) { used[k] = (used[k] || 0) + R[k] * r.boxes; });
+        if (first) { var bt = bottleOf(R), cp = capOf(R), lb = labelOf(R); if (bt) used[bt] = (used[bt] || 0) + (d.sample || 0) + (d.bottle || 0); if (cp) used[cp] = (used[cp] || 0) + (d.sample || 0); if (lb) used[lb] = (used[lb] || 0) + (d.sample || 0); first = false; }
+        ctn += r.boxes; days[x.date] = 1;
+      });
+    });
+    var rec = {}; (P.receipts || []).forEach(function (r) { if (r.date >= w.from && r.date <= (b.after ? b.date : addDays(b.date, -1))) rec[r.item] = (rec[r.item] || 0) + r.qty; });
+    var rows = P.items.map(function (i) {
+      var bf = a.qty[i.id], af = b.qty[i.id]; if (bf == null || af == null) return null;
+      var u = used[i.id] || 0, g = rec[i.id] || 0, est = bf + g - u, gap = af - est, rel = u > 0 ? gap / u : null;
+      var res = Math.abs(gap) <= Math.max(1, u * 0.03) ? 'ok' : gap > 0 && (u === 0 || gap > u * 0.5) ? 'in' : Math.abs(rel == null ? 1 : rel) <= 0.10 ? 'near' : 'off';
+      return { i: i, bf: bf, g: g, u: u, est: est, af: af, gap: gap, rel: rel, res: res };
+    }).filter(Boolean);
+    return { a: a, b: b, w: w, rows: rows, ctn: ctn, days: Object.keys(days).length };
+  }
+  var RES = { ok: '<span class="chip ok">Matches</span>', near: '<span class="chip soon">Close (within 10%)</span>', off: '<span class="chip order">Check</span>', 'in': '<span class="chip info">More than expected: delivery not recorded?</span>' };
+  function vCheck() {
+    var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); if (cs.length < 2) return '<p class="muted">Needs two counts.</p>';
+    var pairs = []; for (var i = 1; i < cs.length; i++) pairs.push([cs[i - 1], cs[i]]);
+    var pi = S.ccPair == null ? pairs.length - 1 : Math.min(S.ccPair, pairs.length - 1), K = checkPeriod(pairs[pi][0], pairs[pi][1]);
+    var R = K.rows.filter(function (r) { return S.ccAll || r.u > 0 || Math.abs(r.gap) > 0; });
+    var cnt = { ok: 0, near: 0, off: 0, 'in': 0 }; K.rows.filter(function (r) { return r.u > 0; }).forEach(function (r) { cnt[r.res]++; });
+    var h = '<div class="row" style="justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap"><p class="hint" style="margin:0">Last count against the next one, the same way as the raw materials: what <b>should be there</b> (counted before + received − cartons packed × what one carton takes − breakage) next to what was <b>counted</b>.</p>' +
+      '<div class="row" style="gap:6px"><select id="ccPair" style="padding:7px;border-radius:9px;border:1px solid var(--line)">' + pairs.map(function (p, j) { return '<option value="' + j + '"' + (j === pi ? ' selected' : '') + '>' + nice(p[0].date) + ' → ' + nice(p[1].date) + '</option>'; }).join('') + '</select><button class="btn' + (S.ccAll ? '' : ' primary') + '" data-ccall="0">Used in this period</button><button class="btn' + (S.ccAll ? ' primary' : '') + '" data-ccall="1">Everything</button></div></div>';
+    h += '<div class="small" style="margin-bottom:10px">' + nice(K.a.date) + (K.a.after ? ' (after production)' : '') + ' → ' + nice(K.b.date) + (K.b.after ? ' (after production)' : '') + ' · production days counted: <b>' + K.days + '</b> (' + nice(K.w.from) + ' to ' + nice(K.w.to) + ') · <b>' + n(K.ctn) + '</b> cartons packed · <b style="color:var(--green)">' + cnt.ok + '</b> match · <b style="color:var(--amber)">' + cnt.near + '</b> close · <b style="color:var(--red)">' + cnt.off + '</b> to check' + (cnt['in'] ? ' · <b>' + cnt['in'] + '</b> look like deliveries not recorded' : '') + '</div>';
+    h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + nice(K.a.date) + '</th><th class="n">Received</th><th class="n">Used (cartons × per carton)</th><th class="n">Should be</th><th class="n">Counted ' + nice(K.b.date) + '</th><th class="n">Difference</th><th>Result</th></tr></thead><tbody>';
+    ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'].forEach(function (g) {
+      var rs = R.filter(function (r) { return r.i.group === g; }); if (!rs.length) return;
+      h += '<tr><td colspan="8" style="background:var(--surface-2);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase">' + g + '</td></tr>';
+      rs.forEach(function (r) { h += '<tr><td><b>' + esc(r.i.name) + '</b></td><td class="n">' + n(r.bf) + '</td><td class="n">' + (r.g ? '+' + n(r.g) : '') + '</td><td class="n">' + (r.u ? '−' + n(r.u) : '') + '</td><td class="n">' + n(r.est) + '</td><td class="n"><b>' + n(r.af) + '</b></td><td class="n">' + (r.gap > 0 ? '+' : r.gap < 0 ? '−' : '') + n(Math.abs(r.gap)) + (r.rel != null && Math.abs(r.gap) >= 1 ? ' <span class="small muted">(' + (r.rel > 0 ? '+' : '') + Math.round(r.rel * 100) + '%)</span>' : '') + '</td><td>' + (r.u > 0 || r.gap ? RES[r.res] : '') + '</td></tr>'; });
+    });
+    return h + '</tbody></table></div><p class="hint" style="margin-top:10px">A minus difference = more was used than the cartons explain (waste, breakage, losses). A big plus = something arrived that is not in Received yet. Matches = within 3% of what was used.</p>';
+  }
+  var TABS = [['overview', 'Overview'], ['check', 'Count check'], ['stock', 'Stock table'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
     var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) + (C.count.after ? ' (after production)' : '') : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'overview' ? vOver(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
+    h += S.tab === 'check' ? vCheck() : S.tab === 'overview' ? vOver(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
+    if ($('#ccPair')) $('#ccPair').onchange = function () { S.ccPair = +this.value; render(); };
+    $$('[data-ccall]').forEach(function (b) { b.onclick = function () { S.ccAll = b.dataset.ccall === '1'; render(); }; });
     $$('[data-ov]').forEach(function (b) { b.onclick = function () { S.ovAll = b.dataset.ov === '1'; render(); }; });
     $$('[data-grp]').forEach(function (b) { b.onclick = function () { S.grp = b.dataset.grp; render(); }; });
     $$('[data-rng]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rng.split('|'); S.from = p[0]; S.to = p[1]; S.lot = ''; render(); }; });
