@@ -74,7 +74,7 @@
     h += '<div class="pgrid">' + G.map(function (g) {
       var p = g.k.split('|'), im = IMG[p[0] + '|' + p[1]], col = COL[p[0]] || '#888', bh = /300/.test(p[1]) ? 150 : 178;
       var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + (p[2] ? ';filter:saturate(.55) brightness(.9)' : '') + '">' : '<div class="bt gl" style="height:150px;background:linear-gradient(180deg,' + shade(col, .35) + ',' + shade(col, -.2) + ')"></div>';
-      return '<div class="pc" style="--c:' + col + '"><div class="stagew"><div class="stage"><div class="plinth"></div>' + tower(g, max) + bottle + '</div></div><div class="pinfo"><h3>' + esc(itemName(g.k)) + '</h3><div class="nums"><div><b>' + n(g.t) + '</b><span>cartons</span></div><div><b>' + n1(g.t / cpp(g.k)) + '</b><span>pallets</span></div><div><b class="gd">' + n(g.d) + '</b><span>with destination</span></div><div><b>' + n(g.t - g.d) + '</b><span>free</span></div></div>' +
+      return '<div class="fgc" style="--c:' + col + '"><div class="stagew"><div class="stage"><div class="plinth"></div>' + tower(g, max) + bottle + '</div></div><div class="pinfo"><h3>' + esc(itemName(g.k)) + '</h3><div class="nums"><div><b>' + n(g.t) + '</b><span>cartons</span></div><div><b>' + n1(g.t / cpp(g.k)) + '</b><span>pallets</span></div><div><b class="gd">' + n(g.d) + '</b><span>with destination</span></div><div><b>' + n(g.t - g.d) + '</b><span>free</span></div></div>' +
         '<div class="lots">' + g.lots.sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; }).map(lotRow).join('') + '</div></div></div>';
     }).join('') + '</div>';
     return h;
@@ -128,7 +128,7 @@
   function ldOf(id) { return (F.loads || []).filter(function (x) { return x.id === id; })[0]; }
   function bind() {
     /* gentle 3D tilt of each product stage under the mouse */
-    $$('.pc').forEach(function (c) { var st = $('.stage', c); c.onmousemove = function (e) { var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; st.style.transform = 'rotateX(' + (10 - y * 10) + 'deg) rotateY(' + (-18 + x * 30) + 'deg)'; }; c.onmouseleave = function () { st.style.transform = ''; }; });
+    $$('.fgc').forEach(function (c) { var st = $('.stage', c); c.onmousemove = function (e) { var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; st.style.transform = 'rotateX(' + (10 - y * 10) + 'deg) rotateY(' + (-18 + x * 30) + 'deg)'; }; c.onmouseleave = function () { st.style.transform = ''; }; });
     $$('[data-edit]').forEach(function (b) { b.onclick = function () { S.edit = b.dataset.edit; render(); var i = $('#eDest'); if (i) i.focus(); }; });
     if ($('#eX')) $('#eX').onclick = function () { S.edit = null; render(); };
     if ($('#eSave')) $('#eSave').onclick = function () { var id = this.dataset.id; F.assign = F.assign || {}; F.assign[id] = { dest: $('#eDest').value.trim(), dn: $('#eDn').value.trim(), loadDate: $('#eDate').value || null, remark: $('#eRem').value.trim(), by: who(), at: new Date().toISOString() }; S.edit = null; save(); };
