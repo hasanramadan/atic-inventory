@@ -3,7 +3,7 @@
    Used = cartons packed in the Line actuals × the per-carton recipe (from the Odoo BoMs) + samples + breakage.
    Saved in app_docs "packaging": { items, recipes, counts, receipts, orders, lead, damage, brand }. */
 (function () {
-  var A, P, ACT = [], LD = {}, S = { tab: 'overview', grp: 'used', ovAll: true }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  var A, P, ACT = [], LD = {}, S = { tab: 'overview', grp: 'all', ovAll: true }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
   var BRANDS = ['Yamama', 'Haley', 'Al Mouneh', 'Momento', 'Layla Khanum', 'AQT'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
@@ -76,7 +76,7 @@
     if (Object.keys(C.miss).length) h += '<div class="banner note" style="margin-bottom:12px">No packaging recipe yet for: ' + Object.keys(C.miss).map(function (k) { return '<b>' + esc(k.replace(/\|/g, ' ')) + '</b> (' + n(C.miss[k]) + ' cartons)'; }).join(', ') + '. Those cartons are not taken off.</div>';
     if (A.canWrite) h += adjPanel(R);
     var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
-    h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ['all', 'used'].concat(groups).map(function (g) { return '<button class="btn' + (S.grp === g ? ' primary' : '') + '" data-grp="' + g + '" style="padding:5px 12px">' + (g === 'all' ? 'All' : g === 'used' ? 'In use now' : g) + '</button>'; }).join('') + '</div>';
+    h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ['all'].concat(groups).map(function (g) { return '<button class="btn' + (S.grp === g ? ' primary' : '') + '" data-grp="' + g + '" style="padding:5px 12px">' + (g === 'all' ? 'All' : g) + '</button>'; }).join('') + '</div>';
     h += '<div class="tablewrap"><table class="rec"><thead><tr><th>Item</th><th class="n">Counted ' + (C.count ? nice(C.count.date) : '') + '</th><th class="n">Received</th><th class="n">Changed by hand</th><th class="n">Used</th><th class="n">Now (pieces)</th><th class="n">Enough for</th><th class="n">Use per day</th><th class="n">Days left</th><th class="n">Lead time</th><th class="n">Expected</th><th>Status</th></tr></thead><tbody>';
     groups.forEach(function (g) {
       var rs = R.filter(function (x) { return x.i.group === g && (S.grp === 'all' || S.grp === g || (S.grp === 'used' && x.perDay > 0)); });
@@ -230,8 +230,8 @@
   function vOver(C) {
     var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.perDay > 0; });
     var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
-    R.sort(function (a, b) { return (o[a.st] - o[b.st]) || (a.i.group < b.i.group ? -1 : a.i.group > b.i.group ? 1 : 0); });
-    var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">In use now = used by the Line in the last 10 production days (' + (C.recentFrom ? nice(C.recentFrom) + ' to ' + nice(C.lastProd) : '–') + '). Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p><div class="row" style="gap:6px"><button class="btn' + (S.ovAll ? '' : ' primary') + '" data-ov="0" style="padding:5px 12px">In use now</button><button class="btn' + (S.ovAll ? ' primary' : '') + '" data-ov="1" style="padding:5px 12px">Everything counted</button></div></div>';
+    R.sort(function (a, b) { return ((b.perDay > 0) - (a.perDay > 0)) || (o[a.st] - o[b.st]) || (a.i.group < b.i.group ? -1 : a.i.group > b.i.group ? 1 : 0); });
+    var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">Everything counted, the items the Line is using first (pace from the last 10 production days, ' + (C.recentFrom ? nice(C.recentFrom) + ' to ' + nice(C.lastProd) : '–') + '). Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p></div>';
     h += '<div class="pgrid">' + R.map(function (x) {
       var ub = C.usedBy[x.i.id] || {}, by = Object.keys(ub).sort(function (a, b) { return ub[b] - ub[a]; }), uf = usedFor(x.i.id);
       return '<div class="pcard st-' + x.st + '"><div class="row" style="justify-content:space-between;gap:6px"><div><div class="small muted" style="letter-spacing:.06em;text-transform:uppercase">' + esc(x.i.group) + '</div><h3>' + esc(x.i.name) + '</h3></div>' + STC[x.st] + '</div>' +
@@ -406,6 +406,15 @@
   function registerIO() {
     if (!ATIC.io || registerIO.done) return; registerIO.done = true;
     ATIC.io.register({
+      view: function () {
+        var C = compute(), t = S.tab, R = stockRows(C).filter(function (x) { return x.cnt != null || x.got || x.use || x.ad; });
+        if (t === 'overview' || t === 'stock') { var rp = { title: 'Packaging materials · stock', subtitle: 'From the ' + (C.count ? C.count.date + (C.count.after ? ' count (after production)' : ' count') : '') + ' · exported ' + new Date().toLocaleString('en-GB'), sections: [] };
+          ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'].forEach(function (g) { var rs = R.filter(function (x) { return x.i.group === g; }); if (!rs.length) return; rp.sections.push({ title: g, columns: ['Item', 'Counted', 'Received', 'Changed by hand', 'Used', 'Should have now', 'Enough for (cartons)', 'Use per day', 'Production days left', 'Lead time (days)', 'Expected', 'Status'], rows: rs.map(function (x) { return [x.i.name, x.cnt, x.got || '', x.ad || '', Math.round(x.use) || '', x.now == null ? '' : Math.round(x.now), x.enough ? Math.round(x.enough.ctn) + ' ' + x.enough.of : '', Math.round(x.perDay) || '', x.left == null ? '' : Math.round(x.left), x.lead == null ? '' : x.lead, x.onOrder || '', String(STC[x.st] || '').replace(/<[^>]+>/g, '')]; }) }); });
+          return rp; }
+        if (t === 'check') { var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }), pi = S.ccPair == null ? cs.length - 2 : S.ccPair, K = checkPeriod(cs[pi], cs[pi + 1]); return { title: 'Packaging count check ' + K.a.date + ' → ' + K.b.date, subtitle: K.days + ' production days · ' + K.ctn + ' cartons packed · exported ' + new Date().toLocaleString('en-GB'), sections: [{ title: 'Count check', columns: ['Group', 'Item', 'Counted ' + K.a.date, 'Received', 'Used', 'Should be', 'Counted ' + K.b.date, 'Difference', 'Result'], rows: K.rows.filter(function (r) { return r.u || r.gap; }).map(function (r) { return [r.i.group, r.i.name, r.bf, r.g || '', Math.round(r.u) || '', Math.round(r.est), r.af, Math.round(r.gap), String(RES[r.res] || '').replace(/<[^>]+>/g, '')]; }) }] }; }
+        if (t === 'usage') { var rs2 = runsIn(C); return { title: 'Packaging used · ' + (S.lot ? 'lot ' + S.lot : S.from + ' to ' + S.to), subtitle: 'exported ' + new Date().toLocaleString('en-GB'), sections: [{ title: 'Used per lot', columns: ['Date', 'Section', 'Lot', 'Product', 'Cartons', 'Item', 'Pieces'], rows: [].concat.apply([], rs2.map(function (x) { return Object.keys(x.u || {}).map(function (k) { return [x.a.date, x.a.sec === 'S1' ? '/1' : '/2', x.a.lot || '', x.r.product + ' ' + x.r.size, x.r.boxes, item(k).name, Math.round(x.u[k])]; }); })) }] }; }
+        return ATIC.io.pageReport();
+      },
       exports: [
         { label: 'Packaging stock', hint: 'Counted, received, used, should have now, days left', build: function () { var C = compute(); return rep('Packaging stock', ['Group', 'Item', 'Counted ' + (C.count ? C.count.date : ''), 'Received', 'Changed by hand', 'Used', 'Now (pieces)', 'Use per day', 'Days left', 'Lead time (days)', 'Expected'], stockRows(C).filter(function (x) { return x.cnt != null || x.got || x.use; }).map(function (x) { return [x.i.group, x.i.name, x.cnt, x.got, x.ad, Math.round(x.use), x.now == null ? '' : Math.round(x.now), Math.round(x.perDay), x.left == null ? '' : Math.round(x.left), x.lead == null ? '' : x.lead, x.onOrder]; })); } },
         { label: 'Received & expected', hint: 'Every delivery and what is still to come', build: function () { var a = rep('Received', ['Date', 'Item', 'Pieces', 'Supplier / slip', 'By'], (P.receipts || []).map(function (r) { return [r.date, item(r.item).name, r.qty, r.ref || '', r.by || '']; })); a.sections.push({ title: 'Expected', columns: ['Expected date', 'Item', 'Pieces', 'Supplier / note'], rows: (P.orders || []).map(function (o) { return [o.due || '', item(o.item).name, o.left, [o.supplier, o.ref, o.note].filter(Boolean).join(' · ')]; }) }); return a; } },

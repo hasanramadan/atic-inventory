@@ -5,7 +5,7 @@
    A report is { title, subtitle, sections:[{ title, note, columns:[…], rows:[[…]] }] }. */
 (function () {
   var A = window.ATIC; if (!A) return;
-  var REG = { exports: [], imports: [] };
+  var REG = { exports: [], imports: [], view: null };
   var CDN = {
     xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
     jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
@@ -49,7 +49,7 @@
       while (head.length && head[head.length - 1] === '' && rows.every(function (r) { return !r[head.length - 1]; })) { head.pop(); rows.forEach(function (r) { r.length = Math.min(r.length, head.length); }); }
       var cap = null, p = t.closest('.panel,.tablewrap'); var prev = p ? p.previousElementSibling : null;
       var hh = (p && p.querySelector('h2,h3')) || (prev && /^H[1-4]$/.test(prev.tagName) ? prev : null) || (prev && prev.querySelector && prev.querySelector('h2,h3'));
-      cap = hh ? hh.textContent.trim() : 'Table ' + (k + 1);
+      cap = hh ? hh.textContent.trim() : (title + (k ? ' (' + (k + 1) + ')' : ''));
       if (rows.length) secs.push({ title: cap, columns: head, rows: rows.map(function (r) { return r.map(cellVal); }) });
     });
     var sub = main.querySelector('.top .sub');
@@ -147,7 +147,7 @@
     back.onclick = function (e) { if (e.target === back) close(); };
     back.querySelector('[data-x="close"]').onclick = close;
     var pb = back.querySelector('[data-x="point"]'); if (pb) pb.onclick = function () { close(); pointMode(); };
-    back.querySelectorAll('[data-io]').forEach(function (b) { b.onclick = function () { var k = b.dataset.io, rep; try { rep = k === 'page' ? pageReport() : REG.exports[+k].build(); } catch (e) { A.toast(e.message || String(e)); return; } close(); exportReport(rep, b.dataset.f); }; });
+    back.querySelectorAll('[data-io]').forEach(function (b) { b.onclick = function () { var k = b.dataset.io, rep; try { rep = k === 'page' ? (REG.view ? REG.view() : pageReport()) : REG.exports[+k].build(); } catch (e) { A.toast(e.message || String(e)); return; } close(); exportReport(rep, b.dataset.f); }; });
     back.querySelectorAll('[data-imp]').forEach(function (inp) { inp.onchange = function () { var files = [].slice.call(inp.files); if (!files.length) return; close(); var m = IMPS[+inp.dataset.imp]; m.run(m.multiple ? files : files[0]); }; });
   }
   /* ---------- 📍 point at something ---------- */
@@ -228,7 +228,7 @@
     var b = document.createElement('button'); b.className = 'io-fab'; b.id = 'ioFab'; b.type = 'button'; b.innerHTML = '<span aria-hidden="true">⇅</span> Import / Export'; b.onclick = open; document.body.appendChild(b);
   }
   A.io = {
-    register: function (o) { (o.exports || []).forEach(function (e) { REG.exports.push(e); }); (o.imports || []).forEach(function (e) { REG.imports.push(e); }); mount(); },
+    register: function (o) { if (o.view) REG.view = o.view; (o.exports || []).forEach(function (e) { REG.exports.push(e); }); (o.imports || []).forEach(function (e) { REG.imports.push(e); }); mount(); },
     exportReport: exportReport, pageReport: pageReport, mount: mount, open: open
   };
   // show the button once the page is signed in (the rail is drawn by ATIC.boot)
