@@ -3,7 +3,7 @@
    Used = cartons packed in the Line actuals × the per-carton recipe (from the Odoo BoMs) + samples + breakage.
    Saved in app_docs "packaging": { items, recipes, counts, receipts, orders, lead, damage, brand }. */
 (function () {
-  var A, P, ACT = [], S = { tab: 'stock', grp: 'used' }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  var A, P, ACT = [], S = { tab: 'overview', grp: 'used' }, TODAY = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
   var BRANDS = ['Yamama', 'Haley', 'Al Mouneh', 'Momento', 'Layla Khanum', 'AQT'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
@@ -29,7 +29,7 @@
 
   /* everything packed from the count onward */
   function compute() {
-    var c = lastCount(), from = c ? c.date : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {};
+    var c = lastCount(), from = c ? c.date : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {}, usedBy = {};
     ACT.filter(function (a) { return a.date >= from; }).forEach(function (a) {
       var runs = (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }), d = dmg(a), first = true;
       runs.forEach(function (r) {
@@ -40,14 +40,14 @@
           var b = bottleOf(R), cp = capOf(R), lb = labelOf(R), s = d.sample || 0, br2 = d.bottle || 0;
           if (b) u[b] = (u[b] || 0) + s + br2; if (cp) u[cp] = (u[cp] || 0) + s; if (lb) u[lb] = (u[lb] || 0) + s; first = false;
         }
-        Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; (iDays[k] = iDays[k] || {})[a.date] = 1; var mo = mainOf[k] = mainOf[k] || {}; mo[key] = (mo[key] || 0) + r.boxes; });
+        Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; (iDays[k] = iDays[k] || {})[a.date] = 1; var mo = mainOf[k] = mainOf[k] || {}; mo[key] = (mo[key] || 0) + r.boxes; var ub = usedBy[k] = usedBy[k] || {}; ub[key] = (ub[key] || 0) + u[k]; });
         days[a.date] = 1; rows.push({ a: a, r: r, brand: br, key: key, u: u });
       });
     });
     (P.receipts || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
     var adj = {}; (P.adjust || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { adj[x.item] = (adj[x.item] || 0) + x.qty; });
     var nd = Object.keys(days).length, last = Object.keys(days).sort().pop();
-    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss, iDays: iDays, mainOf: mainOf, adj: adj };
+    return { count: c, from: from, used: used, rec: rec, nDays: nd, last: last, rows: rows, miss: miss, iDays: iDays, mainOf: mainOf, adj: adj, usedBy: usedBy };
   }
   function stockRows(C) {
     var oo = {}; (P.orders || []).forEach(function (o) { oo[o.item] = (oo[o.item] || 0) + (o.left || 0); });
@@ -216,13 +216,33 @@
     return h;
   }
 
-  var TABS = [['stock', 'Stock'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
+  /* ---------- Overview: one clear card per item, like the raw materials ---------- */
+  function usedFor(id) { return Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1] + (p[2] !== 'Yamama' ? ' ' + p[2] : ''); }); }
+  function vOver(C) {
+    var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.use > 0; });
+    var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
+    R.sort(function (a, b) { return (o[a.st] - o[b.st]) || (a.i.group < b.i.group ? -1 : a.i.group > b.i.group ? 1 : 0); });
+    var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p><div class="row" style="gap:6px"><button class="btn' + (S.ovAll ? '' : ' primary') + '" data-ov="0" style="padding:5px 12px">In use now</button><button class="btn' + (S.ovAll ? ' primary' : '') + '" data-ov="1" style="padding:5px 12px">Everything counted</button></div></div>';
+    h += '<div class="pgrid">' + R.map(function (x) {
+      var ub = C.usedBy[x.i.id] || {}, by = Object.keys(ub).sort(function (a, b) { return ub[b] - ub[a]; }), uf = usedFor(x.i.id);
+      return '<div class="pcard st-' + x.st + '"><div class="row" style="justify-content:space-between;gap:6px"><div><div class="small muted" style="letter-spacing:.06em;text-transform:uppercase">' + esc(x.i.group) + '</div><h3>' + esc(x.i.name) + '</h3></div>' + STC[x.st] + '</div>' +
+        '<div class="pbig"><span class="small muted">Should have now (estimate)</span><b>' + n(x.now) + '</b><span class="small muted">pieces</span></div>' +
+        '<div class="pflow"><div><span>Counted ' + (C.count ? nice(C.count.date) : '') + '</span><b>' + n(x.cnt) + '</b></div><div class="op">+</div><div><span>Received</span><b>' + n(x.got) + '</b></div>' + (x.ad ? '<div class="op">±</div><div><span>Changed by hand</span><b>' + (x.ad > 0 ? '+' : '−') + n(Math.abs(x.ad)) + '</b></div>' : '') + '<div class="op">−</div><div><span>Used</span><b>' + n(x.use) + '</b></div><div class="op">=</div><div><span>Now</span><b>' + n(x.now) + '</b></div></div>' +
+        (by.length ? '<div class="small" style="margin-top:8px"><b>Used by:</b> ' + by.map(function (k) { var p = k.split('|'); return esc(p[0] + ' ' + p[1]) + ' ' + n(ub[k]); }).join(' · ') + '</div>' : '') +
+        (uf.length ? '<div class="small muted" style="margin-top:4px">Goes into: ' + esc(uf.join(', ')) + '</div>' : '') +
+        '<div class="small" style="margin-top:8px">' + (x.enough ? 'Enough for about <b>' + n(x.enough.ctn) + '</b> cartons of ' + esc(x.enough.of) : '') + (x.left != null ? ' · about <b>' + n(x.left, 0) + '</b> production days' : '') + (x.lead != null ? ' · a new order takes about <b>' + x.lead + '</b> days' : '') + (x.onOrder ? ' · <b>' + n(x.onOrder) + '</b> expected' : '') + '</div></div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  var TABS = [['overview', 'Overview'], ['stock', 'Stock table'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
     var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
+    h += S.tab === 'overview' ? vOver(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
+    $$('[data-ov]').forEach(function (b) { b.onclick = function () { S.ovAll = b.dataset.ov === '1'; render(); }; });
     $$('[data-grp]').forEach(function (b) { b.onclick = function () { S.grp = b.dataset.grp; render(); }; });
     $$('[data-rng]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rng.split('|'); S.from = p[0]; S.to = p[1]; S.lot = ''; render(); }; });
     if ($('#uFrom')) { $('#uFrom').onchange = function () { S.from = this.value; if (S.to < S.from) S.to = S.from; S.lot = ''; render(); }; $('#uTo').onchange = function () { S.to = this.value; S.lot = ''; render(); }; $('#uLot').onkeydown = function (e) { if (e.key === 'Enter') { S.lot = this.value; render(); } }; $('#uLot').onchange = function () { S.lot = this.value; render(); }; }
