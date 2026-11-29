@@ -68,32 +68,44 @@
 
   /* ---------- Stock: every product at once ---------- */
   function lotRow(l) {
-    var W = A.canWrite, free = Math.max(0, l.left - l.dq), h = '<div class="lot1' + (l.dq ? ' has' : '') + '"><div class="lh"><div><b>Lot ' + esc(l.lot || '–') + '</b><div class="lm">' + (l.prod ? 'Made ' + nice(l.prod) : 'Date not labelled') + (l.exp ? ' · exp ' + nice(l.exp) : '') + (l.section ? ' · ' + esc(l.section) : '') + '</div></div><div class="lq">' + n(l.left) + '<span>cartons</span></div></div>';
+    var W = A.canWrite, free = Math.max(0, l.left - l.dq), h = '<div class="lot1' + (l.dq ? ' has' : '') + '"><div class="lh"><div><b>Lot ' + esc(l.lot || '–') + '</b><div class="lm">' + (l.prod ? 'Made ' + nice(l.prod) : 'Date not labelled') + (l.exp ? ' · exp ' + nice(l.exp) : '') + (l.section ? ' · ' + esc(l.section) : '') + '</div></div><div class="lq">' + n(l.left) + '<span>cartons · ' + n1(l.left / cpp(l.k)) + ' pallets</span></div></div>';
     h += '<div class="allocs">' + l.alloc.map(function (x, i) {
       if (S.edit === l.id + '#' + i && W) return allocForm(l, x, i);
       return '<div class="al"><span class="dtag">' + flag(x.dest) + '<b>' + esc(x.dest) + '</b>' + (x.dn ? '<span>DN ' + esc(x.dn) + '</span>' : '') + (x.loadDate ? '<span>' + nice(x.loadDate) + '</span>' : '') + '</span><b class="aq">' + n(Math.min(x.qty, l.left)) + ' ctn</b>' + (W ? '<button class="mini" data-aed="' + esc(l.id) + '#' + i + '">Edit</button>' : '') + (x.note ? '<div class="lnote">' + esc(x.note) + '</div>' : '') + '</div>';
     }).join('') + (free > 0 ? '<div class="al fr"><span class="dtag free">Free · no destination</span><b class="aq">' + n(free) + ' ctn</b></div>' : '') +
       (S.edit === l.id + '#new' && W ? allocForm(l, { dest: '', qty: free, dn: '', loadDate: '' }, 'new') : (W && free > 0 ? '<button class="mini add" data-aed="' + esc(l.id) + '#new">＋ Give a destination</button>' : '')) + '</div>';
-    if (l.share) h += '<div class="share">🔗 Last pallet shared with lot <b>' + esc(l.share.lot) + '</b>: ' + n(l.share.mine) + ' ctn from this lot' + (l.share.other ? ' + ' + n(l.share.other) + ' ctn from ' + esc(l.share.lot) : '') + (l.share.note ? ' · ' + esc(l.share.note) : '') + (W ? ' <button class="mini" data-shr="' + esc(l.id) + '">Edit</button>' : '') + '</div>';
-    else if (W && S.edit !== l.id + '#share') h += '<button class="mini ghosty" data-shr="' + esc(l.id) + '">Pallet shared with another lot?</button>';
-    if (S.edit === l.id + '#share' && W) { var sh = l.share || {}; h += '<div class="aform"><div class="small" style="margin-bottom:6px">A pallet that started on one lot and was finished with the next one.</div><input id="sLot" value="' + esc(sh.lot || '') + '" placeholder="Other lot (e.g. 26329-1)"><input id="sMine" type="number" min="0" value="' + (sh.mine || '') + '" placeholder="Cartons of this lot"><input id="sOther" type="number" min="0" value="' + (sh.other || '') + '" placeholder="Cartons of the other lot"><input id="sNote" value="' + esc(sh.note || '') + '" placeholder="Note (pallet no. …)"><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="sSave" data-id="' + esc(l.id) + '">Save</button>' + (l.share ? '<button class="btn" id="sDel" data-id="' + esc(l.id) + '">Remove</button>' : '') + '<button class="btn ghost" data-cancel="1">Cancel</button></div></div>'; }
     if (l.remark) h += '<div class="lnote">' + esc(l.remark) + '</div>';
     return h + '</div>';
   }
   function allocForm(l, x, i) {
     return '<div class="aform"><input id="aDest" list="destList" value="' + esc(x.dest) + '" placeholder="Destination (KSA, Kuwait…)"><input id="aQty" type="number" min="1" value="' + (x.qty || '') + '" placeholder="Cartons"><input id="aDn" value="' + esc(x.dn || '') + '" placeholder="DN"><input id="aDate" type="date" value="' + (x.loadDate || '') + '" title="Loading date"><input id="aNote" value="' + esc(x.note || '') + '" placeholder="Note"><div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="aSave" data-id="' + esc(l.id) + '" data-i="' + i + '">Save</button>' + (i !== 'new' ? '<button class="btn" id="aDel" data-id="' + esc(l.id) + '" data-i="' + i + '">Remove destination</button>' : '') + '<button class="btn ghost" data-cancel="1">Cancel</button></div></div>';
   }
+  function filterBar(all) {
+    var prods = {}, dests = {}; all.forEach(function (l) { prods[l.product] = 1; l.alloc.forEach(function (x) { dests[x.dest] = 1; }); });
+    var ps = ORDER.filter(function (p) { return prods[p]; }).concat(Object.keys(prods).filter(function (p) { return ORDER.indexOf(p) < 0; }));
+    return '<div class="fbar"><span class="small muted">Show</span>' + ['all'].concat(ps).map(function (p) { return '<button class="chipb' + ((S.fp || 'all') === p ? ' on' : '') + '" data-fp="' + p + '">' + (p === 'all' ? 'All products' : esc(p) + ' <span>' + esc(NAMES[p] || '') + '</span>') + '</button>'; }).join('') +
+      '<select id="fd" class="fsel"><option value="">Any destination</option><option value="__free"' + (S.fd === '__free' ? ' selected' : '') + '>Free only (no destination)</option><option value="__any"' + (S.fd === '__any' ? ' selected' : '') + '>With a destination</option>' + Object.keys(dests).sort().map(function (d) { return '<option' + (S.fd === d ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></div>';
+  }
+  function keepLot(l) {
+    if (S.fp && S.fp !== 'all' && l.product !== S.fp) return false;
+    if (S.fd === '__free') return l.left - l.dq > 0;
+    if (S.fd === '__any') return l.dq > 0;
+    if (S.fd) return l.alloc.some(function (x) { return x.dest === S.fd; });
+    return true;
+  }
   function vStock() {
-    var G = groupsOf(lines().filter(function (l) { return l.left > 0; })), max = Math.max.apply(null, G.map(function (g) { return g.t; }).concat([1])), tot = 0, dd = 0, byDest = {};
+    var ALL = lines().filter(function (l) { return l.left > 0; });
+    var G = groupsOf(ALL.filter(keepLot)), max = Math.max.apply(null, G.map(function (g) { return g.t; }).concat([1])), tot = 0, dd = 0, byDest = {};
     G.forEach(function (g) { tot += g.t; dd += g.d; g.lots.forEach(function (l) { l.alloc.forEach(function (x) { byDest[x.dest] = (byDest[x.dest] || 0) + Math.min(x.qty, l.left); }); }); });
     var h = '<datalist id="destList">' + knownDests().map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>';
+    h += filterBar(ALL);
     h += '<div class="sumrow"><div class="sm"><span>In the warehouse</span><b>' + n(tot) + '</b><i>cartons</i></div><div class="sm"><span>With a destination</span><b>' + n(dd) + '</b><i>' + Object.keys(byDest).map(function (d) { return flag(d) + ' ' + esc(d) + ' ' + n(byDest[d]); }).join(' · ') + '</i></div><div class="sm"><span>Free (no destination)</span><b>' + n(tot - dd) + '</b><i>cartons</i></div><div class="sm"><span>Count</span><b>' + nice(F.asOf) + '</b><i>+ every run packed after it</i></div></div>';
     h += '<div class="pgrid">' + G.map(function (g) {
       var p = g.k.split('|'), im = IMG[p[0] + '|' + p[1]], col = COL[p[0]] || '#888', bh = /300/.test(p[1]) ? 150 : 178;
       var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + (p[2] ? ';filter:saturate(.55) brightness(.9)' : '') + '">' : '<div class="bt gl" style="height:150px;background:linear-gradient(180deg,' + shade(col, .35) + ',' + shade(col, -.2) + ')"></div>';
       return '<div class="fgc" style="--c:' + col + '"><div class="stagew"><div class="stage"><div class="plinth"></div>' + tower(g, max) + bottle + '</div></div><div class="pinfo"><h3>' + esc(itemName(g.k)) + '</h3><div class="nums"><div><b>' + n(g.t) + '</b><span>cartons</span></div><div><b>' + n1(g.t / cpp(g.k)) + '</b><span>pallets</span></div><div><b class="gd">' + n(g.d) + '</b><span>with destination</span></div><div><b>' + n(g.t - g.d) + '</b><span>free</span></div></div>' +
         '<div class="lots">' + g.lots.sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; }).map(lotRow).join('') + '</div></div></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + (G.length ? '' : '<p class="muted">Nothing matches this filter.</p>');
     return h;
   }
 
@@ -110,16 +122,23 @@
     for (var k = Math.ceil(I.pal - 1e-9); k < I.cap; k++) slots += '<i class="em"></i>';
     return '<div class="truck"><div class="cont"><div class="slots" style="grid-template-columns:repeat(' + Math.ceil(I.cap / 2) + ',1fr)">' + slots + '</div></div><div class="cab"><span></span></div><div class="wh w1"></div><div class="wh w2"></div><div class="wh w3"></div></div>';
   }
+  /* a destination with a DN on a lot becomes a load by itself: one per DN (and loading day) */
+  function autoLoads(L) {
+    var have = {}; (F.loads || []).forEach(function (x) { if (x.dn) have[x.dn + '|' + (x.dest || '').toLowerCase()] = 1; });
+    var g = {};
+    L.forEach(function (l) { l.alloc.forEach(function (x) { if (!x.dn || l.left <= 0) return; var k = x.dn + '|' + x.dest.toLowerCase(); if (have[k]) return; var o = g[k] = g[k] || { id: 'auto:' + k, auto: true, dest: x.dest, dn: x.dn, date: x.loadDate || null, pallets: 22, picks: [], status: 'planned' }; if (x.loadDate && (!o.date || x.loadDate < o.date)) o.date = x.loadDate; o.picks.push({ line: l.id, qty: Math.min(x.qty, l.left) }); }); });
+    return Object.keys(g).map(function (k) { return g[k]; });
+  }
   function vLoads() {
-    var L = lines(), ls = (F.loads || []).slice().sort(function (a, b) { return (a.status === 'loaded') - (b.status === 'loaded') || ((a.date || '9') < (b.date || '9') ? -1 : 1); });
+    var L = lines(), ls = (F.loads || []).concat(autoLoads(L)).slice().sort(function (a, b) { return (a.status === 'loaded') - (b.status === 'loaded') || ((a.date || '9') < (b.date || '9') ? -1 : 1); });
     var h = '<datalist id="destList">' + knownDests().map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>';
     h += '<p class="hint" style="margin:0 0 12px">A load is one truck or container going to one destination. Take cartons from any lots, even of different products, until its pallets are full. Each load shows exactly what goes in and from which lot. When it leaves, press <b>Mark loaded</b> and those cartons leave the stock.</p>';
     if (A.canWrite) h += '<div class="newload"><b>New load</b><input id="nDest" list="destList" placeholder="Destination (KSA, Kuwait…)"><input id="nDn" placeholder="DN" style="width:90px"><input id="nDate" type="date" title="Loading date"><label class="small">Pallets in a full load <input id="nPal" type="number" min="1" value="22" style="width:64px"></label><button class="btn primary" id="nSave">Create</button></div>';
     if (!ls.length) return h + '<p class="muted">No loads yet.</p>';
     ls.forEach(function (ld) {
       var I = loadInfo(ld, L), open = S.load === ld.id && A.canWrite && ld.status !== 'loaded', pct = Math.min(100, I.pal / I.cap * 100);
-      h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
-        '<div class="row" style="gap:6px">' + (A.canWrite && ld.status !== 'loaded' ? (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Choose lots</button>') + '<button class="btn primary" data-lload="' + ld.id + '">Mark loaded</button><button class="btn ghost" data-ldel="' + ld.id + '" title="Delete">✕</button>' : '') + '</div></div>';
+      h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + (ld.auto ? ' <span class="chip info" style="font-size:11px;vertical-align:middle">from the lots with DN ' + esc(ld.dn) + '</span>' : '') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
+        '<div class="row" style="gap:6px">' + (A.canWrite && ld.status !== 'loaded' && ld.auto ? '<button class="btn primary" data-aload="' + esc(ld.id) + '">Mark loaded</button>' : '') + (A.canWrite && ld.status !== 'loaded' && !ld.auto ? (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Choose lots</button>') + '<button class="btn primary" data-lload="' + ld.id + '">Mark loaded</button><button class="btn ghost" data-ldel="' + ld.id + '" title="Delete">✕</button>' : '') + '</div></div>';
       h += '<div class="ldbody">' + truck3d(I) + '<div class="fill"><div class="fb"><i style="width:' + pct + '%"></i></div><div><b>' + n1(I.pal) + ' of ' + I.cap + ' pallets</b> · ' + n(I.ctn) + ' cartons · ' + (I.pal >= I.cap - .01 ? '<b style="color:var(--green)">Full</b>' : n1(I.cap - I.pal) + ' pallets of space left') + '</div></div></div>';
       h += '<div class="tablewrap" style="margin-top:10px"><table class="rec"><thead><tr><th>Product</th><th>Lot</th><th>Made</th><th>Expiry</th><th class="n">Cartons</th><th class="n">Pallets</th><th></th></tr></thead><tbody>' + (I.rows.length ? I.rows.map(function (r) { return '<tr><td><span class="dot" style="background:' + (COL[r.l.k.split('|')[0]] || '#888') + '"></span>' + esc(shortName(r.l.k)) + '</td><td><b>' + esc(r.l.lot) + '</b></td><td>' + nice(r.l.prod) + '</td><td>' + nice(r.l.exp) + '</td><td class="n"><b>' + n(r.p.qty) + '</b></td><td class="n">' + n1(r.pal) + '</td><td>' + (open ? '<button class="btn ghost" data-pdel="' + ld.id + '|' + r.i + '" style="padding:2px 8px">✕</button>' : '') + '</td></tr>'; }).join('') + '<tr><td colspan="4"><b>Total</b></td><td class="n"><b>' + n(I.ctn) + '</b></td><td class="n"><b>' + n1(I.pal) + '</b></td><td></td></tr>' : '<tr><td colspan="7" class="muted">Nothing in it yet' + (A.canWrite && ld.status !== 'loaded' ? ': press Choose lots.' : '.') + '</td></tr>') + '</tbody></table></div>';
       if (open) {
@@ -179,8 +198,43 @@
       save();
     }; });
     $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
+    $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = autoLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: al.picks, status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
+    $$('[data-fp]').forEach(function (b) { b.onclick = function () { S.fp = b.dataset.fp; render(); }; });
+    if ($('#fd')) $('#fd').onchange = function () { S.fd = this.value; render(); };
     $$('[data-lload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.lload); if (!ld.picks.length) { A.toast('Choose the lots first'); return; } var d = prompt('Loaded on which day? (YYYY-MM-DD)', TODAY); if (!d) return; ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); S.load = null; save(); }; });
     $$('[data-ldel]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this load? The lots stay in the stock.')) return; F.loads = F.loads.filter(function (x) { return x.id !== b.dataset.ldel; }); save(); }; });
+  }
+
+  function rep(title, columns, rows) { return { title: title, subtitle: 'Exported ' + new Date().toLocaleString('en-GB'), sections: [{ title: title, columns: columns, rows: rows }] }; }
+  function importStock(book) {
+    var sh = book.sheets.filter(function (x) { return /finished/i.test(x.name); })[0]; if (!sh) { A.toast('No "Finished good details" sheet in this file'); return; }
+    var P = [[/pakistan/i, 'GM', 'Pakistan'], [/grenadine/i, 'GM', 'Yamama'], [/orange blossom/i, 'BW', 'Yamama'], [/rose/i, 'RW', 'Yamama'], [/vinegar/i, 'WV', 'Yamama'], [/fruit cordial/i, 'FC', 'Haley'], [/lemon/i, 'LS', 'Yamama']];
+    var dt = function (v) { if (v instanceof Date) return v.toISOString().slice(0, 10); var m = String(v || '').match(/(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null; };
+    var sz = function (v) { var t = String(v || '').toLowerCase().replace(/\s/g, ''); return { '750ml': '750ml', '300ml': '300ml', '1l': '1L', '3.785l': '3.785L', '710ml': '710ml', '500ml': '500ml' }[t] || t; };
+    var out = [], alloc = {};
+    sh.rows.forEach(function (r, i) {
+      var nm = String(r[0] || '').trim(); if (!nm || /^sum$/i.test(nm) || /^item$/i.test(nm) || !(Number(r[3]) > 0)) return;
+      var pr = P.filter(function (x) { return x[0].test(nm); })[0] || [null, '?', ''], dest = String(r[8] || '').trim(), id = 'c' + book.name.replace(/\W/g, '').slice(-14) + i;
+      if (/not label/i.test(dest)) dest = '';
+      out.push({ id: id, name: nm, product: pr[1], brand: pr[2], size: sz(r[2]), section: String(r[1] || '').replace(/\s|…/g, '').replace('SEC-', 'S'), qty: Math.round(Number(r[3])), prod: dt(r[4]), exp: dt(r[5]), lot: String(r[6] || '').trim(), dest: '', dn: '', loadDate: null, remark: [r[12], r[13]].filter(Boolean).join(' · '), src: 'count' });
+      if (dest) alloc[id] = [{ dest: dest, qty: Math.round(Number(r[3])), dn: String(r[9] || '').trim(), loadDate: dt(r[10]) }];
+    });
+    if (!out.length) { A.toast('No finished goods lines found'); return; }
+    var tot = out.reduce(function (t, l) { return t + l.qty; }, 0), d = prompt('Finished goods count from ' + book.name + ': ' + out.length + ' lots, ' + n(tot) + ' cartons.\nThis becomes the new starting stock. Count date (YYYY-MM-DD):', TODAY); if (!d) return;
+    if (!confirm('Replace the stock with this count of ' + d + '? Lots packed after that day are added from the Line actuals. Loads already marked loaded before it are kept in the history.')) return;
+    F.history = (F.history || []).concat([{ asOf: F.asOf, lines: F.lines, alloc: F.alloc, savedAt: new Date().toISOString() }]).slice(-6);
+    F.asOf = d; F.source = book.name; F.lines = out; F.alloc = alloc; F.assign = {}; F.loads = (F.loads || []).filter(function (x) { return x.status !== 'loaded' || (x.loadedOn || '') > d; });
+    save();
+  }
+  function registerIO() {
+    if (!ATIC.io || registerIO.done) return; registerIO.done = true;
+    ATIC.io.register({
+      exports: [
+        { label: 'Finished goods by lot', hint: 'Every lot, cartons, destination, DN, loading date', build: function () { var rows = []; groupsOf(lines().filter(function (l) { return l.left > 0; })).forEach(function (g) { g.lots.forEach(function (l) { var free = l.left - l.dq; l.alloc.forEach(function (x) { rows.push([itemName(g.k), l.lot, l.prod || '', l.exp || '', l.section || '', Math.min(x.qty, l.left), x.dest, x.dn || '', x.loadDate || '', x.note || l.remark || '']); }); if (free > 0) rows.push([itemName(g.k), l.lot, l.prod || '', l.exp || '', l.section || '', free, 'Free', '', '', l.remark || '']); }); }); return rep('Finished goods', ['Product', 'Lot', 'Made', 'Expiry', 'Section', 'Cartons', 'Destination', 'DN', 'Loading date', 'Note'], rows); } },
+        { label: 'Loading lists', hint: 'Every load: what goes in, from which lot', build: function () { var L = lines(), rows = []; (F.loads || []).concat(autoLoads(L)).forEach(function (ld) { loadInfo(ld, L).rows.forEach(function (r) { rows.push([ld.dest || '', ld.dn || '', ld.date || '', ld.status === 'loaded' ? 'Loaded ' + (ld.loadedOn || '') : 'Planned', shortName(r.l.k), r.l.lot, r.l.prod || '', r.l.exp || '', r.p.qty, Math.round(r.pal * 10) / 10]); }); }); return rep('Loading lists', ['Destination', 'DN', 'Loading date', 'Status', 'Product', 'Lot', 'Made', 'Expiry', 'Cartons', 'Pallets'], rows); } }
+      ],
+      imports: [{ label: 'Finished goods stock (Excel)', hint: 'The finished material file: its "Finished good details" sheet becomes the new stock', accept: '.xlsx,.xls', run: function (f) { ATICExcel.readFile(f).then(importStock).catch(function (e) { A.toast(e.message || String(e)); }); } }]
+    });
   }
   async function save() { try { await A.docs.save('finished', F); A.toast('Saved'); } catch (e) { A.toast('Could not save: ' + (e.message || e)); } render(); }
   async function load() {
@@ -196,7 +250,7 @@
       if (!F) { $('#main').innerHTML = '<div class="panel"><h2>Not set up yet</h2></div>'; return; }
       var h0 = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h0; })) S.tab = h0;
       window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h; })) { S.tab = h; render(); } });
-      render();
+      render(); registerIO();
       A.sb.channel('fin-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'app_docs', filter: 'name=eq.finished' }, async function () { if (S.edit || S.load) return; await load(); render(); }).subscribe();
     }
   };

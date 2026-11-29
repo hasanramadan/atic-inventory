@@ -29,19 +29,19 @@
 
   /* everything packed from the count onward */
   function compute() {
-    var c = lastCount(), from = c ? c.date : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {}, usedBy = {};
-    ACT.filter(function (a) { return a.date >= from; }).forEach(function (a) {
+    var c = lastCount(), from = c ? (c.after ? addDays(c.date, 1) : c.date) : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {}, usedBy = {};
+    ACT.forEach(function (a) { var inStock = a.date >= from;
       var runs = (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }), d = dmg(a), first = true;
       runs.forEach(function (r) {
         var br = (P.brand || {})[a.id + '|' + r.product + '|' + r.size] || 'Yamama', key = r.product + '|' + r.size + '|' + br, R = P.recipes[key], u = {};
-        if (!R) { miss[key] = (miss[key] || 0) + r.boxes; rows.push({ a: a, r: r, brand: br, key: key, u: null }); return; }
+        if (!R) { if (inStock) miss[key] = (miss[key] || 0) + r.boxes; rows.push({ a: a, r: r, brand: br, key: key, u: null }); return; }
         Object.keys(R).forEach(function (k) { u[k] = (u[k] || 0) + R[k] * r.boxes; });
         if (first) { /* samples: a filled, capped, labelled bottle; breakage: an empty bottle lost */
           var b = bottleOf(R), cp = capOf(R), lb = labelOf(R), s = d.sample || 0, br2 = d.bottle || 0;
           if (b) u[b] = (u[b] || 0) + s + br2; if (cp) u[cp] = (u[cp] || 0) + s; if (lb) u[lb] = (u[lb] || 0) + s; first = false;
         }
-        Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; (iDays[k] = iDays[k] || {})[a.date] = 1; var mo = mainOf[k] = mainOf[k] || {}; mo[key] = (mo[key] || 0) + r.boxes; var ub = usedBy[k] = usedBy[k] || {}; ub[key] = (ub[key] || 0) + u[k]; });
-        days[a.date] = 1; rows.push({ a: a, r: r, brand: br, key: key, u: u });
+        if (inStock) Object.keys(u).forEach(function (k) { used[k] = (used[k] || 0) + u[k]; (iDays[k] = iDays[k] || {})[a.date] = 1; var mo = mainOf[k] = mainOf[k] || {}; mo[key] = (mo[key] || 0) + r.boxes; var ub = usedBy[k] = usedBy[k] || {}; ub[key] = (ub[key] || 0) + u[k]; });
+        if (inStock) days[a.date] = 1; rows.push({ a: a, r: r, brand: br, key: key, u: u, inStock: inStock });
       });
     });
     (P.receipts || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
@@ -100,6 +100,7 @@
   }
   function vRecv() {
     var it = item(S.rItem || P.items[0].id), it2 = item(S.eItem || P.items[0].id), h = '';
+    h += '<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn primary" id="slipBtn">Import a delivery slip (PDF)</button><input type="file" id="slipFile" accept=".pdf" hidden><span class="small muted">The Odoo slip (WH/IN/…) is read, you check it, and it is added below. What is still to come on that order goes to Expected.</span></div>';
     h += '<div class="panel" style="margin-bottom:14px"><h3 style="font-size:16px;margin:0">Received</h3><p class="hint" style="margin:4px 0 0">What arrived since the last count. It is added to the stock.</p>' + (A.canWrite ? formRow('r', it, 'Date received') : '');
     var L = (P.receipts || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     h += L.length ? '<div class="tablewrap" style="margin-top:12px"><table class="rec"><thead><tr><th>Date</th><th>Item</th><th class="n">Pieces</th><th>Supplier / note</th><th>By</th><th></th></tr></thead><tbody>' + L.map(function (r) { var k = P.receipts.indexOf(r); return '<tr><td>' + nice(r.date) + '</td><td>' + esc(item(r.item).name) + '</td><td class="n">' + n(r.qty) + '</td><td class="small">' + esc(r.ref || '') + '</td><td class="small muted">' + esc(r.by || '') + '</td><td>' + (A.canWrite ? '<button class="btn ghost" data-rdel="' + k + '" style="padding:2px 8px" title="Delete">✕</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="small muted" style="margin:12px 0 0">Nothing added since the count yet.</p>';
@@ -140,12 +141,12 @@
     });
   }
   function vUsage(C) {
-    var days = Object.keys(ACT.reduce(function (o, a) { if (a.date >= C.from) o[a.date] = 1; return o; }, {})).sort();
+    var days = Object.keys(ACT.reduce(function (o, a) { o[a.date] = 1; return o; }, {})).sort();
     if (!S.from) { S.from = S.to = days[days.length - 1] || TODAY; }
     var yest = addDays(TODAY, -1);
-    var h = '<p class="hint" style="margin:0 0 10px">What the line used, for one day or from a day until today. Each line run carries its <b>lot</b>: search a lot to see every packaging item and raw material that went into it.</p>';
+    var h = '<p class="hint" style="margin:0 0 10px">What the line used, for any day or period since the Line Planner started (' + nice(days[0] || TODAY) + '). Each line run carries its <b>lot</b>: search a lot to see every packaging item and raw material that went into it.</p>';
     h += '<div class="row" style="gap:6px;margin-bottom:12px;align-items:flex-end">' +
-      [['Today', TODAY, TODAY], ['Yesterday', yest, yest], ['Last production day', days[days.length - 1], days[days.length - 1]], ['Last 7 days', addDays(TODAY, -6), TODAY], ['Since the count', C.from, TODAY]].map(function (b) { var on = !S.lot && S.from === b[1] && S.to === b[2]; return '<button class="btn' + (on ? ' primary' : '') + '" data-rng="' + b[1] + '|' + b[2] + '" style="padding:5px 12px">' + b[0] + '</button>'; }).join('') +
+      [['Today', TODAY, TODAY], ['Yesterday', yest, yest], ['Last production day', days[days.length - 1], days[days.length - 1]], ['Last 7 days', addDays(TODAY, -6), TODAY], ['This month', TODAY.slice(0, 8) + '01', TODAY], ['Last month', (function () { var d = new Date(TODAY + 'T00:00:00Z'); d.setUTCDate(0); return d.toISOString().slice(0, 8) + '01'; })(), (function () { var d = new Date(TODAY + 'T00:00:00Z'); d.setUTCDate(0); return d.toISOString().slice(0, 10); })()], ['Since the count', C.from, TODAY], ['Everything', days[0] || TODAY, TODAY]].map(function (b) { var on = !S.lot && S.from === b[1] && S.to === b[2]; return '<button class="btn' + (on ? ' primary' : '') + '" data-rng="' + b[1] + '|' + b[2] + '" style="padding:5px 12px">' + b[0] + '</button>'; }).join('') +
       '<label class="small" style="margin-left:8px">From<br><input type="date" id="uFrom" value="' + (S.from || '') + '" style="padding:5px"></label><label class="small">To<br><input type="date" id="uTo" value="' + (S.to || '') + '" style="padding:5px"></label>' +
       '<label class="small" style="margin-left:8px">Search a lot<br><input id="uLot" placeholder="e.g. 26330-1" value="' + esc(S.lot || '') + '" style="padding:6px;width:150px"></label>' + (S.lot ? '<button class="btn" id="uLotX" style="padding:5px 10px">Clear</button>' : '') + '</div>';
     var rs = runsIn(C);
@@ -238,7 +239,7 @@
   var TABS = [['overview', 'Overview'], ['stock', 'Stock table'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
-    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
+    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) + (C.count.after ? ' (after production)' : '') : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
     h += S.tab === 'overview' ? vOver(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
@@ -247,6 +248,7 @@
     $$('[data-rng]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rng.split('|'); S.from = p[0]; S.to = p[1]; S.lot = ''; render(); }; });
     if ($('#uFrom')) { $('#uFrom').onchange = function () { S.from = this.value; if (S.to < S.from) S.to = S.from; S.lot = ''; render(); }; $('#uTo').onchange = function () { S.to = this.value; S.lot = ''; render(); }; $('#uLot').onkeydown = function (e) { if (e.key === 'Enter') { S.lot = this.value; render(); } }; $('#uLot').onchange = function () { S.lot = this.value; render(); }; }
     if ($('#uLotX')) $('#uLotX').onclick = function () { S.lot = ''; render(); };
+    if ($('#slipBtn')) { $('#slipBtn').onclick = function () { $('#slipFile').click(); }; $('#slipFile').onchange = function () { var f = this.files[0]; this.value = ''; if (!f) return; ATICExcel.readFile(f).then(function (b) { var sl = parseSlip(b); if (!sl.lines.length) { A.toast('No delivered lines found in this PDF'); return; } slipDialog(sl, f.name); }).catch(function (e) { A.toast(e.message || String(e)); }); }; }
     var who = (A.profile && (A.profile.full_name || A.profile.username)) || '';
     function readForm(pfx) { var v = Number($('#' + pfx + 'Qty').value), per = Number($('#' + pfx + 'Unit').value) || 1, note = $('#' + pfx + 'Note').value.trim(); if (!(v > 0)) { A.toast('Type how many'); return null; } return { item: $('#' + pfx + 'Item').value, qty: Math.round(v * per * 1000) / 1000, date: $('#' + pfx + 'Date').value, note: note + (per > 1 ? (note ? ' · ' : '') + v + ' × ' + per : '') }; }
     if ($('#rItem')) $('#rItem').onchange = function () { S.rItem = this.value; render(); };
@@ -281,6 +283,90 @@
     ACT.forEach(function (a) { var sec = a.sec === 'S1' ? 'SEC-1' : 'SEC-2'; (secs[a.date] = secs[a.date] || {})[sec] = 1; (a.runs || []).forEach(function (r) { var b = Number(r.batches) || 0; if (b > 0 && r.product) { var k = r.product + '|' + sec; days[a.date] = days[a.date] || {}; days[a.date][k] = (days[a.date][k] || 0) + b; } }); });
     try { RAWM.model = ATICEngine.buildModel(RAWM.D.baseline, { materials: RAWM.D.materials, recipes: RAWM.D.recipes, plan: RAWM.D.plan, actualDays: days, actualSections: secs }); } catch (e) { RAWM = null; }
   }
+
+  /* ---------- Import / Export ---------- */
+  function txtOf(book) { var out = []; book.sheets.forEach(function (sh) { sh.rows.forEach(function (r) { out.push(r.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean).join('  ')); }); }); return out; }
+  /* an Odoo delivery slip (WH/IN/…): which order, when, and what was delivered */
+  function parseSlip(book) {
+    var L = txtOf(book), all = L.join('\n'), o = { ref: (all.match(/WH\/IN\/\d+/) || [''])[0], po: (all.match(/\bP\d{4,6}\b/) || [''])[0], vendor: '', date: '', lines: [], remaining: [] };
+    var dm = all.match(/P\d{4,6}\s+(\d{2})\/(\d{2})\/(\d{4})/) || all.match(/Shipping Date[\s\S]{0,80}?(\d{2})\/(\d{2})\/(\d{4})/); if (dm) o.date = dm[3] + '-' + dm[2] + '-' + dm[1];
+    var vi = L.findIndex(function (l) { return /Vendor Address/i.test(l); }); if (vi >= 0) o.vendor = (L[vi + 1] || '').split(/\s{2,}/)[0];
+    var rem = L.findIndex(function (l) { return /Remaining quantities/i.test(l); });
+    L.forEach(function (l, i) {
+      var m = l.match(/\[([A-Z0-9-]+)\]\s*(.*)/); if (!m) return;
+      var nums = (l + ' ' + (L[i + 1] || '')).match(/\d{1,3}(?:,\d{3})*\.\d{2}/g) || [], q = nums.length ? +nums[nums.length - 1].replace(/,/g, '') : null;
+      var name = m[2].replace(/\s{2,}.*$/, '').trim(), unit = ((L[i + 1] || '').match(/\b(Unit|Units|kg|KG|Rolls?|Box)\b/) || [, 'Unit'])[1];
+      (rem >= 0 && i > rem ? o.remaining : o.lines).push({ code: m[1], name: name, qty: q, unit: unit });
+    });
+    return o;
+  }
+  function slipDialog(sl, fname) {
+    var back = document.createElement('div'); back.className = 'xd-back'; back.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,30,.45);display:grid;place-items:center;z-index:9999';
+    var rows = sl.lines.map(function (l, i) { var it = P.items.filter(function (x) { return x.odoo && x.odoo === l.code; }); return { l: l, i: i, item: it[0] ? it[0].id : '' }; });
+    function draw() {
+      back.innerHTML = '<div class="panel" style="width:min(760px,94vw);max-height:88vh;overflow:auto"><div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">Delivery slip ' + esc(sl.ref) + '</h2><button class="btn ghost" data-x="c">✕</button></div>' +
+        '<p class="muted" style="margin:6px 0 12px">' + esc(fname) + ' · ' + esc(sl.vendor) + (sl.po ? ' · order <b>' + esc(sl.po) + '</b>' : '') + '</p><div class="row" style="gap:8px;margin-bottom:10px"><label class="small">Date received<br><input type="date" id="sdDate" value="' + (sl.date || TODAY) + '" style="padding:6px"></label></div>' +
+        '<div class="tablewrap"><table class="rec"><thead><tr><th>On the slip</th><th class="n">Delivered</th><th>Goes to (packaging item)</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td><b>[' + esc(r.l.code) + ']</b> ' + esc(r.l.name) + '</td><td class="n">' + n(r.l.qty) + ' ' + esc(r.l.unit) + '</td><td><select data-sm="' + r.i + '" style="padding:5px;max-width:300px"><option value="">— not packaging (skip) —</option>' + itemOpts(r.item) + '</select></td></tr>'; }).join('') + '</tbody></table></div>' +
+        (sl.remaining.length ? '<p class="small muted" style="margin-top:8px">Still to come on this order: ' + sl.remaining.map(function (r) { return esc(r.name) + ' ' + n(r.qty); }).join(', ') + '</p>' : '') +
+        '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" data-x="c">Cancel</button><button class="btn primary" data-x="ok"' + (A.canWrite ? '' : ' disabled') + '>Add to Received</button></div></div>';
+      $$('[data-x="c"]', back).forEach(function (b) { b.onclick = function () { back.remove(); }; });
+      $$('[data-sm]', back).forEach(function (sel) { sel.onchange = function () { rows[+sel.dataset.sm].item = sel.value; }; });
+      $('[data-x="ok"]', back).onclick = function () {
+        var d = $('#sdDate', back).value || TODAY, add = rows.filter(function (r) { return r.item && r.l.qty > 0; });
+        if (!add.length) { A.toast('Nothing to add: choose the packaging item for at least one line'); return; }
+        var dup = (P.receipts || []).some(function (x) { return sl.ref && (x.ref || '').indexOf(sl.ref) >= 0; });
+        if (dup && !confirm(sl.ref + ' was already added. Add it again?')) return;
+        P.receipts = (P.receipts || []).concat(add.map(function (r) { return { date: d, item: r.item, qty: r.l.qty, ref: [sl.ref, sl.po, sl.vendor].filter(Boolean).join(' · '), by: (A.profile && (A.profile.full_name || A.profile.username)) || '', at: new Date().toISOString() }; }));
+        /* what is still to come on that order goes to Expected */
+        sl.remaining.forEach(function (rm) { var r = rows.filter(function (x) { return x.l.code === rm.code && x.item; })[0]; if (!r || !(rm.qty > 0)) return; var ex = (P.orders || []).filter(function (o) { return o.item === r.item && o.ref === sl.po; })[0]; if (ex) ex.left = rm.qty; else P.orders = (P.orders || []).concat([{ item: r.item, qty: rm.qty, left: rm.qty, due: '', supplier: sl.vendor, ref: sl.po, note: 'from slip ' + sl.ref, added: TODAY }]); });
+        back.remove(); S.tab = 'receiving'; location.hash = 'receiving'; save();
+      };
+    }
+    document.body.appendChild(back); draw();
+  }
+  /* a new packaging count from the weekly inventory Excel (the "Packaging Material" sheet) */
+  function countFromBook(book) {
+    var sh = book.sheets.filter(function (x) { return /pack/i.test(x.name); })[0]; if (!sh) throw new Error('No "Packaging Material" sheet in this file.');
+    var num = function (v) { if (typeof v === 'number') return v; var m = String(v == null ? '' : v).trim().match(/^\d[\d,]*(\.\d+)?$/); return m ? +m[0].replace(/,/g, '') : null; };
+    var norm = function (t) { return String(t == null ? '' : t).toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var byLabel = {}; sh.rows.forEach(function (r) { var i = r.findIndex(function (c) { return String(c == null ? '' : c).trim() !== ''; }); if (i < 0) return; (byLabel[norm(r[i])] = byLabel[norm(r[i])] || []).push({ r: r, i: i }); });
+    var qty = {}, miss = [];
+    P.items.forEach(function (it) {
+      if (!(it.count || []).length) return; var tot = 0, ok = true, used = {};
+      it.count.forEach(function (c) {
+        if (!ok) return; var k = norm(c.line), j = used[k] || 0; used[k] = j + 1; var hit = (byLabel[k] || [])[j]; if (!hit) { ok = false; return; }
+        var after = hit.r.slice(hit.i + 1), v = num(after[1]); if (v == null) v = after.map(num).filter(function (x) { return x != null; })[0];
+        var mm = String(after[1] || '').match(/(\d+)\s*ROLLS?\s*\+\s*(\d+)/i); if (mm) { tot += +mm[1] * c.per + +mm[2]; return; }
+        if (v == null) { ok = false; return; } tot += v * c.per;
+      });
+      if (ok) qty[it.id] = Math.round(tot); else miss.push(it.name);
+    });
+    var dt = '', h = sh.rows[0] || []; h.forEach(function (c) { var m = String(c || '').match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/); if (m && !dt) dt = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); if (c instanceof Date && !dt) dt = c.toISOString().slice(0, 10); });
+    return { qty: qty, miss: miss, date: dt };
+  }
+  function countDialog(book) {
+    var r; try { r = countFromBook(book); } catch (e) { A.toast(e.message); return; }
+    var d = prompt('Packaging count from ' + book.name + '\n' + Object.keys(r.qty).length + ' items read' + (r.miss.length ? ', not found: ' + r.miss.join(', ') : '') + '.\n\nCount date (YYYY-MM-DD):', r.date || TODAY); if (!d) return;
+    var after = confirm('Was this count taken AFTER that day\'s production?\nOK = after production (that day\'s production is already in the count)\nCancel = before production');
+    P.counts = (P.counts || []).filter(function (c) { return c.date !== d; }).concat([{ date: d, after: after, source: book.name + ' · Packaging Material' + (after ? ' (after production)' : ''), qty: r.qty, at: new Date().toISOString() }]);
+    S.tab = 'count'; location.hash = 'count'; save();
+  }
+  function rep(title, columns, rows) { return { title: title, subtitle: 'Exported ' + new Date().toLocaleString('en-GB'), sections: [{ title: title, columns: columns, rows: rows }] }; }
+  function registerIO() {
+    if (!ATIC.io || registerIO.done) return; registerIO.done = true;
+    ATIC.io.register({
+      exports: [
+        { label: 'Packaging stock', hint: 'Counted, received, used, should have now, days left', build: function () { var C = compute(); return rep('Packaging stock', ['Group', 'Item', 'Counted ' + (C.count ? C.count.date : ''), 'Received', 'Changed by hand', 'Used', 'Now (pieces)', 'Use per day', 'Days left', 'Lead time (days)', 'Expected'], stockRows(C).filter(function (x) { return x.cnt != null || x.got || x.use; }).map(function (x) { return [x.i.group, x.i.name, x.cnt, x.got, x.ad, Math.round(x.use), x.now == null ? '' : Math.round(x.now), Math.round(x.perDay), x.left == null ? '' : Math.round(x.left), x.lead == null ? '' : x.lead, x.onOrder]; })); } },
+        { label: 'Received & expected', hint: 'Every delivery and what is still to come', build: function () { var a = rep('Received', ['Date', 'Item', 'Pieces', 'Supplier / slip', 'By'], (P.receipts || []).map(function (r) { return [r.date, item(r.item).name, r.qty, r.ref || '', r.by || '']; })); a.sections.push({ title: 'Expected', columns: ['Expected date', 'Item', 'Pieces', 'Supplier / note'], rows: (P.orders || []).map(function (o) { return [o.due || '', item(o.item).name, o.left, [o.supplier, o.ref, o.note].filter(Boolean).join(' · ')]; }) }); return a; } },
+        { label: 'Daily use by lot', hint: 'Every run since the count with its lot and what it took', build: function () { var C = compute(); return rep('Packaging used per lot', ['Date', 'Section', 'Lot', 'Product', 'Brand', 'Cartons', 'Item', 'Pieces'], [].concat.apply([], C.rows.map(function (x) { return Object.keys(x.u || {}).map(function (k) { return [x.a.date, x.a.sec, x.a.lot || '', x.r.product + ' ' + x.r.size, x.brand, x.r.boxes, item(k).name, Math.round(x.u[k])]; }); }))); } },
+        { label: 'All counts', hint: 'Every packaging count side by side', build: function () { var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); return rep('Packaging counts', ['Group', 'Item'].concat(cs.map(function (c) { return c.date; })), P.items.map(function (i) { return [i.group, i.name].concat(cs.map(function (c) { return c.qty[i.id] == null ? '' : c.qty[i.id]; })); })); } }
+      ],
+      imports: [
+        { label: 'Delivery slip (PDF from Odoo)', hint: 'WH/IN/… slip: it is read and added to Received after you check it', accept: '.pdf', run: function (f) { ATICExcel.readFile(f).then(function (b) { var sl = parseSlip(b); if (!sl.lines.length) { A.toast('No delivered lines found in this PDF'); return; } slipDialog(sl, f.name); }).catch(function (e) { A.toast(e.message || String(e)); }); } },
+        { label: 'Packaging count (inventory Excel)', hint: 'The weekly inventory file: its Packaging Material sheet becomes a new count', accept: '.xlsx,.xls', run: function (f) { ATICExcel.readFile(f).then(countDialog).catch(function (e) { A.toast(e.message || String(e)); }); } }
+      ]
+    });
+  }
   async function save() { try { await A.docs.save('packaging', P); A.toast('Saved'); } catch (e) { A.toast('Could not save: ' + (e.message || e)); } render(); }
 
   async function load() {
@@ -300,7 +386,7 @@
       if (!P) { $('#main').innerHTML = '<div class="panel"><h2>Packaging is not set up yet</h2><p class="muted">The packaging data has not been loaded.</p></div>'; return; }
       var h0 = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h0; })) S.tab = h0;
       window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h; })) { S.tab = h; render(); } });
-      buildRaw(); render();
+      buildRaw(); render(); registerIO();
       A.sb.channel('pkg-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'app_docs', filter: 'name=eq.packaging' }, async function () { await load(); buildRaw(); render(); }).subscribe();
     },
     _compute: function () { return compute(); }, _rows: function () { return stockRows(compute()); }
