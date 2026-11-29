@@ -217,7 +217,7 @@
   }
 
   /* ---------- Overview: one clear card per item, like the raw materials ---------- */
-  function usedFor(id) { return Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1] + (p[2] !== 'Yamama' ? ' ' + p[2] : ''); }); }
+  function usedFor(id) { var ks = Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }), y = ks.filter(function (k) { return /\|Yamama$/.test(k); }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1]; }).sort(), o = {}; ks.forEach(function (k) { var b = k.split('|')[2]; if (b !== 'Yamama') o[b] = 1; }); var ob = Object.keys(o); return y.length || ob.length ? [y.join(', ') + (ob.length ? (y.length ? ' (also ' : '(') + ob.join(', ') + ')' : '')] : []; }
   function vOver(C) {
     var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.use > 0; });
     var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
