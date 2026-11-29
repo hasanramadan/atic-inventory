@@ -150,7 +150,7 @@
   function showLayout() {
     var ring = $('#ring'); if (!ring) return; var its = $$('.it', ring), N = its.length, pos = S.pos;
     its.forEach(function (el, i) {
-      var d = i - pos, a = d * 0.62, x = Math.sin(a) * 430, z = (Math.cos(a) - 1) * 380, vis = Math.abs(d) < 3.6;
+      var d = i - pos, a = d * 0.62, x = Math.sin(a) * 540, z = (Math.cos(a) - 1) * 460, vis = Math.abs(d) < 3.6;
       el.style.transform = 'translate3d(' + x + 'px,0,' + z + 'px) rotateY(' + (-a * 34) + 'deg)';
       el.style.opacity = vis ? Math.max(0, 1 - Math.abs(d) * .22) : 0; el.style.zIndex = 100 - Math.round(Math.abs(d) * 10); el.style.pointerEvents = vis ? '' : 'none';
       el.classList.toggle('on', Math.round(pos) === i);
