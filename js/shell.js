@@ -13,19 +13,20 @@
   ];
   var ROLE = { admin: 'Admin', editor: 'Can edit', viewer: 'View only' };
   /* areas: Production (this site), Lab and Preparation. The owner has all of them. */
-  var AREAS = [{ key: 'production', label: 'Production', href: null }, { key: 'lab', label: 'Lab', href: 'lab.html' }, { key: 'preparation', label: 'Preparation', href: 'prep.html' }, { key: 'research', label: 'Research', href: 'research.html' }, { key: 'packaging', label: 'Packaging materials (under testing)', href: 'packaging.html' }];
-  function areasOf(p) { if (!p) return []; if (p.is_owner) return AREAS.map(function (a) { return a.key; }); var a = ((p.areas && p.areas.length) ? p.areas : ['production']).slice(); /* Research and Packaging: open to everyone with Production (approved by the owner, 23 Nov 2026) */ if (a.indexOf('production') >= 0) a.push('research', 'packaging'); return AREAS.map(function (x) { return x.key; }).filter(function (k) { return a.indexOf(k) >= 0; }); }
-  function areaHome(p) { var a = areasOf(p); if (a.length > 1) return 'start.html'; if (a[0] === 'lab') return 'lab.html'; if (a[0] === 'preparation') return 'prep.html'; if (a[0] === 'research') return 'research.html'; if (a[0] === 'packaging') return 'packaging.html'; return firstPageOf(p); }
+  var AREAS = [{ key: 'production', label: 'Production', href: null }, { key: 'lab', label: 'Lab', href: 'lab.html' }, { key: 'preparation', label: 'Preparation', href: 'prep.html' }, { key: 'research', label: 'Research (in the Lab)', href: 'research.html' }, { key: 'packaging', label: 'Packaging materials (under testing)', href: 'packaging.html' }];
+  function areasOf(p) { if (!p) return []; if (p.is_owner) return AREAS.map(function (a) { return a.key; }); var a = ((p.areas && p.areas.length) ? p.areas : ['production']).slice(); /* Research and Packaging: open to everyone with Production (approved by the owner, 23 Nov 2026) */ if (a.indexOf('production') >= 0) a.push('research', 'packaging'); if (a.indexOf('lab') >= 0) a.push('research'); /* Research sits inside the Lab (29 Nov 2026) */ return AREAS.map(function (x) { return x.key; }).filter(function (k) { return a.indexOf(k) >= 0; }); }
+  function areaHome(p) { var a = areasOf(p).filter(function (k) { return k !== 'research' || areasOf(p).indexOf('lab') < 0; }); if (a.length > 1) return 'start.html'; if (a[0] === 'lab') return areasOf(p).indexOf('research') >= 0 ? 'start.html?in=lab' : 'lab.html'; if (a[0] === 'preparation') return 'prep.html'; if (a[0] === 'research') return 'research.html'; if (a[0] === 'packaging') return 'packaging.html'; return firstPageOf(p); }
   var ICON_MSG = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:7px"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 6v2h2V9H7zm4 0v2h2V9h-2zm4 0v2h2V9h-2z"/></svg>';
   var CFG = window.ATIC_CONFIG || {};
   var sb = (window.supabase && CFG.url) ? window.supabase.createClient(CFG.url, CFG.key) : null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
 
+  var ADMIN_ALSO = [];
   function allowed(profile, key) {
     if (!profile) return false;
+    if (key === 'admin') return !!profile.is_owner || ADMIN_ALSO.indexOf(profile.username) >= 0; /* Admin: the owner only (29 Nov 2026); add usernames to ADMIN_ALSO to open it for someone else */
     if (profile.role === 'admin') return true;
-    if (key === 'admin') return false;
     if (key === 'today') return true; // the Today page is for everyone in Production
     if (key === 'team' && profile.role === 'viewer') return false; // Team: admins and editors only
     if (!profile.tabs) return true;
@@ -37,7 +38,7 @@
     var byKey = {}; PAGES.forEach(function (x) { byKey[x.key] = x; });
     var list = (profile.tabs || []).map(function (k) { return byKey[k]; }).filter(Boolean);
     if (!profile.tabs || profile.role === 'admin') PAGES.forEach(function (x) { if (list.indexOf(x) < 0 && x.key !== 'admin') list.push(x); });
-    if (profile.role === 'admin') { list = list.filter(function (x) { return x.key !== 'admin'; }); list.push(byKey.admin); }
+    list = list.filter(function (x) { return x.key !== 'admin'; }); /* Admin is a small link next to Sign out, not a page in the menu */
     list = list.filter(function (x) { return allowed(profile, x.key); });
     var t = list.filter(function (x) { return x.key === 'today'; }); if (!t.length && allowed(profile, 'today')) t = [byKey.today];
     return t.concat(list.filter(function (x) { return x.key !== 'today'; }));
@@ -72,7 +73,7 @@
     if (more.length) { h += '<div class="part more"><button type="button" class="p morebtn" id="moreBtn" aria-expanded="' + moreOpen + '">More ' + (moreOpen ? '▴' : '▾') + '</button><div class="morelist"' + (moreOpen ? '' : ' hidden') + '>'; more.forEach(drawPart); h += '</div></div>'; }
     tailAdmin.forEach(drawPart);
     if (A.area !== 'production') { var cur2 = curSub(); h += '<div class="part"><a class="p" aria-current="page" href="' + location.pathname.split('/').pop() + '">' + esc((AREAS.filter(function (a) { return a.key === A.area; })[0] || {}).label || '') + '</a>' + (A.subs.length ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur2 ? ' aria-current="page"' : '') + '>' + esc(s.label) + '</a>'; }).join('') + '</div>' : '') + '</div>'; }
-    h += '</nav><div class="userchip"><b>' + esc(p.full_name || p.username) + '</b><span style="opacity:.75;font-size:12px">' + (p.is_owner ? 'Creator' : ROLE[p.role]) + '</span>' + (areasOf(p).length > 1 ? '<a class="switch" href="start.html">⇄ Switch area</a>' : '') + '<button id="signOut" type="button">Sign out</button></div>';
+    h += '</nav><div class="userchip"><b>' + esc(p.full_name || p.username) + '</b><span style="opacity:.75;font-size:12px">' + (p.is_owner ? 'Creator' : ROLE[p.role]) + '</span>' + (areasOf(p).length > 1 ? '<a class="switch" href="start.html">⇄ Switch area</a>' : '') + '<div style="display:flex;gap:6px;align-items:center"><button id="signOut" type="button" style="flex:1">Sign out</button>' + (allowed(p, 'admin') ? '<a href="admin.html" style="color:inherit;font-size:12px;opacity:.8;text-decoration:none;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 9px"' + (A.page === 'admin' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</div></div>';
     return h;
   }
   function subbarHTML() {
