@@ -58,7 +58,7 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=202611291500"></script>
+<script src="js/shell.js?v=202611291530"></script>
 <script src="js/backup.js?v=202611291100" defer></script>
 <script>
 (async function () {
@@ -83,12 +83,14 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
     labtests: { c: '#4fb3e8', h: 'Lab testing & results', p: 'Quality control: product chemistry and micro, water, swabs, raw materials, with limits, sign-off and a live view for the lab manager.', tag: 'Open', href: 'lab.html' },
     research: { c: '#9b7be8', h: 'Research', p: 'Trials and experiments: formulas, tests you build, solutions, results, comparisons and reports.', tag: 'Under testing', href: 'research.html' },
     packaging: { c: '#e8955b', h: 'Packaging materials', p: 'Bottles, caps, labels, cartons and filters: stock in the inventory next to raw materials, used per production.', tag: 'Under testing', href: 'packaging.html' },
+    finished: { c: '#5b8de8', h: 'Finished goods & destinations', p: 'What we have in the warehouse, by lot: what has a destination and what is free, and loads filled until the container is full.', tag: 'Under testing', href: 'finished.html' },
     preparation: { c: '#d4a017', h: 'Preparation', p: 'Products, sizes and batches per section → the raw materials to prepare, with the lot number.', tag: 'Open', href: 'prep.html' }
   };
   document.getElementById('hello').textContent = 'Welcome, ' + String(p.full_name || p.username).split(' ')[0];
   document.getElementById('who').textContent = (p.full_name || p.username) + (p.is_owner ? ' · Creator' : '');
   document.getElementById('out').onclick = ATIC.signOut;
   SCENE.labtests = SCENE.lab;
+  SCENE.finished = '<div class="tank"><svg viewBox="0 0 170 170"><rect x="22" y="70" width="126" height="56" rx="6" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.65)" stroke-width="3"/>' + [0, 1, 2, 3].map(function (i) { return '<rect x="' + (30 + i * 29) + '" y="78" width="24" height="40" rx="3" fill="#5b8de8" opacity="' + (i < 3 ? .85 : .35) + '"/>'; }).join('') + '<circle cx="45" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><circle cx="125" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><g class="wave"><path d="M60 40h50l-25 22z" fill="#d4a017"/></g></svg></div>';
   if (inLab) { var sm = document.querySelector('.st-top small'); if (sm) sm.textContent = 'Lab: choose'; if (outside.length > 1) { var bk = document.createElement('a'); bk.href = 'start.html'; bk.textContent = '← All areas'; bk.style.cssText = 'color:inherit;opacity:.8;margin-right:14px;text-decoration:none'; var me = document.querySelector('.st-top .me'); me.insertBefore(bk, me.firstChild); } }
   if (ATIC.allowed(p, 'admin')) { var ad = document.createElement('a'); ad.href = 'admin.html'; ad.textContent = 'Admin'; ad.style.cssText = 'color:inherit;opacity:.8;margin-left:10px;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px'; document.querySelector('.st-top .me').appendChild(ad); }
   var stage = document.getElementById('stage');
