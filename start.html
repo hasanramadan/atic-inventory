@@ -4,7 +4,7 @@
 <title>ATIC · Choose where to go</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=202611290930">
+<link rel="stylesheet" href="css/app.css?v=202611291100">
 <style>
 html,body{height:100%}
 body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d2e22 55%,#081d16 100%);color:#eef5f1;overflow:hidden;font-family:var(--f-body,'IBM Plex Sans',sans-serif)}
@@ -57,9 +57,9 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
 </div>
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=202611290930"></script>
-<script src="js/shell.js?v=202611290930"></script>
-<script src="js/backup.js?v=202611290930" defer></script>
+<script src="config.js?v=202611291100"></script>
+<script src="js/shell.js?v=202611291100"></script>
+<script src="js/backup.js?v=202611291100" defer></script>
 <script>
 (async function () {
   var A = await ATIC.boot({ page: 'start', area: 'start' }); if (!A) return;
@@ -76,7 +76,7 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
     production: { c: '#2f9e6c', h: 'Production', p: 'Today, the Line Planner, raw materials and the team.', tag: 'Open', href: ATIC.firstPage(p) || 'materials.html' },
     lab: { c: '#4fb3e8', h: 'Lab', p: 'Quality control: product chemistry and micro, water, swabs, raw materials, with limits, sign-off and a live view for the lab manager.', tag: 'Open', href: 'lab.html' },
     research: { c: '#9b7be8', h: 'Research', p: 'Trials and experiments: formulas, tests you build, solutions, results, comparisons and reports.', tag: 'Under testing', href: 'research.html' },
-    packaging: { c: '#e8955b', h: 'Packaging materials', p: 'Bottles, caps, labels, cartons and filters: stock in the inventory next to raw materials, used per production.', tag: 'Coming soon', href: 'packaging.html' },
+    packaging: { c: '#e8955b', h: 'Packaging materials', p: 'Bottles, caps, labels, cartons and filters: stock in the inventory next to raw materials, used per production.', tag: 'Under testing', href: 'packaging.html' },
     preparation: { c: '#d4a017', h: 'Preparation', p: 'Products, sizes and batches per section → the raw materials to prepare, with the lot number.', tag: 'Open', href: 'prep.html' }
   };
   document.getElementById('hello').textContent = 'Welcome, ' + String(p.full_name || p.username).split(' ')[0];
