@@ -148,7 +148,12 @@ function vOverview(fc) {
   if (noOrders) h += '<div class="banner note">No open purchase orders are entered yet, so red means "no order on record". Add orders that are already on the way on the <a href="#orders">Open orders</a> page.</div>';
   if (S.ai.brief) h += '<div class="panel"><h3 style="font-size:16px;margin-bottom:8px">Weekly brief</h3><div class="ai" id="briefOut">' + esc(S.ai.brief) + '</div></div>';
   h += '<div class="legend"><span><i style="background:var(--red)"></i>Order now: delivery would land below the safety level</span><span><i style="background:var(--amber)"></i>Order within 21 days</span><span><i style="background:var(--green)"></i>Enough stock for now</span><span>▏ marker on the bar = lead time</span></div>';
-  h += '<div class="grid">' + fc.results.map(card).join('') + '</div>';
+  /* what the line uses now comes first (used on the last day with an actual), then the rest */
+  var lastD = typeof lastActualDay === 'function' ? lastActualDay() : null, usedNow = function (r) { var x = lastD && (r.daily || []).filter(function (y) { return y.date === lastD; })[0]; if (x) return x.use > 1e-9; return typeof dcUse === 'function' && lastD ? (dcUse(fc.model, dcDay(lastD))[r.id] || 0) > 1e-9 : false; };
+  var byOut = function (a, b) { return (a.runOut || '9999') < (b.runOut || '9999') ? -1 : (a.runOut || '9999') > (b.runOut || '9999') ? 1 : a.name.localeCompare(b.name); };
+  var nowL = fc.results.filter(usedNow).sort(byOut), restL = fc.results.filter(function (r) { return !usedNow(r); }).sort(byOut);
+  h += (nowL.length ? '<h3 class="ovgrp" style="font-size:15px;margin:14px 0 8px">In use now <span class="small muted">used by the line on ' + (lastD ? U.nice(lastD) : '') + '</span></h3><div class="grid">' + nowL.map(card).join('') + '</div>' : '') +
+    (restL.length ? '<h3 class="ovgrp" style="font-size:15px;margin:22px 0 8px">Not in use now <span class="small muted">counted, not used on the last production day</span></h3><div class="grid">' + restL.map(card).join('') + '</div>' : '');
   return h;
 }
 after.overview = function (fc) {
