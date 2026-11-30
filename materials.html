@@ -396,12 +396,24 @@ function pkgDayHtml(PF, id, dv) {
   var x = L[0];
   return '<div class="tablewrap" style="max-height:460px;overflow:auto;margin-top:8px"><table><thead><tr><th>Day</th><th>Producing</th><th class="n">Use</th><th class="n">Arriving</th><th class="n">Stock end of day</th></tr></thead><tbody>' + x.daily.map(function (y) { var w = new Date(y.date + 'T00:00:00Z').getUTCDay(); return '<tr class="' + (y.closing < 0 ? 'neg' : '') + '"><td>' + DAYS[w] + ' ' + U.nice(y.date) + '</td><td class="small">' + ((PF.prodOn[y.date] || []).join(' · ') || (w === 5 ? '<span class="muted">Friday off</span>' : y.use ? '<span class="muted">Recent pace</span>' : '<span class="muted">Nothing planned</span>')) + '</td><td class="n">' + (y.use ? fmtN(y.use) : '') + '</td><td class="n">' + (y.rec ? '+' + fmtN(y.rec) : '') + '</td><td class="n">' + fmtN(y.closing) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
-/* P and E the factory plan gives for a run's days (product + size, on its line) */
+/* P and E of a run, day by day: grouped by filling days with the same P/E, with the lot numbers, so you see on which filling day the P/E changes */
 function runPE(r) {
-  var pe = (S.saved.plan && S.saved.plan.pe) || {}, secs = r.lines === 'both' ? ['SEC-1', 'SEC-2'] : [r.lines], u = {};
-  for (var d = r.from; d && d <= r.to; d = U.addDays(d, 1)) secs.forEach(function (sc) { ((pe[d] || {})[sc] || []).forEach(function (x) { if (x.product === r.product && (!r.size || !x.size || String(x.size).toLowerCase() === String(r.size).toLowerCase()) && (x.p || x.e)) u[(x.p || '') + '|' + (x.e || '')] = 1; }); });
-  var k = Object.keys(u).sort(); if (!k.length) return '<div class="small muted">P / E not in the plan</div>';
-  return '<div class="small" style="margin-top:2px;color:#4a5a6a">' + k.map(function (z) { var q = z.split('|'); return '<b>P</b> ' + (q[0] ? U.nice(q[0]) : '?') + ' · <b>E</b> ' + (q[1] ? U.nice(q[1]) + ' ' + q[1].slice(0, 4) : '?'); }).join('<br>') + '</div>';
+  var pe = (S.saved.plan && S.saved.plan.pe) || {}, secs = r.lines === 'both' ? ['SEC-1', 'SEC-2'] : [r.lines], segs = [];
+  var lotOf = function (d) { var base = ATIC.lot ? ATIC.lot(d) : ''; return base + (secs.length > 1 ? '-1/2' : secs[0] === 'SEC-1' ? '-1' : '-2'); };
+  for (var d = r.from; d && d <= r.to; d = U.addDays(d, 1)) {
+    if (new Date(d + 'T00:00:00Z').getUTCDay() === 5) continue;
+    var L = []; secs.forEach(function (sc) { ((pe[d] || {})[sc] || []).forEach(function (x) { if (x.product === r.product && (!r.size || !x.size || String(x.size).toLowerCase() === String(r.size).toLowerCase()) && (x.p || x.e)) { var k = (x.p || '') + '|' + (x.e || ''); if (L.indexOf(k) < 0) L.push(k); } }); });
+    if (!L.length) continue;
+    var key = L.join('>'), last = segs[segs.length - 1];
+    if (last && last.key === key) { last.to = d; last.lotTo = lotOf(d); } else segs.push({ key: key, pe: L, from: d, to: d, lot: lotOf(d), lotTo: lotOf(d) });
+  }
+  if (!segs.length) return '<div class="small muted">P / E not in the plan</div>';
+  var peT = function (z) { var q = z.split('|'); return '<b>P</b> ' + (q[0] ? U.nice(q[0]) : '?') + ' · <b>E</b> ' + (q[1] ? U.nice(q[1]) + ' ' + q[1].slice(0, 4) : '?'); };
+  return '<div class="small" style="margin-top:4px;display:flex;flex-direction:column;gap:3px">' + segs.map(function (g, i) {
+    var when = g.from === g.to ? U.nice(g.from) : U.nice(g.from) + ' – ' + U.nice(g.to), lots = g.lot === g.lotTo ? g.lot : g.lot + ' → ' + g.lotTo;
+    return '<div style="border-left:3px solid ' + (i ? '#d4a017' : '#2f9e6c') + ';padding-left:7px;line-height:1.35">' + (i ? '<span style="color:#8a5a00;font-weight:600">changes on ' + U.nice(g.from) + '</span><br>' : '') + '<span class="muted">Filling ' + when + ' · lot ' + esc(lots) + '</span><br>' +
+      (g.pe.length > 1 ? g.pe.map(peT).join(' <span class="muted">then, same day,</span> ') : peT(g.pe[0])) + '</div>';
+  }).join('') + '</div>';
 }
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
