@@ -883,7 +883,7 @@ function stockNumbers(r) {
   (r.daily || []).forEach(function (x) { if (x.date > st.asOf && x.date <= cut && (!ws || x.date >= ws)) used += x.use; });
   var rec = 0; E.orderEvents((S.saved.orders && S.saved.orders.items) || []).forEach(function (o) { if (o.material === r.id && o.received && o.eta > st.asOf && o.eta <= cut) rec += Number(o.qty) || 0; });
   var byDay = (r.daily || []).filter(function (x) { return x.date > st.asOf && x.date <= cut && (!ws || x.date >= ws) && x.use > 1e-9; }).map(function (x) { return { date: x.date, use: x.use, real: !!(LP.days[x.date] || (S.saved.daily && S.saved.daily.days && S.saved.daily.days[x.date])) }; });
-  var next = (r.daily || []).filter(function (x) { return x.date > cut && x.use > 1e-9; })[0] || null;
+  var fut = (r.daily || []).filter(function (x) { return x.date > cut && x.use > 1e-9; }), first = fut[0] || null, full = fut.filter(function (x) { return x.use >= 0.5 * Math.max.apply(null, fut.slice(0, 8).map(function (y) { return y.use; })); })[0] || first, next = first ? { date: first.date, use: full.use } : null;
   return { counted: Number(st.qty) || 0, asOf: st.asOf, used: used, received: rec, left: (Number(st.qty) || 0) + rec - used, until: cut, byDay: byDay, next: next };
 }
 
@@ -895,7 +895,7 @@ function stockNumbers(r) {
     var n = stockNumbers(r);
     if (n) h = h.replace(/<dt>Stock now<\/dt><dd>[^<]*<\/dd>/, '<dt title="Exactly what was submitted in the count">Counted ' + U.nice(n.asOf) + '</dt><dd><b>' + fmtN(n.counted) + '</b></dd>' +
       (n.received ? '<dt>Received since</dt><dd>+' + fmtN(n.received) + '</dd>' : '') +
-      '<dt title="Batches made since the count × recipe (Daily consumption)">Est. used since</dt><dd>' + fmtN(n.used) + (n.byDay.length ? '<span class="bysplit">' + n.byDay.map(function (x) { return '<span>' + U.nice(x.date) + ' ' + fmtN(x.use) + (x.real ? '' : ' (est.)') + '</span>'; }).join('') + '</span>' : (n.used ? '' : '<span class="bysplit"><span>nothing used since the count</span></span>')) + '</dd>' + (!n.used && n.next ? '<dt>Starts using</dt><dd>' + U.nice(n.next.date) + '<span class="bysplit"><span>about ' + fmtN(n.next.use) + ' ' + esc(r.unit) + ' that day</span></span></dd>' : '') + '<dt title="Counted + received − used">Est. left now</dt><dd><b>' + fmtN(Math.max(0, n.left)) + '</b></dd>');
+      '<dt title="Batches made since the count × recipe (Daily consumption)">Est. used since</dt><dd>' + fmtN(n.used) + (n.byDay.length ? '<span class="bysplit">' + n.byDay.map(function (x) { return '<span>' + U.nice(x.date) + ' ' + fmtN(x.use) + (x.real ? '' : ' (est.)') + '</span>'; }).join('') + '</span>' : (n.used ? '' : '<span class="bysplit"><span>nothing used since the count</span></span>')) + '</dd>' + (!n.used && n.next ? '<dt>Starts using</dt><dd>' + U.nice(n.next.date) + '<span class="bysplit"><span>then about ' + fmtN(n.next.use) + ' ' + esc(r.unit) + ' a production day</span></span></dd>' : '') + '<dt title="Counted + received − used">Est. left now</dt><dd><b>' + fmtN(Math.max(0, n.left)) + '</b></dd>');
     if (!lines.length) return h;
     var crit = lines.some(function (i) { return i.critical; }), need = lines.filter(function (i) { return !(i.toApp > 0) && Number(i.qty); }).length;
     var txt = lines.map(function (i) { return fmtN(i.qty) + ' ' + esc(String(i.unit).toLowerCase()); }).join(' + ');

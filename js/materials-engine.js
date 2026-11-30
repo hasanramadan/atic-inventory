@@ -157,6 +157,7 @@
   function batchesOn(m, day, avg, sc) {
     var wk = weekStart(day);
     if (dow(day) === 5 && !(m.actualDays && m.actualDays[day])) return []; // Friday is always a day off at ATIC
+    if (m.lastActual && day < m.lastActual && !(m.actualDays && m.actualDays[day])) return [];
     if (m.actualDays && m.actualDays[day]) {
       var ad = m.actualDays[day], out = [];
       Object.keys(ad).forEach(function (k) { var b = Number(ad[k]) || 0; if (b > 0) { var q = k.split('|'); out = out.concat(splitMix(m, day, q[0], q[1], b, 'actual')); } });
@@ -203,6 +204,8 @@
     var avg = avgWeekly(m);
     var HORIZON = 26 * 7;
     var start = weekStart(today);
+    /* a past day with no actual, before the last day that has one, is a day the line did not run (e.g. 28 Nov): it uses nothing */
+    m.today = today; m.lastActual = Object.keys(m.actualDays || {}).filter(function (x) { return x <= today; }).sort().pop() || null;
     var dayCache = {};
     function items(day) { return dayCache[day] || (dayCache[day] = batchesOn(m, day, avg, sc)); }
     function runAll() { return m.materials.map(function (mat) {
