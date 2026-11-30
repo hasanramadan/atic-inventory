@@ -41,9 +41,12 @@
     });
     out.forEach(function (l) { var c = (F.corr || {})[l.id]; if (c) { l.qty = Math.max(0, l.qty + c); l.corrected = c; } });
     out.forEach(function (l) { var o = (F.assign || {})[l.id]; if (o) ['dest', 'dn', 'loadDate', 'remark'].forEach(function (k) { if (o[k] !== undefined) l[k] = o[k]; }); });
+    var loadedT = {}; (F.loads || []).forEach(function (ld) { if (ld.status === 'loaded' && ld.dn) loadedT[tkey(ld.dest, ld.dn)] = 1; });
     out.forEach(function (l) {
       var al = (F.alloc || {})[l.id];
       if (!al) al = l.dest ? [{ dest: l.dest, qty: l.qty, dn: l.dn, loadDate: l.loadDate }] : [];
+      /* a destination whose truck (same DN) is already loaded has left the warehouse: it is not shown on the lot any more */
+      al = al.filter(function (x) { return !(x.dn && loadedT[tkey(x.dest, x.dn)]); });
       l.alloc = al; l.share = (F.share || {})[l.id] || null;
     });
     var took = {}, plan = {};
