@@ -1182,8 +1182,7 @@ function dcDay(date) { // effective batches + adjustments for one day
 }
 function dcUse(model, d, by) { // { matId: qty in app units }; by (optional) gets { matId: { GM: qty, LS: qty, hand: qty } }
   var out = {};
-  var ro = (d.date && model.plan && model.plan.recipeOf && model.plan.recipeOf[d.date]) || {};
-  Object.keys(d.batches || {}).forEach(function (k) { var p = k.split('|'), vn = ro[k], vr = vn && model.variants && model.variants[p[0]] && model.variants[p[0]][vn], r = (vr ? vr[p[1]] : (model.recipes[p[0]] || {})[p[1]]) || {}, b = Number(d.batches[k]) || 0; Object.keys(r).forEach(function (m) { var q = (Number(r[m]) || 0) * b; if (q) { out[m] = (out[m] || 0) + q; if (by) { by[m] = by[m] || {}; by[m][p[0]] = (by[m][p[0]] || 0) + q; } } }); });
+  Object.keys(d.batches || {}).forEach(function (k) { var p = k.split('|'), b0 = Number(d.batches[k]) || 0; (window.ATICEngine && ATICEngine.batchesByRecipe ? ATICEngine.batchesByRecipe(model, d.date, p[0], p[1], b0) : [{ batches: b0, recipe: (model.recipes[p[0]] || {})[p[1]] || {} }]).forEach(function (part) { var r = part.recipe, b = part.batches; Object.keys(r).forEach(function (m) { var q = (Number(r[m]) || 0) * b; if (q) { out[m] = (out[m] || 0) + q; if (by) { by[m] = by[m] || {}; by[m][p[0]] = (by[m][p[0]] || 0) + q; } } }); }); });
   Object.keys(d.adj || {}).forEach(function (m) { var a = Number(d.adj[m]) || 0; out[m] = (out[m] || 0) + a; if (by && a) { by[m] = by[m] || {}; by[m].hand = (by[m].hand || 0) + a; } });
   return out;
 }
@@ -1547,8 +1546,8 @@ function seedManualPace() {
 function usedLines(model, d, matId) {
   var x = dcDay(d), out = [];
   Object.keys(x.batches || {}).forEach(function (k) {
-    var q = k.split('|'), b = Number(x.batches[k]) || 0, vn = ((model.plan && model.plan.recipeOf && model.plan.recipeOf[d]) || {})[k], vr = vn && model.variants && model.variants[q[0]] && model.variants[q[0]][vn], per = Number(((vr ? vr[q[1]] : (model.recipes[q[0]] || {})[q[1]]) || {})[matId]) || 0;
-    if (b && per) out.push({ p: q[0], s: q[1] === 'SEC-1' ? 'S1' : 'S2', b: b, q: b * per });
+    var q = k.split('|'), b0 = Number(x.batches[k]) || 0;
+    ATICEngine.batchesByRecipe(model, d, q[0], q[1], b0).forEach(function (part) { var per = Number(part.recipe[matId]) || 0, b = part.batches; if (b && per) out.push({ p: q[0], s: q[1] === 'SEC-1' ? 'S1' : 'S2', b: b, q: b * per }); });
   });
   var a = Number((x.adj || {})[matId]) || 0; if (a) out.push({ hand: true, q: a });
   return out.sort(function (u, v) { return v.q - u.q; });

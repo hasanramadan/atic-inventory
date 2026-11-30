@@ -409,6 +409,10 @@
     Object.keys(out).forEach(function (sec) { var sub = its.filter(function (x) { return x.section === sec; }); m.materials.forEach(function (mat) { var u = useOn(mm, mat.id, sub).total; if (u) out[sec].use[mat.id] = u; }); });
     return out;
   }
-  var api = { forecast: forecast, recipeUse: recipeUse, recipeUseBy: recipeUseBy, recipeUseSec: recipeUseSec, buildModel: buildModel, productRecipes: productRecipes, avgWeekly: avgWeekly, orderEvents: orderEvents, emailHTML: emailHTML, util: { iso: iso, addDays: addDays, weekStart: weekStart, nice: nice, fmt: fmt, diffDays: diffDays } };
+  /* the recipe of one product on one section for a variant (null = the main recipe) */
+  function recipeFor(m, product, section, variant) { var vr = variant && m.variants && m.variants[product] && m.variants[product][variant]; return (vr ? vr[section] : (m.recipes[product] || {})[section]) || {}; }
+  /* batches of a product on a day and section, split by the recipe really used (plan mix, then past-days record, then the product's usual recipe) */
+  function batchesByRecipe(m, day, product, section, b) { return splitMix(m, day, product, section, b, 'actual').map(function (x) { return { variant: x.variant, batches: x.batches, recipe: recipeFor(m, product, section, x.variant) }; }); }
+  var api = { batchesByRecipe: batchesByRecipe, recipeFor: recipeFor, forecast: forecast, recipeUse: recipeUse, recipeUseBy: recipeUseBy, recipeUseSec: recipeUseSec, buildModel: buildModel, productRecipes: productRecipes, avgWeekly: avgWeekly, orderEvents: orderEvents, emailHTML: emailHTML, util: { iso: iso, addDays: addDays, weekStart: weekStart, nice: nice, fmt: fmt, diffDays: diffDays } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ATICEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
