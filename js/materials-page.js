@@ -77,6 +77,7 @@ function importPlan(file, stage, picks) {
   }).catch(function (e) { toast(e.message || String(e)); });
 }
 function planDialog(book, g, days, stage, ctx) {
+  if (X && X.ensureCss) X.ensureCss();
   var back = document.createElement('div'); back.className = 'xd-back'; document.body.appendChild(back);
   var dates = []; days.forEach(function (d) { if (dates.indexOf(d.date) < 0) dates.push(d.date); }); dates.sort();
   var cell = function (date, sec) { return days.filter(function (d) { return d.date === date && d.sec === sec; }).map(function (d) { return '<span class="pc pc-' + d.product + '">' + d.product + '</span>' + (d.size ? ' <span class="small">' + esc(d.size) + '</span>' : '') + (d.batches ? ' <span class="small muted">' + fmtN(d.batches) + ' bt</span>' : ''); }).join('<br>') || '<span class="muted">·</span>'; };

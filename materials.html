@@ -420,7 +420,7 @@ function vForecast(fc) {
   h += '<div class="row" style="margin-top:12px">' +
     '<select id="rP">' + BASE.products.map(function (p) { return '<option value="' + p.id + '">' + PN[p.id] + '</option>'; }).join('') + '</select>' +
     '<select id="rZ" aria-label="Size">' + (SIZES[BASE.products[0].id] || []).map(function (z) { return '<option>' + z + '</option>'; }).join('') + '</select>' +
-    '<select id="rR" aria-label="Recipe"' + (recipeList(BASE.products[0].id).length > 1 ? '' : ' hidden') + '>' + recipeList(BASE.products[0].id).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+    '<select id="rR" aria-label="Recipe"' + (recipeList(BASE.products[0].id).length > 1 ? '' : ' hidden') + '>' + recipeList(BASE.products[0].id).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === (((S.saved.recipes || {}).defaults || {})[BASE.products[0].id] || '') ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
     '<label class="small muted">From <input type="date" id="rF" value="' + TODAY + '"></label><label class="small muted">To <input type="date" id="rT" value="' + U.addDays(TODAY, 6) + '"></label>' +
     '<select id="rL"><option value="both">Both lines</option><option value="SEC-1">Line 1</option><option value="SEC-2">Line 2</option></select>' +
     '<select id="rS"><option value="same">Saturday: same line(s)</option><option value="both">Saturday: both lines</option><option value="SEC-1">Saturday: Line 1 only</option><option value="SEC-2">Saturday: Line 2 only</option><option value="none">Saturday: no work</option></select>' +
@@ -517,7 +517,7 @@ after.forecast = function (fc) {
   }
   function stage(rs, source, sp, pe) { sp = sp || (S.saved.plan && S.saved.plan.split) || {}; pe = pe || (S.saved.plan && S.saved.plan.pe) || {}; var dv = deriveDays(rs, sp); S.saved.plan = { runs: rs, split: sp, pe: pe, lineDays: dv.lineDays, recipeOf: dv.recipeOf, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source, updatedAt: new Date().toISOString(), unsaved: true }; var y = window.scrollY; render(); window.scrollTo(0, y); }
   var src0 = function () { return (S.saved.plan && S.saved.plan.source) || 'Entered in app'; };
-  $('#rP').onchange = function () { $('#rZ').innerHTML = (SIZES[this.value] || []).map(function (z) { return '<option>' + z + '</option>'; }).join(''); var rl = recipeList(this.value); $('#rR').innerHTML = rl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join(''); $('#rR').hidden = rl.length < 2; };
+  $('#rP').onchange = function () { $('#rZ').innerHTML = (SIZES[this.value] || []).map(function (z) { return '<option>' + z + '</option>'; }).join(''); var rl = recipeList(this.value), dv0 = ((S.saved.recipes || {}).defaults || {})[this.value] || ''; $('#rR').innerHTML = rl.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === dv0 ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join(''); $('#rR').hidden = rl.length < 2; };
   document.querySelectorAll('.ctn').forEach(function (el) { el.onchange = function () { var v = Math.round(Number(el.value) || 0); runs[+el.dataset.ri].cartons = v > 0 ? v : null; stage(runs, src0()); toast(v > 0 ? 'Cartons set: the batches follow. Press Save plan to keep it.' : 'Cartons cleared.'); }; });
   document.querySelectorAll('.ctd').forEach(function (el) { el.onchange = function () { var r = runs[+el.dataset.ri], v = Math.round(Number(el.value) || 0); r.dayCartons = Object.assign({}, r.dayCartons); if (v > 0) r.dayCartons[el.dataset.d] = v; else delete r.dayCartons[el.dataset.d]; if (!Object.keys(r.dayCartons).length) r.dayCartons = null; stage(runs, src0()); toast('Cartons for ' + U.nice(el.dataset.d) + ' set. Press Save plan to keep it.'); }; });
   document.querySelectorAll('.ctm').forEach(function (el) { el.onchange = function () { runs[+el.dataset.ri].cartonsMode = el.value; stage(runs, src0()); }; });
@@ -885,7 +885,7 @@ after.history = function () {
 function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, '') !== window.ATIC_MAT_MODE) { location.href = matUrl(v); return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
-<script src="js/materials-page.js?v=inv4"></script>
+<script src="js/materials-page.js?v=t1"></script>
 <script src="js/packaging.js?v=lu1"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>
