@@ -18,6 +18,7 @@
   function n1(v) { return v == null || isNaN(v) ? '–' : (Math.round(v * 10) / 10).toLocaleString('en-US'); }
   function nice(d) { if (!d) return ''; var p = d.split('-'); return +p[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + (p[0] !== TODAY.slice(0, 4) ? ' ' + p[0] : ''); }
   function addYears(d, y) { var t = new Date(d + 'T00:00:00Z'); t.setUTCFullYear(t.getUTCFullYear() + y); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }
+  function addDaysF(d, k) { var t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
   function who() { return (A.profile && (A.profile.full_name || A.profile.username)) || ''; }
   function itemKey(l) { return l.product + '|' + l.size + (l.brand && l.brand !== 'Yamama' && l.brand !== 'Haley' ? '|' + l.brand : ''); }
   function itemName(k) { var p = k.split('|'); return (p[2] ? p[2] + ' ' : '') + (NAMES[p[0]] || p[0]) + ' ' + p[1]; }
@@ -136,11 +137,18 @@
     return { rows: rows, pal: pal, ctn: ctn, cap: ld.pallets || 22, samples: hasS ? 0 : Object.keys(prods).length };
   }
   function truck3d(I) {
-    /* the container from the side: one block per pallet, coloured by product, in the order they are loaded */
-    var slots = '';
-    I.rows.forEach(function (r) { var col = COL[r.l.k.split('|')[0]] || '#888', full = Math.floor(r.pal + 1e-9), part = r.pal - full; for (var j = 0; j < full; j++) slots += '<i style="--pc:' + col + '" title="Lot ' + esc(r.l.lot) + '"></i>'; if (part > .02) slots += '<i class="pt" style="--pc:' + col + ';--h:' + Math.round(part * 100) + '%" title="Lot ' + esc(r.l.lot) + ' (part pallet)"></i>'; });
-    for (var k = Math.ceil(I.pal - 1e-9); k < I.cap; k++) slots += '<i class="em"></i>';
-    return '<div class="truck"><div class="cont"><div class="slots" style="grid-template-columns:repeat(' + Math.ceil(I.cap / 2) + ',1fr)">' + slots + '</div></div><div class="cab"><span></span></div><div class="wh w1"></div><div class="wh w2"></div><div class="wh w3"></div></div>';
+    /* the container from the side: the cartons fill the pallets in loading order, so a full truck shows every slot full and a part pallet shows its real height */
+    var segs = I.rows.map(function (r) { return { col: COL[r.l.k.split('|')[0]] || '#888', lot: r.l.lot, pal: r.p.sample ? 0 : r.pal }; }).filter(function (x) { return x.pal > 1e-6; });
+    var cap = Math.max(I.cap, Math.ceil(I.pal - 1e-6)), si = 0, slots = '', full = I.pal >= I.cap - .05;
+    for (var k = 0; k < cap; k++) {
+      var room = 1, parts = [];
+      while (room > 1e-6 && si < segs.length) { var t = Math.min(room, segs[si].pal); parts.push({ col: segs[si].col, lot: segs[si].lot, h: t }); segs[si].pal -= t; room -= t; if (segs[si].pal <= 1e-6) si++; }
+      var fill = 1 - room; if (fill > .97) fill = 1;
+      if (fill <= .02) { slots += '<i class="sl em"></i>'; continue; }
+      var at = 0, stops = parts.map(function (p) { var a = at / fill * 100, b = (at + p.h) / fill * 100; at += p.h; return p.col + ' ' + a.toFixed(1) + '% ' + b.toFixed(1) + '%'; }).join(',');
+      slots += '<i class="sl" title="' + esc(parts.map(function (p) { return 'Lot ' + p.lot + ': ' + Math.round(p.h * 100) + '% of a pallet'; }).join(' + ')) + '"><b style="height:' + Math.round(fill * 100) + '%;background:linear-gradient(0deg,' + stops + ');animation-delay:' + (k * 45) + 'ms"></b></i>';
+    }
+    return '<div class="truck"><div class="cont' + (full ? ' full' : '') + '"><div class="slots" style="grid-template-columns:repeat(' + Math.ceil(cap / 2) + ',1fr)">' + slots + '</div></div><div class="cab"><span></span></div><div class="wh w1"></div><div class="wh w2"></div><div class="wh w3"></div></div>';
   }
   /* a destination with a DN on a lot becomes a load by itself: one per DN (and loading day) */
   /* trucks: every DN is one truck. Lots given a destination with that DN fill it, together with the lots chosen on a load with the same DN. */
@@ -172,7 +180,7 @@
     h += '<p class="hint" style="margin:0 0 12px">A load is one truck or container going to one destination. Take cartons from any lots, even of different products, until its pallets are full. Each load shows exactly what goes in and from which lot. When it leaves, press <b>Mark loaded</b> and those cartons leave the stock.</p>';
     if (A.canWrite) h += '<div class="newload"><b>New load</b><input id="nDest" list="destList" placeholder="Destination (KSA, Kuwait…)"><input id="nDn" placeholder="DN" style="width:90px"><input id="nDate" type="date" title="Loading date"><label class="small">Pallets in a full load <input id="nPal" type="number" min="1" value="22" style="width:64px"></label><button class="btn primary" id="nSave">Create</button></div>';
     if (!ls.length) return h + '<p class="muted">No loads yet.</p>';
-    ls.forEach(function (ld) {
+    var drawCard = function (ld) {
       var I = loadInfo(ld, L), open = S.load === ld.id && A.canWrite && ld.status !== 'loaded', pct = Math.min(100, I.pal / I.cap * 100);
       h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + (ld.auto ? ' <span class="chip info" style="font-size:11px;vertical-align:middle">from the lots with DN ' + esc(ld.dn) + '</span>' : '') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
         '<div class="row" style="gap:6px">' + (I.rows.length ? '<button class="btn" data-dnote="' + esc(ld.id) + '" title="Printable delivery note for this truck">🖨 Delivery note</button>' : '') + (!A.canWrite ? '' : ld.status === 'loaded' ? '<button class="btn" data-unload="' + esc(ld.id) + '" title="Put these cartons back in the stock">Undo loading</button>' : ('<button class="btn" data-tedit="' + esc(ld.id) + '">Edit truck</button>' + (ld.auto ? '' : (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Add lots</button>')) + '<button class="btn primary" data-' + (ld.auto ? 'aload' : 'lload') + '="' + esc(ld.id) + '">Mark loaded</button><button class="btn ghost" data-tdel="' + esc(ld.id) + '" title="Delete this truck">Delete</button>')) + '</div></div>';
@@ -193,7 +201,30 @@
         }).join('') + '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" id="pAdd" data-ld="' + ld.id + '">Add to the load</button></div></div>';
       }
       h += '</div>';
-    });
+    };
+    var openL = ls.filter(function (x) { return x.status !== 'loaded'; }), done = ls.filter(function (x) { return x.status === 'loaded'; });
+    if (openL.length) h += '<h3 style="font-size:17px;margin:6px 0 8px">Trucks being filled <span class="small muted">' + openL.length + '</span></h3>';
+    openL.forEach(drawCard);
+    /* every loaded truck is kept: filter by loading day, destination, product, lot or DN */
+    var F2 = S.lf = S.lf || {}, prods = {}, dests = {};
+    done.forEach(function (ld) { if (ld.dest) dests[ld.dest] = 1; loadInfo(ld, L).rows.forEach(function (r) { prods[r.l.k] = 1; }); });
+    var keep = done.filter(function (ld) { var I = loadInfo(ld, L), d = ld.loadedOn || ld.date || '';
+      if (F2.from && d < F2.from) return false; if (F2.to && d > F2.to) return false; if (F2.dest && ld.dest !== F2.dest) return false;
+      if (F2.prod && !I.rows.some(function (r) { return r.l.k === F2.prod; })) return false;
+      if (F2.q) { var q = F2.q.toLowerCase(); if (!(String(ld.dn || '').toLowerCase().indexOf(q) >= 0 || I.rows.some(function (r) { return String(r.l.lot || '').toLowerCase().indexOf(q) >= 0; }))) return false; }
+      return true; }).sort(function (a, b) { return (a.loadedOn || '') < (b.loadedOn || '') ? 1 : -1; });
+    var tc = 0, tp = 0; keep.forEach(function (ld) { var I = loadInfo(ld, L); tc += I.ctn; tp += I.pal; });
+    h += '<h3 style="font-size:17px;margin:22px 0 8px">Loaded trucks <span class="small muted">' + done.length + ' in total</span></h3>';
+    h += '<div class="lfbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:#f7f9fc;border:1px solid #dfe6ee;border-radius:12px;padding:10px 12px;margin-bottom:10px">' +
+      [['all', 'All'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['month', 'This month']].map(function (b) { return '<button class="btn' + ((F2.quick || 'all') === b[0] ? ' primary' : '') + '" data-lq="' + b[0] + '" style="padding:5px 10px">' + b[1] + '</button>'; }).join('') +
+      '<label class="small">From<br><input type="date" id="lfFrom" value="' + (F2.from || '') + '" style="padding:5px"></label><label class="small">To<br><input type="date" id="lfTo" value="' + (F2.to || '') + '" style="padding:5px"></label>' +
+      '<label class="small">Destination<br><select id="lfDest" style="padding:5px"><option value="">All</option>' + Object.keys(dests).sort().map(function (d) { return '<option' + (F2.dest === d ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="small">Product<br><select id="lfProd" style="padding:5px"><option value="">All</option>' + Object.keys(prods).sort().map(function (k) { return '<option value="' + esc(k) + '"' + (F2.prod === k ? ' selected' : '') + '>' + esc(shortName(k)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="small">Lot or DN<br><input id="lfQ" value="' + esc(F2.q || '') + '" placeholder="e.g. 26333 or 759" style="padding:5px;width:140px"></label>' +
+      '<span class="small" style="margin-left:auto"><b>' + keep.length + '</b> truck' + (keep.length === 1 ? '' : 's') + ' · <b>' + n(tc) + '</b> ctn · <b>' + n1(tp) + '</b> pallets</span></div>';
+    if (!done.length) h += '<p class="muted">No truck has been loaded yet. When you press Mark loaded, the truck is kept here with its lots.</p>';
+    else if (!keep.length) h += '<p class="muted">No loaded truck matches this filter.</p>';
+    keep.forEach(drawCard);
     return h;
   }
 
@@ -281,6 +312,10 @@
   }
   function ldOf(id) { return (F.loads || []).filter(function (x) { return x.id === id; })[0]; }
   function bind() {
+    $$('[data-lq]').forEach(function (b) { b.onclick = function () { var F2 = S.lf = S.lf || {}, q = b.dataset.lq; F2.quick = q; F2.to = q === 'all' ? '' : TODAY; F2.from = q === 'all' ? '' : q === 'month' ? TODAY.slice(0, 8) + '01' : addDaysF(TODAY, -(+q - 1)); render(); }; });
+    var lfs = function () { var F2 = S.lf = S.lf || {}; F2.quick = 'custom'; F2.from = $('#lfFrom').value; F2.to = $('#lfTo').value; F2.dest = $('#lfDest').value; F2.prod = $('#lfProd').value; render(); };
+    ['#lfFrom', '#lfTo', '#lfDest', '#lfProd'].forEach(function (id) { var e = $(id); if (e) e.onchange = lfs; });
+    var lq = $('#lfQ'); if (lq) lq.onchange = function () { (S.lf = S.lf || {}).q = lq.value.trim(); render(); };
     var go1 = $('#gOpen'); if (go1) go1.onclick = function () { S.addG = true; render(); };
     var gx = $('#gX'); if (gx) gx.onclick = function () { S.addG = false; render(); };
     var fc = $('#fChk'); if (fc) fc.onchange = function () { var f = this.files[0]; this.value = ''; if (f) ATICExcel.readFile(f).then(importStock).catch(function (e) { A.toast(e.message || String(e)); }); };
