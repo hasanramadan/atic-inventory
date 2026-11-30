@@ -3,7 +3,7 @@
    Runs after the page's main script, so it can use S, BASE, saveDoc, render, go, U, fmtN, esc, toast, TODAY, deriveDays. */
 var LP = { days: {}, secs: {}, list: [] };
 var X = window.ATICExcel;
-var MAT_MODES = { inv: ['overview', 'inventory', 'daily', 'orders'], plan: ['forecast', 'calc'], set: ['recipes', 'stock', 'alerts', 'history'] };
+var MAT_MODES = { inv: ['overview', 'report', 'inventory', 'daily', 'orders'], plan: ['forecast', 'calc'], set: ['recipes', 'stock', 'alerts', 'history'] };
 function matModeOf(h, q) { if (/[?&]set=1/.test(q || '')) return 'set'; if (/[?&]p=plan/.test(q || '')) return 'plan'; return MAT_MODES.set.indexOf(h) >= 0 ? 'set' : MAT_MODES.plan.indexOf(h) >= 0 ? 'plan' : 'inv'; }
 function matUrl(v) { var m = matModeOf(v, ''); return 'materials.html' + (m === 'set' ? '?set=1' : m === 'plan' ? '?p=plan' : '') + '#' + v; }
 var PLAN_PE = {}, PLAN_FROM_TODAY = true;
@@ -358,7 +358,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
 
 /* ---------- start ---------- */
 (async function () {
-  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'forecast', label: 'Factory plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
+  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'report', label: 'Stock report' }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'forecast', label: 'Factory plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
   /* one page, three homes (30 Nov 2026): Inventory → Raw materials (overview, inventory, daily, orders);
      Production → Factory plan (forecast + calculator); Production → Settings (recipes, stock, alerts, history) */
   var h0 = location.hash.slice(1), mode = matModeOf(h0, location.search);
@@ -370,7 +370,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
   if (!A) return;
   S.profile = A.profile; S.canWrite = A.canWrite;
   var actsP = A.planner.list('actuals').catch(function () { return null; });
-  var h = location.hash.slice(1); if (['overview', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
+  var h = location.hash.slice(1); if (['overview', 'report', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
   var acts = await actsP; if (acts) buildLP(acts.map(function (x) { return x.data; })); /* no Line Planner access: forecast uses plan / average pace */
   await loadDocs();
   if (!S.channel) S.channel = A.docs.subscribe(function () { loadDocs(); });
@@ -1670,3 +1670,41 @@ function usedLines(model, d, matId) {
     } catch (e) {}
   };
 })();
+
+/* ---------- Stock report: one clean page to read the raw materials stock (for management) ---------- */
+window.vReport = function (fc) {
+  var lastD = lastActualDay(), now = [], rest = [];
+  fc.results.forEach(function (r) {
+    var n = stockNumbers(r); if (!n) return;
+    var x = { r: r, n: n, left: Math.max(0, n.left), used: !!(lastD && ((r.daily || []).filter(function (y) { return y.date === lastD; })[0] || {}).use > 1e-9) };
+    x.st = r.replacedBy ? 'done' : !r.active ? 'idle' : r.status; (x.used ? now : rest).push(x);
+  });
+  var byOut = function (a, b) { return (a.r.runOut || '9999') < (b.r.runOut || '9999') ? -1 : (a.r.runOut || '9999') > (b.r.runOut || '9999') ? 1 : a.r.name.localeCompare(b.r.name); };
+  now.sort(byOut); rest.sort(byOut);
+  var all = now.concat(rest), cnt = function (s) { return all.filter(function (x) { return x.st === s; }).length; };
+  var asOf = all.map(function (x) { return x.n.asOf; }).sort().pop();
+  var LBL = { order: 'Order now', soon: 'Order soon', ok: 'Enough', idle: 'Not in use', done: 'Finished · replaced' };
+  var row = function (x) {
+    var r = x.r, wk = r.weeksCover, pct = wk == null ? 0 : Math.min(100, wk / 12 * 100), lead = r.lead ? Math.round((r.lead.max || r.lead.min || 0) / 7) : null;
+    return '<div class="srow s-' + x.st + '"><div class="sname"><b>' + esc(r.name) + '</b><span>' + esc(r.unit) + (x.n.received ? ' · received +' + fmtN(x.n.received) : '') + '</span></div>' +
+      '<div class="snum"><b>' + fmtN(x.left) + '</b><span>now</span></div>' +
+      '<div class="sflow"><span>Counted ' + U.nice(x.n.asOf) + ' <b>' + fmtN(x.n.counted) + '</b></span><span>Used since <b>' + fmtN(x.n.used) + '</b></span></div>' +
+      '<div class="scover"><div class="sbar"><i style="width:' + pct + '%"></i>' + (lead ? '<em style="left:' + Math.min(100, lead / 12 * 100) + '%" title="Lead time ' + lead + ' weeks"></em>' : '') + '</div><span>' + (r.replacedBy ? 'UAE used instead' : r.runOut ? 'Lasts to <b>' + U.nice(r.runOut) + '</b>' : 'Lasts 12+ weeks') + (wk != null && !r.replacedBy ? ' · ' + (Math.round(wk * 10) / 10) + ' wk' : '') + '</span></div>' +
+      '<div class="sst"><span class="spill">' + LBL[x.st] + '</span>' + (r.orderBy && x.st !== 'ok' && x.st !== 'idle' && x.st !== 'done' ? '<small>order by ' + (r.orderBy <= TODAY ? 'now' : U.nice(r.orderBy)) + '</small>' : '') + '</div></div>';
+  };
+  var css = '<style>.srep{--g:#1f6e4b}.srep .shead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,#123c2c,#1f6e4b 60%,#2f9e6c);color:#fff;box-shadow:0 18px 40px -24px rgba(18,60,44,.7)}.srep .shead h1{margin:0;font:700 28px Sora,sans-serif;color:#fff}.srep .shead p{margin:4px 0 0;opacity:.85}' +
+    '.srep .skpi{display:flex;gap:10px;flex-wrap:wrap}.srep .skpi div{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:8px 14px;min-width:92px}.srep .skpi b{display:block;font:700 22px Sora,sans-serif}.srep .skpi span{font-size:12px;opacity:.85}' +
+    '.srep h3{font:600 15px Sora,sans-serif;margin:22px 4px 8px;color:#1b2a22}.srep h3 small{font-weight:400;color:#6b7b72;margin-left:6px}.srep .slist{background:#fff;border:1px solid #e3ebe6;border-radius:16px;overflow:hidden}' +
+    '.srow{display:grid;grid-template-columns:minmax(170px,1.4fr) 110px minmax(150px,1fr) minmax(170px,1.2fr) 130px;gap:14px;align-items:center;padding:14px 18px;border-top:1px solid #eef3f0;border-left:4px solid #cfe3d8}.srow:first-child{border-top:0}.srow:hover{background:#f8fbf9}' +
+    '.srow .sname b{display:block;font-size:15px}.srow .sname span,.srow .snum span,.srow .sflow,.srow .sst small{font-size:12px;color:#6b7b72}.srow .snum b{display:block;font:700 22px Sora,sans-serif;color:#13201a}.srow .sflow{display:flex;flex-direction:column;gap:2px}.srow .sflow b{color:#13201a}' +
+    '.sbar{position:relative;height:8px;border-radius:6px;background:#edf2ef;margin-bottom:5px}.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#2f9e6c}.sbar em{position:absolute;top:-3px;width:2px;height:14px;background:#7a8a82}.scover span{font-size:12.5px;color:#3d4c44}' +
+    '.spill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e6f4ec;color:#1f7a4d}.sst small{display:block;margin-top:3px}' +
+    '.s-order{border-left-color:#d64545}.s-order .spill{background:#fde8e8;color:#b42318}.s-order .sbar i{background:#d64545}.s-soon{border-left-color:#e0a21a}.s-soon .spill{background:#fff3d6;color:#8a5a00}.s-soon .sbar i{background:#e0a21a}.s-idle,.s-done{border-left-color:#d9dfdc;opacity:.8}.s-idle .spill,.s-done .spill{background:#eef1ef;color:#5b6b62}' +
+    '@media (max-width:900px){.srow{grid-template-columns:1fr 1fr}.srow .sname{grid-column:1/-1}}@media print{.subbar,.rail,#ioFab,.askfab{display:none!important}.srow{break-inside:avoid}}</style>';
+  var h = css + '<div class="srep"><div class="shead"><div><h1>Raw materials · stock report</h1><p>Counted ' + (asOf ? U.nice(asOf) + ' ' + asOf.slice(0, 4) : '') + ', minus what the line used since, plus deliveries · ' + U.nice(TODAY) + '</p></div>' +
+    '<div class="skpi"><div><b>' + cnt('order') + '</b><span>Order now</span></div><div><b>' + cnt('soon') + '</b><span>Order soon</span></div><div><b>' + cnt('ok') + '</b><span>Enough</span></div><div><b>' + all.length + '</b><span>Materials</span></div></div></div>';
+  h += '<div class="row" style="justify-content:flex-end;margin:10px 0 -8px"><button class="btn" onclick="window.print()">🖨 Print / PDF</button></div>';
+  if (now.length) h += '<h3>In use now<small>used by the line on ' + (lastD ? U.nice(lastD) : '') + '</small></h3><div class="slist">' + now.map(row).join('') + '</div>';
+  if (rest.length) h += '<h3>Not in use now<small>counted, not used on the last production day</small></h3><div class="slist">' + rest.map(row).join('') + '</div>';
+  return h + '<p class="small muted" style="margin:12px 4px">The bar shows weeks of stock (full bar = 12 weeks); the grey mark is the lead time of a new order.</p></div>';
+};

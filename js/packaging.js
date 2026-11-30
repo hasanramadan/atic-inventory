@@ -229,6 +229,37 @@
 
   /* ---------- Overview: one clear card per item, like the raw materials ---------- */
   function usedFor(id) { var ks = Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }), y = ks.filter(function (k) { return /\|Yamama$/.test(k); }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1]; }).sort(), o = {}; ks.forEach(function (k) { var b = k.split('|')[2]; if (b !== 'Yamama') o[b] = 1; }); var ob = Object.keys(o); return y.length || ob.length ? [y.join(', ') + (ob.length ? (y.length ? ' (also ' : '(') + ob.join(', ') + ')' : '')] : []; }
+  /* Stock report: one clean page to read the packaging stock (for management) */
+  function vReport(C) {
+    var R = stockRows(C).filter(function (x) { return x.now != null; }), last = C.lastProd;
+    var LBL = { red: 'Order now', chase: 'On order · chase', amber: 'Order soon', chaseS: 'On order · check date', ok: 'Enough', notnow: 'Not used now', idle: 'Not in use', nocount: 'Not counted' };
+    var cls = function (st) { return st === 'red' || st === 'chase' ? 'order' : st === 'amber' || st === 'chaseS' ? 'soon' : st === 'ok' ? 'ok' : 'idle'; };
+    var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
+    var gOf = function (i) { var g = String(i.group || ''); return groups.filter(function (x) { return g.toLowerCase().indexOf(x.toLowerCase().replace(/s$/, '')) >= 0; })[0] || g || 'Other'; };
+    var cnt = function (c) { return R.filter(function (x) { return cls(x.st) === c; }).length; };
+    var row = function (x) { var c = cls(x.st), days = x.perDay > 0 ? x.now / x.perDay : null, pct = days == null ? 0 : Math.min(100, days / 60 * 100), lead = x.lead != null ? x.lead * 6 / 7 : null;
+      return '<div class="srow s-' + c + '"><div class="sname"><b>' + esc(x.i.name) + '</b><span>pieces' + (x.got ? ' · received +' + n(x.got) : '') + (x.onOrder ? ' · on order ' + n(x.onOrder) : '') + '</span></div>' +
+        '<div class="snum"><b>' + n(x.now) + '</b><span>now</span></div>' +
+        '<div class="sflow"><span>Counted ' + nice(C.count.date) + ' <b>' + n(x.cnt != null ? x.cnt : 0) + '</b></span><span>Used since <b>' + n(x.use) + '</b></span></div>' +
+        '<div class="scover"><div class="sbar"><i style="width:' + pct + '%"></i>' + (lead ? '<em style="left:' + Math.min(100, lead / 60 * 100) + '%" title="Lead time ' + x.lead + ' days"></em>' : '') + '</div><span>' + (days != null ? 'About <b>' + Math.round(days) + '</b> production days' : 'Not used at the moment') + (x.lead != null ? ' · order takes ' + x.lead + ' d' : '') + '</span></div>' +
+        '<div class="sst"><span class="spill">' + (LBL[x.st] || x.st) + '</span></div></div>'; };
+    var css = '<style>.srep .shead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,#5a2d12,#b9682f 60%,#e8955b);color:#fff;box-shadow:0 18px 40px -24px rgba(90,45,18,.7)}.srep .shead h1{margin:0;font:700 28px Sora,sans-serif;color:#fff}.srep .shead p{margin:4px 0 0;opacity:.9}' +
+      '.srep .skpi{display:flex;gap:10px;flex-wrap:wrap}.srep .skpi div{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 14px;min-width:92px}.srep .skpi b{display:block;font:700 22px Sora,sans-serif}.srep .skpi span{font-size:12px;opacity:.9}' +
+      '.srep h3{font:600 15px Sora,sans-serif;margin:22px 4px 8px;color:#2a1b12}.srep .slist{background:#fff;border:1px solid #eee3da;border-radius:16px;overflow:hidden}' +
+      '.srow{display:grid;grid-template-columns:minmax(170px,1.4fr) 110px minmax(150px,1fr) minmax(170px,1.2fr) 140px;gap:14px;align-items:center;padding:14px 18px;border-top:1px solid #f3ece6;border-left:4px solid #cfe3d8}.srow:first-child{border-top:0}.srow:hover{background:#fcf8f5}' +
+      '.srow .sname b{display:block;font-size:15px}.srow .sname span,.srow .snum span,.srow .sflow{font-size:12px;color:#7b6f66}.srow .snum b{display:block;font:700 22px Sora,sans-serif;color:#1d140e}.srow .sflow{display:flex;flex-direction:column;gap:2px}.srow .sflow b{color:#1d140e}' +
+      '.sbar{position:relative;height:8px;border-radius:6px;background:#f1ece8;margin-bottom:5px}.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#2f9e6c}.sbar em{position:absolute;top:-3px;width:2px;height:14px;background:#8a7d74}.scover span{font-size:12.5px;color:#4a3d35}' +
+      '.spill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e6f4ec;color:#1f7a4d}.s-order{border-left-color:#d64545}.s-order .spill{background:#fde8e8;color:#b42318}.s-order .sbar i{background:#d64545}.s-soon{border-left-color:#e0a21a}.s-soon .spill{background:#fff3d6;color:#8a5a00}.s-soon .sbar i{background:#e0a21a}.s-idle{border-left-color:#e2dcd7;opacity:.8}.s-idle .spill{background:#f1eeeb;color:#6b5f57}' +
+      '@media (max-width:900px){.srow{grid-template-columns:1fr 1fr}.srow .sname{grid-column:1/-1}}@media print{.subbar,.rail,#ioFab,.askfab{display:none!important}.srow{break-inside:avoid}}</style>';
+    var h = css + '<div class="srep"><div class="shead"><div><h1>Packaging · stock report</h1><p>Counted ' + (C.count ? nice(C.count.date) + ' ' + C.count.date.slice(0, 4) : '') + ', plus deliveries, minus what the line packed' + (last ? ' up to ' + nice(last) : '') + '</p></div>' +
+      '<div class="skpi"><div><b>' + cnt('order') + '</b><span>Order now</span></div><div><b>' + cnt('soon') + '</b><span>Order soon</span></div><div><b>' + cnt('ok') + '</b><span>Enough</span></div><div><b>' + R.length + '</b><span>Items</span></div></div></div>';
+    h += '<div class="row" style="justify-content:flex-end;margin:10px 0 -8px"><button class="btn" onclick="window.print()">🖨 Print / PDF</button></div>';
+    var inUse = R.filter(function (x) { return x.perDay > 0 && x.st !== 'notnow'; }), other = R.filter(function (x) { return !(x.perDay > 0 && x.st !== 'notnow'); });
+    var byDays = function (a, b) { var da = a.perDay > 0 ? a.now / a.perDay : 1e9, db = b.perDay > 0 ? b.now / b.perDay : 1e9; return da - db; };
+    groups.concat(['Other']).forEach(function (g) { var L = inUse.filter(function (x) { return gOf(x.i) === g; }).sort(byDays); if (L.length) h += '<h3>' + g + '</h3><div class="slist">' + L.map(row).join('') + '</div>'; });
+    if (other.length) h += '<h3>Not used at the moment</h3><div class="slist">' + other.sort(function (a, b) { return a.i.name.localeCompare(b.i.name); }).map(row).join('') + '</div>';
+    return h + '<p class="small muted" style="margin:12px 4px">The bar shows production days of stock at the recent pace (full bar = 60 days); the grey mark is the time a new order takes.</p></div>';
+  }
   function vOver(C) {
     var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.perDay > 0; });
     var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
@@ -338,12 +369,12 @@
       return null;
     }
   };
-  var TABS = [['overview', 'Overview'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['stock', 'Stock table'], ['check', 'Count check'], ['count', 'All counts']];
+  var TABS = [['overview', 'Overview'], ['report', 'Stock report'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['stock', 'Stock table'], ['check', 'Count check'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
     var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) + (C.count.after ? ' (after production)' : '') : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'check' ? vCheck() : S.tab === 'overview' ? vOver(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
+    h += S.tab === 'check' ? vCheck() : S.tab === 'overview' ? vOver(C) : S.tab === 'report' ? vReport(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;
     if ($('#ccPair')) $('#ccPair').onchange = function () { S.ccPair = +this.value; render(); };
     $$('[data-ccall]').forEach(function (b) { b.onclick = function () { S.ccAll = b.dataset.ccall === '1'; render(); }; });

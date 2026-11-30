@@ -89,7 +89,7 @@ function render() {
   var red = fc.results.filter(function (r) { return r.status === 'order'; }).length;
   if (A) { A.badge('overview', red ? String(red) : ''); var ic = ((S.saved.inventory && S.saved.inventory.items) || []).filter(function (i) { return i.critical; }).length; A.badge('inventory', ic ? String(ic) : ''); A.setSub(S.view === 'material' ? 'overview' : S.view); }
   var m = $('#main');
-  m.innerHTML = subbar() + countBanner() + ({ overview: vOverview, forecast: vForecast, recipes: vRecipes, inventory: vInventory, daily: vDaily, usage: vUsage, stock: vStock, orders: vOrders, alerts: vAlerts, history: vHistory, material: vMaterial, calc: window.vCalc }[S.view] || vOverview)(fc);
+  m.innerHTML = subbar() + countBanner() + ({ overview: vOverview, report: window.vReport, forecast: vForecast, recipes: vRecipes, inventory: vInventory, daily: vDaily, usage: vUsage, stock: vStock, orders: vOrders, alerts: vAlerts, history: vHistory, material: vMaterial, calc: window.vCalc }[S.view] || vOverview)(fc);
   (after[S.view] || function () {})(fc);
 }
 var after = {};
@@ -914,8 +914,8 @@ after.history = function () {
 function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, '') !== window.ATIC_MAT_MODE) { location.href = matUrl(v); return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
-<script src="js/materials-page.js?v=gap1"></script>
-<script src="js/packaging.js?v=sp1"></script>
+<script src="js/materials-page.js?v=rep1"></script>
+<script src="js/packaging.js?v=rep1"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>
 <script src="js/prod-calc.js?v=202611291100"></script>
