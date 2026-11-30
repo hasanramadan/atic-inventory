@@ -273,7 +273,7 @@
   var TABS = [['stock', 'Stock by product'], ['loads', 'Loads & containers'], ['loaded', 'Loaded trucks']];
   function render() {
     var m = $('#main'), y = window.scrollY;
-    var h = '<div style="margin-bottom:14px"><h1 style="font-size:26px;margin:0">Finished goods & destinations <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">What we have in the warehouse: the ' + nice(F.asOf) + ' count, plus every run packed after it (with its lot), minus what was loaded.</p></div>';
+    var h = '<div style="margin-bottom:14px"><h1 style="font-size:26px;margin:0">Finished goods & destinations</h1><p class="muted" style="margin:4px 0 0">What we have in the warehouse: the ' + nice(F.asOf) + ' count, plus every run packed after it (with its lot), minus what was loaded.</p></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
     h += S.tab === 'loads' ? vLoads('open') : S.tab === 'loaded' ? vLoads('loaded') : vStock();
     m.innerHTML = h; bind(); window.scrollTo(0, y);
