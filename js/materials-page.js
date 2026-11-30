@@ -950,6 +950,7 @@ function ofFinished(r) { var l = invItems().filter(function (i) { return i.mat =
 function ofUses(fc, r, p) { var rp = fc.model.recipes[p] || {}; return Object.keys(rp).some(function (s) { return Number((rp[s] || {})[r.id]) > 0; }); }
 function ofMatch(r, fc) {
   var f = S.of;
+  if (window.SV && SV.st.cat && SV.rawCat(r.name) !== SV.st.cat) return false;
   if (f.status && r.status !== f.status) return false;
   if (f.crit && !ofCrit(r)) return false;
   if (f.fin && !ofFinished(r)) return false;
@@ -990,8 +991,10 @@ function ofBar(fc) {
 (function () {
   var _vOv = vOverview, _aOv = after.overview;
   vOverview = function (fc) {
-    var h = _vOv(fc), i = h.indexOf('<div class="legend">');
-    return i < 0 ? h + ofBar(fc) : h.slice(0, i) + ofBar(fc) + h.slice(i);
+    SV.css(); SV.rerender = render;
+    var cc = {}; fc.results.forEach(function (r) { var c = SV.rawCat(r.name); cc[c] = (cc[c] || 0) + 1; });
+    var h = _vOv(fc), i = h.indexOf('<div class="legend">'), bar = SV.chips(SV.rawCats, cc) + ofBar(fc);
+    return i < 0 ? h + bar : h.slice(0, i) + bar + h.slice(i);
   };
   after.overview = function (fc) {
     _aOv(fc);
@@ -1004,6 +1007,7 @@ function ofBar(fc) {
     if (!first && tool) { var tmp = document.createElement('div'); tmp.innerHTML = ofBar(fc); tool.replaceWith(tmp.firstChild); }
     var shown = 0;
     document.querySelectorAll('.card[data-m]').forEach(function (el) { var r = fc.results.filter(function (x) { return x.id === el.dataset.m; })[0]; var ok = !r || ofMatch(r, fc); el.hidden = !ok; if (ok) shown++; });
+    document.querySelectorAll('#main .grid').forEach(function (g) { var vis = [].some.call(g.querySelectorAll('.card[data-m]'), function (el) { return !el.hidden; }), hd = g.previousElementSibling; g.hidden = !vis; if (hd && hd.classList.contains('ovgrp')) hd.hidden = !vis; });
     var c = $('#ofCount'); if (c) c.textContent = 'Showing ' + shown + ' of ' + fc.results.length;
     var none = $('#ofNone'); if (none) none.remove();
     var grid = document.querySelector('#main .grid'); if (grid && !shown) grid.insertAdjacentHTML('afterend', '<div class="panel empty" id="ofNone">No material matches these filters. <button class="btn ghost" data-ofx="clear">Clear filters</button></div>');
@@ -1673,15 +1677,18 @@ function usedLines(model, d, matId) {
 
 /* ---------- Stock report: one clean page to read the raw materials stock (for management) ---------- */
 window.vReport = function (fc) {
-  var lastD = lastActualDay(), now = [], rest = [];
+  SV.css(); SV.rerender = render;
+  var lastD = lastActualDay(), now = [], rest = [], ALL = [];
   fc.results.forEach(function (r) {
     var n = stockNumbers(r); if (!n) return;
     var x = { r: r, n: n, left: Math.max(0, n.left), used: !!(lastD && ((r.daily || []).filter(function (y) { return y.date === lastD; })[0] || {}).use > 1e-9) };
-    x.st = r.replacedBy ? 'done' : !r.active ? 'idle' : r.status; (x.used ? now : rest).push(x);
+    x.st = r.replacedBy ? 'done' : !r.active ? 'idle' : r.status; x.cat = SV.rawCat(r.name); ALL.push(x);
+    if (SV.st.cat && x.cat !== SV.st.cat) return; if (SV.st.status && (x.st === 'done' ? 'idle' : x.st) !== SV.st.status) return;
+    (x.used ? now : rest).push(x);
   });
   var byOut = function (a, b) { return (a.r.runOut || '9999') < (b.r.runOut || '9999') ? -1 : (a.r.runOut || '9999') > (b.r.runOut || '9999') ? 1 : a.r.name.localeCompare(b.r.name); };
   now.sort(byOut); rest.sort(byOut);
-  var all = now.concat(rest), cnt = function (s) { return all.filter(function (x) { return x.st === s; }).length; };
+  var all = now.concat(rest), cnt = function (s) { return ALL.filter(function (x) { return x.st === s; }).length; };
   var asOf = all.map(function (x) { return x.n.asOf; }).sort().pop();
   var LBL = { order: 'Order now', soon: 'Order soon', ok: 'Enough', idle: 'Not in use', done: 'Finished · replaced' };
   var row = function (x) {
@@ -1702,8 +1709,20 @@ window.vReport = function (fc) {
     '.s-order{border-left-color:#d64545}.s-order .spill{background:#fde8e8;color:#b42318}.s-order .sbar i{background:#d64545}.s-soon{border-left-color:#e0a21a}.s-soon .spill{background:#fff3d6;color:#8a5a00}.s-soon .sbar i{background:#e0a21a}.s-idle,.s-done{border-left-color:#d9dfdc;opacity:.8}.s-idle .spill,.s-done .spill{background:#eef1ef;color:#5b6b62}' +
     '@media (max-width:900px){.srow{grid-template-columns:1fr 1fr}.srow .sname{grid-column:1/-1}}@media print{.subbar,.rail,#ioFab,.askfab{display:none!important}.srow{break-inside:avoid}}</style>';
   var h = css + '<div class="srep"><div class="shead"><div><h1>Raw materials · stock report</h1><p>Counted ' + (asOf ? U.nice(asOf) + ' ' + asOf.slice(0, 4) : '') + ', minus what the line used since, plus deliveries · ' + U.nice(TODAY) + '</p></div>' +
-    '<div class="skpi"><div><b>' + cnt('order') + '</b><span>Order now</span></div><div><b>' + cnt('soon') + '</b><span>Order soon</span></div><div><b>' + cnt('ok') + '</b><span>Enough</span></div><div><b>' + all.length + '</b><span>Materials</span></div></div></div>';
-  h += '<div class="row" style="justify-content:flex-end;margin:10px 0 -8px"><button class="btn" onclick="window.print()">🖨 Print / PDF</button></div>';
+    '<div class="skpi">' + [['order', 'Order now'], ['soon', 'Order soon'], ['ok', 'Enough']].map(function (k) { return '<div data-sv="status:' + k[0] + '" class="' + (SV.st.status === k[0] ? 'on' : '') + '" title="Show only these"><b>' + cnt(k[0]) + '</b><span>' + k[1] + '</span></div>'; }).join('') + '<div data-sv="status:" class="' + (!SV.st.status ? 'on' : '') + '"><b>' + ALL.length + '</b><span>Materials</span></div></div></div>';
+  var cc = {}; ALL.forEach(function (x) { if (!SV.st.status || (x.st === 'done' ? 'idle' : x.st) === SV.st.status) cc[x.cat] = (cc[x.cat] || 0) + 1; });
+  h += '<div class="svbar">' + SV.chips(SV.rawCats, cc) + '<div class="row" style="gap:8px">' + SV.viewToggle() + '<button class="btn" onclick="window.print()">🖨 Print / PDF</button></div></div>';
+  if (!all.length) return h + '<div class="panel" style="margin-top:14px"><p class="muted" style="margin:0">Nothing matches. <a href="#" data-sv="cat:">Show all</a></p></div></div>';
+  if (SV.st.view !== 'list') {
+    var tile = function (x) { var r = x.r, wk = r.weeksCover, pct = x.st === 'done' ? 0 : !x.used && !r.active ? (x.left > 0 ? 55 : 0) : wk == null ? (x.left > 0 ? 100 : 0) : Math.min(100, wk / 12 * 100);
+      return SV.tile({ name: r.name, kind: SV.rawKind(x.cat), pct: pct, st: x.st, stLabel: LBL[x.st], big: fmtN(x.left), unit: r.unit,
+        line: r.replacedBy ? 'UAE dates used instead' : r.runOut ? 'Lasts to <b>' + U.nice(r.runOut) + '</b>' + (wk != null ? ' · ' + (Math.round(wk * 10) / 10) + ' wk' : '') : x.used ? 'Lasts 12+ weeks' : 'Not used now',
+        tip: 'Counted ' + U.nice(x.n.asOf) + ': ' + fmtN(x.n.counted) + ' · used since: ' + fmtN(x.n.used) + (x.n.received ? ' · received: ' + fmtN(x.n.received) : '') }); };
+    var ord = now.concat(rest);
+    SV.rawCats.forEach(function (c) { var L = ord.filter(function (x) { return x.cat === c[0]; }); if (!L.length) return;
+      h += '<div class="svgrp">' + c[1] + '<small>' + L.length + ' · ' + L.filter(function (x) { return x.used; }).length + ' in use now</small></div><div class="svshelf">' + L.map(tile).join('') + '</div>'; });
+    return h + '<p class="small muted" style="margin:16px 4px">Each shape is filled to how long the stock lasts: full = 12 weeks or more. Red needs ordering now, yellow soon. Hover a tile for the count and what was used since.</p></div>';
+  }
   if (now.length) h += '<h3>In use now<small>used by the line on ' + (lastD ? U.nice(lastD) : '') + '</small></h3><div class="slist">' + now.map(row).join('') + '</div>';
   if (rest.length) h += '<h3>Not in use now<small>counted, not used on the last production day</small></h3><div class="slist">' + rest.map(row).join('') + '</div>';
   return h + '<p class="small muted" style="margin:12px 4px">The bar shows weeks of stock (full bar = 12 weeks); the grey mark is the lead time of a new order.</p></div>';

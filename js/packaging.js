@@ -230,13 +230,16 @@
   /* ---------- Overview: one clear card per item, like the raw materials ---------- */
   function usedFor(id) { var ks = Object.keys(P.recipes).filter(function (k) { return P.recipes[k][id]; }), y = ks.filter(function (k) { return /\|Yamama$/.test(k); }).map(function (k) { var p = k.split('|'); return p[0] + ' ' + p[1]; }).sort(), o = {}; ks.forEach(function (k) { var b = k.split('|')[2]; if (b !== 'Yamama') o[b] = 1; }); var ob = Object.keys(o); return y.length || ob.length ? [y.join(', ') + (ob.length ? (y.length ? ' (also ' : '(') + ob.join(', ') + ')' : '')] : []; }
   /* Stock report: one clean page to read the packaging stock (for management) */
+  var PGROUPS = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
+  function gOf(i) { var g = String(i.group || ''); return PGROUPS.filter(function (x) { return g.toLowerCase().indexOf(x.toLowerCase().replace(/s$/, '')) >= 0; })[0] || g || 'Other'; }
   function vReport(C) {
     var R = stockRows(C).filter(function (x) { return x.now != null; }), last = C.lastProd;
     var LBL = { red: 'Order now', chase: 'On order · chase', amber: 'Order soon', chaseS: 'On order · check date', ok: 'Enough', notnow: 'Not used now', idle: 'Not in use', nocount: 'Not counted' };
     var cls = function (st) { return st === 'red' || st === 'chase' ? 'order' : st === 'amber' || st === 'chaseS' ? 'soon' : st === 'ok' ? 'ok' : 'idle'; };
-    var groups = ['Bottles', 'Caps', 'Labels', 'Cartons', 'Partitions', 'Wrapping'];
-    var gOf = function (i) { var g = String(i.group || ''); return groups.filter(function (x) { return g.toLowerCase().indexOf(x.toLowerCase().replace(/s$/, '')) >= 0; })[0] || g || 'Other'; };
-    var cnt = function (c) { return R.filter(function (x) { return cls(x.st) === c; }).length; };
+    var groups = PGROUPS;
+    SV.css(); SV.rerender = render;
+    var ALL = R; R = ALL.filter(function (x) { return (!SV.st.cat || gOf(x.i) === SV.st.cat) && (!SV.st.status || cls(x.st) === SV.st.status); });
+    var cnt = function (c) { return ALL.filter(function (x) { return cls(x.st) === c; }).length; };
     var row = function (x) { var c = cls(x.st), days = x.perDay > 0 ? x.now / x.perDay : null, pct = days == null ? 0 : Math.min(100, days / 60 * 100), lead = x.lead != null ? x.lead * 6 / 7 : null;
       return '<div class="srow s-' + c + '"><div class="sname"><b>' + esc(x.i.name) + '</b><span>pieces' + (x.got ? ' · received +' + n(x.got) : '') + (x.onOrder ? ' · on order ' + n(x.onOrder) : '') + '</span></div>' +
         '<div class="snum"><b>' + n(x.now) + '</b><span>now</span></div>' +
@@ -252,8 +255,20 @@
       '.spill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e6f4ec;color:#1f7a4d}.s-order{border-left-color:#d64545}.s-order .spill{background:#fde8e8;color:#b42318}.s-order .sbar i{background:#d64545}.s-soon{border-left-color:#e0a21a}.s-soon .spill{background:#fff3d6;color:#8a5a00}.s-soon .sbar i{background:#e0a21a}.s-idle{border-left-color:#e2dcd7;opacity:.8}.s-idle .spill{background:#f1eeeb;color:#6b5f57}' +
       '@media (max-width:900px){.srow{grid-template-columns:1fr 1fr}.srow .sname{grid-column:1/-1}}@media print{.subbar,.rail,#ioFab,.askfab{display:none!important}.srow{break-inside:avoid}}</style>';
     var h = css + '<div class="srep"><div class="shead"><div><h1>Packaging · stock report</h1><p>Counted ' + (C.count ? nice(C.count.date) + ' ' + C.count.date.slice(0, 4) : '') + ', plus deliveries, minus what the line packed' + (last ? ' up to ' + nice(last) : '') + '</p></div>' +
-      '<div class="skpi"><div><b>' + cnt('order') + '</b><span>Order now</span></div><div><b>' + cnt('soon') + '</b><span>Order soon</span></div><div><b>' + cnt('ok') + '</b><span>Enough</span></div><div><b>' + R.length + '</b><span>Items</span></div></div></div>';
-    h += '<div class="row" style="justify-content:flex-end;margin:10px 0 -8px"><button class="btn" onclick="window.print()">🖨 Print / PDF</button></div>';
+      '<div class="skpi">' + [['order', 'Order now'], ['soon', 'Order soon'], ['ok', 'Enough']].map(function (k) { return '<div data-sv="status:' + k[0] + '" class="' + (SV.st.status === k[0] ? 'on' : '') + '" title="Show only these"><b>' + cnt(k[0]) + '</b><span>' + k[1] + '</span></div>'; }).join('') + '<div data-sv="status:" class="' + (!SV.st.status ? 'on' : '') + '"><b>' + ALL.length + '</b><span>Items</span></div></div></div>';
+    var cc = {}; ALL.forEach(function (x) { if (!SV.st.status || cls(x.st) === SV.st.status) { var g = gOf(x.i); cc[g] = (cc[g] || 0) + 1; } });
+    h += '<div class="svbar">' + SV.chips(SV.pkgCats, cc, 'pk') + '<div class="row" style="gap:8px">' + SV.viewToggle() + '<button class="btn" onclick="window.print()">🖨 Print / PDF</button></div></div>';
+    if (!R.length) return h + '<div class="panel" style="margin-top:14px"><p class="muted" style="margin:0">Nothing matches. <a href="#report" data-sv="cat:">Show all</a></p></div></div>';
+    if (SV.st.view !== 'list') {
+      var tile = function (x) { var c = cls(x.st), days = x.perDay > 0 ? x.now / x.perDay : null, used = x.perDay > 0 && x.st !== 'notnow';
+        return SV.tile({ name: x.i.name, kind: SV.pkgKind(gOf(x.i)), pct: days == null ? (x.now > 0 ? 55 : 0) : Math.min(100, days / 60 * 100), st: used ? c : 'idle', stLabel: LBL[x.st] || x.st, big: n(x.now), unit: 'pcs',
+          line: days != null ? 'About <b>' + Math.round(days) + '</b> production days' : 'Not used at the moment',
+          tip: 'Counted ' + nice(C.count.date) + ': ' + n(x.cnt != null ? x.cnt : 0) + ' · used since: ' + n(x.use) + (x.got ? ' · received: ' + n(x.got) : '') + (x.lead != null ? ' · a new order takes ' + x.lead + ' days' : '') }); };
+      var byD = function (a, b) { var ua = a.perDay > 0 && a.st !== 'notnow', ub = b.perDay > 0 && b.st !== 'notnow'; if (ua !== ub) return ub - ua; var da = a.perDay > 0 ? a.now / a.perDay : 1e9, db = b.perDay > 0 ? b.now / b.perDay : 1e9; return da - db || a.i.name.localeCompare(b.i.name); };
+      groups.concat(['Other']).forEach(function (g) { var L = R.filter(function (x) { return gOf(x.i) === g; }).sort(byD); if (!L.length) return;
+        h += '<div class="svgrp">' + g + '<small>' + L.length + ' · ' + L.filter(function (x) { return x.perDay > 0 && x.st !== 'notnow'; }).length + ' in use now</small></div><div class="svshelf">' + L.map(tile).join('') + '</div>'; });
+      return h + '<p class="small muted" style="margin:16px 4px">Each shape is filled to how long the stock lasts at the recent pace: full = 60 production days or more. Red needs ordering now, yellow soon. Hover a tile for the count and what was used since.</p></div>';
+    }
     var inUse = R.filter(function (x) { return x.perDay > 0 && x.st !== 'notnow'; }), other = R.filter(function (x) { return !(x.perDay > 0 && x.st !== 'notnow'); });
     var byDays = function (a, b) { var da = a.perDay > 0 ? a.now / a.perDay : 1e9, db = b.perDay > 0 ? b.now / b.perDay : 1e9; return da - db; };
     groups.concat(['Other']).forEach(function (g) { var L = inUse.filter(function (x) { return gOf(x.i) === g; }).sort(byDays); if (L.length) h += '<h3>' + g + '</h3><div class="slist">' + L.map(row).join('') + '</div>'; });
@@ -261,11 +276,18 @@
     return h + '<p class="small muted" style="margin:12px 4px">The bar shows production days of stock at the recent pace (full bar = 60 days); the grey mark is the time a new order takes.</p></div>';
   }
   function vOver(C) {
-    var R = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.perDay > 0; });
-    var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 };
-    R.sort(function (a, b) { return ((b.perDay > 0) - (a.perDay > 0)) || (o[a.st] - o[b.st]) || (a.i.group < b.i.group ? -1 : a.i.group > b.i.group ? 1 : 0); });
+    SV.css(); SV.rerender = render;
+    var R0 = stockRows(C).filter(function (x) { return S.ovAll ? x.cnt != null || x.got || x.ad : x.perDay > 0; });
+    var cc = {}; R0.forEach(function (x) { var g = gOf(x.i); cc[g] = (cc[g] || 0) + 1; });
+    var R = R0.filter(function (x) { return !SV.st.cat || gOf(x.i) === SV.st.cat; });
+    var o = { red: 0, chase: 0, amber: 1, chaseS: 1, ok: 2, notnow: 3, idle: 4, nocount: 5 }, gi = function (x) { var k = PGROUPS.indexOf(gOf(x.i)); return k < 0 ? 99 : k; };
+    R.sort(function (a, b) { return (gi(a) - gi(b)) || ((b.perDay > 0) - (a.perDay > 0)) || (o[a.st] - o[b.st]) || a.i.name.localeCompare(b.i.name); });
     var h = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><p class="hint" style="margin:0">Everything counted, the items the Line is using first (pace from the last 10 production days, ' + (C.recentFrom ? nice(C.recentFrom) + ' to ' + nice(C.lastProd) : '–') + '). Each card: what was <b>counted</b>, what came in, what the line <b>used</b> since then (cartons packed × what one carton takes), and what we <b>should have now</b>.</p></div>';
+    h += SV.chips(SV.pkgCats, cc, 'pk');
+    var lastG = null;
     h += '<div class="pgrid">' + R.map(function (x) {
+      var g = gOf(x.i), hd = ''; if (g !== lastG) { lastG = g; var k = R.filter(function (y) { return gOf(y.i) === g; }).length; hd = '<div class="svgrp" style="grid-column:1/-1;margin:' + (h.length && x !== R[0] ? '14px' : '4px') + ' 2px 0">' + esc(g) + '<small>' + k + ' item' + (k === 1 ? '' : 's') + '</small></div>'; }
+      return hd + (function () {
       var ub = C.usedBy[x.i.id] || {}, by = Object.keys(ub).sort(function (a, b) { return ub[b] - ub[a]; }), uf = usedFor(x.i.id);
       return '<div class="pcard st-' + x.st + '"><div class="row" style="justify-content:space-between;gap:6px"><div><div class="small muted" style="letter-spacing:.06em;text-transform:uppercase">' + esc(x.i.group) + '</div><h3>' + esc(x.i.name) + '</h3></div>' + STC[x.st] + '</div>' +
         '<div class="pbig"><span class="small muted">Should have now (estimate)</span><b>' + n(x.now) + '</b><span class="small muted">pieces</span></div>' +
@@ -274,6 +296,7 @@
         (function () { var lr = C.rows.filter(function (q) { return q.u && q.u[x.i.id] > 0; }), ld = lr.map(function (q) { return q.a.date; }).sort().pop(); if (!ld) return ''; var on = {}, tot = 0; lr.filter(function (q) { return q.a.date === ld; }).forEach(function (q) { var k = q.r.product + ' ' + q.r.size; on[k] = (on[k] || 0) + q.u[x.i.id]; tot += q.u[x.i.id]; });
           return '<div class="small" style="margin-top:4px"><b>Last used</b> ' + nice(ld) + (ld === addDays(TODAY, -1) ? ' (yesterday)' : ld === TODAY ? ' (today)' : '') + ': <b>' + n(tot) + '</b>' + (Object.keys(on).length > 1 || true ? ' · ' + Object.keys(on).map(function (k) { return esc(k) + ' ' + n(on[k]); }).join(' · ') : '') + '</div>'; })() +
         '<div class="small" style="margin-top:8px">' + (x.enough ? 'Enough for about <b>' + n(x.enough.ctn) + '</b> cartons of ' + esc(x.enough.of) : '') + (x.left != null ? ' · about <b>' + n(x.left, 0) + '</b> production days' : '') + (x.lead != null ? ' · a new order takes about <b>' + x.lead + '</b> days' : '') + (x.onOrder ? ' · <b>' + n(x.onOrder) + '</b> expected' : '') + '</div></div>';
+      })();
     }).join('') + '</div>';
     return h;
   }
