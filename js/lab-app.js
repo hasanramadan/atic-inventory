@@ -216,7 +216,9 @@ function pairMate(s){return Object.values(S.samples).find(x=>x.sessionId===s.ses
 function microCode(s){if(String(s.code).includes('+'))return s.code;const p=product(s.productId);if(p&&p.microPair&&s.n%2===1){const ss=S.sessions[s.sessionId]||{};const m=pairMate(s);return (m||(Number(ss.batches)||0)>=s.n+1)?s.code+'+'+(s.n+1):s.code}return s.code}
 function testActive(s,t){if(groupTest(t))return grpLead(s,t).id===s.id;if(isMate(s)&&!perBatch(t,s))return false;if(t.weekday!=null&&t.weekday!==''){if(s.on&&s.on[t.id])return true;if(s.off&&s.off[t.id])return false;if(testDone(s,t))return true;return wday(s.date)===Number(t.weekday)}if(t.kind==='micro'&&pairSkip(s))return false;if(!t.everyDays)return true;if(s.on&&s.on[t.id])return true;if(s.off&&s.off[t.id])return false;if(testDone(s,t))return true;return nextDue(s,t)<=s.date}
 function sampleMicroPending(s,p){return testsOf(p,'micro').filter(t=>testActive(s,t)&&!testDone(s,t))}
-function sessionProgress(ss){const p=product(ss.productId);const smp=sessionSamples(ss.id);const target=Math.max(Number(ss.batches)||0,smp.length);const done=smp.filter(s=>sampleChemDone(s,p)).length;return{target,added:smp.length,done,bad:smp.reduce((a,s)=>a+sampleFlags(s,p),0),micro:smp.reduce((a,s)=>a+sampleMicroPending(s,p).length,0)}}
+/* a pair's second batch is tested together with the first: it counts as done when the pair is done and its own per-batch tests (Brix…) are filled */
+function sampleDoneP(s,p){if(!s.pairOf)return sampleChemDone(s,p);const h=S.samples[s.pairOf];const own=testsOf(p).filter(t=>t.kind!=='micro'&&!optFor(s,t)&&testActive(s,t)&&!groupTest(t));return (!h||sampleChemDone(h,p))&&own.every(t=>testDone(s,t))}
+function sessionProgress(ss){const p=product(ss.productId);const smp=sessionSamples(ss.id);const target=Math.max(Number(ss.batches)||0,smp.length);const done=smp.filter(s=>sampleDoneP(s,p)).length;return{target,added:smp.length,done,bad:smp.reduce((a,s)=>a+sampleFlags(s,p),0),micro:smp.reduce((a,s)=>a+sampleMicroPending(s,p).length,0)}}
 function myTasks(){return Object.values(S.tasks).filter(t=>!t.done&&(!t.to||t.to===S.me.id))}
 function factoryFor(date){const m=S.plans[date.slice(0,7)];return (m&&m.days&&m.days[date])||{}}
 function planFor(date){const o=(S.daybatch||{})[date];return o&&o.items?o.items:factoryFor(date)}
@@ -549,16 +551,16 @@ function signoffHTML(ss,smp){
   const can=canValidateHere();const cs=chemState(ss);const mg=microGroups(ss);
   let h='<div class="signoff"><div class="sgrp"><h3>Chemical</h3><div class="small muted">'+cs.done+' of '+cs.need+' results entered</div>';
   const repBtns='<div class="row"><button data-rep="chem" data-fmt="pdf">Report · PDF</button><button data-rep="chem" data-fmt="doc">Report · Word</button></div>';
-  if(ss.validated)h+='<div class="row">'+valLine(ss.validated)+(isDoctor()?'<button class="ghost" id="unvalidate">Unvalidate</button>':'')+'</div>'+repBtns;
+  if(ss.validated)h+='<div class="row">'+valLine(ss.validated)+(can?'<button class="ghost" id="unvalidate">Unvalidate</button>':'')+'</div>'+repBtns;
   else{if(can)h+='<button class="primary" data-val="chem"'+(cs.need&&cs.done<cs.need?' title="Some results are missing"':'')+'>Validate chemical</button>';if(cs.done)h+=repBtns+'<span class="small muted">Report of the results so far. It says "Not validated yet" until it is validated.</span>'}
   h+='</div>';
   if(mg.length){h+='<div class="sgrp"><h3>Microbiology</h3>';
     mg.forEach(g=>{const v=(ss.microVal||{})[g.day];h+='<div class="mrow"><div><b>'+esc(g.name)+'</b><div class="small muted">Read on '+[...g.days].sort().map(niceDate).join(', ')+' · '+g.done+' of '+g.need+' entered</div></div><div class="row">'+
-      (v?valLine(v)+'<button data-rep="micro" data-day="'+g.day+'" data-fmt="pdf">PDF</button><button data-rep="micro" data-day="'+g.day+'" data-fmt="doc">Word</button>'+(isDoctor()?'<button class="ghost" data-unmv="'+g.day+'">Unvalidate</button>':''):((g.done?'<button data-rep="micro" data-day="'+g.day+'" data-fmt="pdf">PDF</button><button data-rep="micro" data-day="'+g.day+'" data-fmt="doc">Word</button>':'')+(can?'<button class="primary"'+(g.done<g.need?' disabled title="Enter all results first"':'')+' data-val="micro" data-day="'+g.day+'">Validate</button>':'<span class="pill">Waiting</span>')))+'</div></div>'});
+      (v?valLine(v)+'<button data-rep="micro" data-day="'+g.day+'" data-fmt="pdf">PDF</button><button data-rep="micro" data-day="'+g.day+'" data-fmt="doc">Word</button>'+(can?'<button class="ghost" data-unmv="'+g.day+'">Unvalidate</button>':''):((g.done?'<button data-rep="micro" data-day="'+g.day+'" data-fmt="pdf">PDF</button><button data-rep="micro" data-day="'+g.day+'" data-fmt="doc">Word</button>':'')+(can?'<button class="primary"'+(g.done<g.need?' disabled title="Enter all results first"':'')+' data-val="micro" data-day="'+g.day+'">Validate</button>':'<span class="pill">Waiting</span>')))+'</div></div>'});
     h+='</div>'}
   {const ready=allValidated(ss);const fb='<div class="row"><button data-rep="all" data-fmt="pdf">Full report · PDF</button><button data-rep="all" data-fmt="doc">Full report · Word</button></div>';
    h+='<div class="sgrp final"><h3>Final validation</h3>';
-   if(ss.finalVal)h+='<div class="row">'+valLine(ss.finalVal)+(isDoctor()?'<button class="ghost" id="unfinal">Unvalidate</button>':'')+'</div>'+fb;
+   if(ss.finalVal)h+='<div class="row">'+valLine(ss.finalVal)+(can?'<button class="ghost" id="unfinal">Unvalidate</button>':'')+'</div>'+fb;
    else if(ready)h+='<div class="small muted">Chemical and every microbiology test are validated. Check everything once more and close the record.</div>'+(can?'<button class="primary" data-val="final">Final validation</button>':'')+fb;
    else h+='<div class="small muted">After chemical and every microbiology test are validated, the whole record is validated one last time here.</div>';
    h+='</div>'}
@@ -581,11 +583,11 @@ function bindSession(){
   
   document.querySelectorAll('[data-val]').forEach(b=>b.onclick=()=>validateModal(ss,b.dataset.val,b.dataset.day));
   document.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(ss,b.dataset.rep,b.dataset.day,b.dataset.fmt));
-  document.querySelectorAll('[data-unmv]').forEach(b=>b.onclick=()=>{const m=Object.assign({},ss.microVal);delete m[b.dataset.unmv];ss.microVal=m;ss.finalVal=null;saveSession(ss);render()});
+  document.querySelectorAll('[data-unmv]').forEach(b=>b.onclick=()=>{const m=Object.assign({},ss.microVal);delete m[b.dataset.unmv];ss.microVal=m;ss.finalVal=null;saveSession(ss);logAct('unvalidated <b>'+esc(microName(ss,b.dataset.unmv))+'</b> of <b>'+esc((product(ss.productId)||{}).name||'')+' '+esc(ss.section||'')+(ss.lot?' lot '+esc(ss.lot):'')+'</b>');render()});
   const dss=$('#delSess');dss&&(dss.onclick=function(){if(!this.dataset.armed){this.dataset.armed=1;this.textContent='Press again: delete this record and its '+sessionSamples(ss.id).length+' samples';return}
     Promise.all(sessionSamples(ss.id).map(x=>S.db.doc('samples/'+x.id).delete().then(()=>delete S.samples[x.id]))).then(()=>S.db.doc('sessions/'+ss.id).delete()).then(()=>{delete S.sessions[ss.id];S.view='today';render();logAct('deleted the record <b>'+esc((product(ss.productId)||{}).name||'')+'</b> '+esc(ss.section||'')+(ss.lot?' lot '+esc(ss.lot):''));toast('Record deleted')},e=>toast('Could not delete: '+(e.code||e.message)))});
-  const uv=$('#unvalidate');uv&&(uv.onclick=()=>{ss.validated=null;ss.finalVal=null;saveSession(ss);render()});
-  const uf=$('#unfinal');uf&&(uf.onclick=()=>{ss.finalVal=null;saveSession(ss);render()});
+  const uv=$('#unvalidate');uv&&(uv.onclick=()=>{ss.validated=null;ss.finalVal=null;saveSession(ss);logAct('unvalidated chemical of <b>'+esc((product(ss.productId)||{}).name||'')+' '+esc(ss.section||'')+(ss.lot?' lot '+esc(ss.lot):'')+'</b>');render()});
+  const uf=$('#unfinal');uf&&(uf.onclick=()=>{ss.finalVal=null;saveSession(ss);logAct('unvalidated the final validation of <b>'+esc((product(ss.productId)||{}).name||'')+' '+esc(ss.section||'')+(ss.lot?' lot '+esc(ss.lot):'')+'</b>');render()});
   const s=S.samples[S.sampleId]; if(!s)return;
   const live=(testId,key)=>{s.live={by:S.me.id,testId,key,at:Date.now()};presence()};
   document.querySelectorAll('[data-in]').forEach(inp=>{
