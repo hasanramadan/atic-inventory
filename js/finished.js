@@ -174,12 +174,12 @@
       return '<a class="tcard' + (full ? ' full' : '') + '" href="#loads"><div class="row" style="gap:8px">' + flag(t.dest) + '<b>' + esc(t.dest) + '</b><span class="small muted">DN ' + esc(t.dn) + (t.date ? ' · ' + nice(t.date) : '') + '</span></div><div class="tbar"><i style="width:' + pct + '%"></i></div><div class="small"><b>' + n1(I.pal) + ' / ' + I.cap + ' pallets</b> · ' + n(I.ctn) + ' ctn · ' + (full ? '<b style="color:var(--green)">Full, ready for loading</b>' : n1(I.cap - I.pal) + ' pallets of space') + '</div></a>';
     }).join('') + '</div></div>';
   }
-  function vLoads() {
+  function vLoads(part) {
     var L = lines(), ls = allLoads(L).slice().sort(function (a, b) { return (a.status === 'loaded') - (b.status === 'loaded') || ((a.date || '9') < (b.date || '9') ? -1 : 1); });
     var h = '<datalist id="destList">' + knownDests().map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>';
     h += '<p class="hint" style="margin:0 0 12px">A load is one truck or container going to one destination. Take cartons from any lots, even of different products, until its pallets are full. Each load shows exactly what goes in and from which lot. When it leaves, press <b>Mark loaded</b> and those cartons leave the stock.</p>';
     if (A.canWrite) h += '<div class="newload"><b>New load</b><input id="nDest" list="destList" placeholder="Destination (KSA, Kuwait…)"><input id="nDn" placeholder="DN" style="width:90px"><input id="nDate" type="date" title="Loading date"><label class="small">Pallets in a full load <input id="nPal" type="number" min="1" value="22" style="width:64px"></label><button class="btn primary" id="nSave">Create</button></div>';
-    if (!ls.length) return h + '<p class="muted">No loads yet.</p>';
+    if (!ls.length) return part === 'loaded' ? '<p class="muted">No truck has been loaded yet. When you press Mark loaded, the truck is kept here with its lots.</p>' : h + '<p class="muted">No loads yet.</p>';
     var drawCard = function (ld) {
       var I = loadInfo(ld, L), open = S.load === ld.id && A.canWrite && ld.status !== 'loaded', pct = Math.min(100, I.pal / I.cap * 100);
       h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + (ld.auto ? ' <span class="chip info" style="font-size:11px;vertical-align:middle">from the lots with DN ' + esc(ld.dn) + '</span>' : '') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
@@ -203,8 +203,8 @@
       h += '</div>';
     };
     var openL = ls.filter(function (x) { return x.status !== 'loaded'; }), done = ls.filter(function (x) { return x.status === 'loaded'; });
-    if (openL.length) h += '<h3 style="font-size:17px;margin:6px 0 8px">Trucks being filled <span class="small muted">' + openL.length + '</span></h3>';
-    openL.forEach(drawCard);
+    if (part !== 'loaded') { if (!openL.length) h += '<p class="muted">No truck is being filled. Give lots a destination with a DN, or create a new load above.</p>'; openL.forEach(drawCard); if (done.length) h += '<p class="small muted" style="margin-top:14px">' + done.length + ' loaded truck' + (done.length > 1 ? 's are' : ' is') + ' in <a href="#loaded">Loaded trucks</a>.</p>'; return h; }
+    h = '';
     /* every loaded truck is kept: filter by loading day, destination, product, lot or DN */
     var F2 = S.lf = S.lf || {}, prods = {}, dests = {};
     done.forEach(function (ld) { if (ld.dest) dests[ld.dest] = 1; loadInfo(ld, L).rows.forEach(function (r) { prods[r.l.k] = 1; }); });
@@ -214,7 +214,7 @@
       if (F2.q) { var q = F2.q.toLowerCase(); if (!(String(ld.dn || '').toLowerCase().indexOf(q) >= 0 || I.rows.some(function (r) { return String(r.l.lot || '').toLowerCase().indexOf(q) >= 0; }))) return false; }
       return true; }).sort(function (a, b) { return (a.loadedOn || '') < (b.loadedOn || '') ? 1 : -1; });
     var tc = 0, tp = 0; keep.forEach(function (ld) { var I = loadInfo(ld, L); tc += I.ctn; tp += I.pal; });
-    h += '<h3 style="font-size:17px;margin:22px 0 8px">Loaded trucks <span class="small muted">' + done.length + ' in total</span></h3>';
+    h += '<p class="hint" style="margin:0 0 10px">Every truck marked loaded, with its lots, P and E, cartons and pallets. ' + done.length + ' in total.</p>';
     h += '<div class="lfbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:#f7f9fc;border:1px solid #dfe6ee;border-radius:12px;padding:10px 12px;margin-bottom:10px">' +
       [['all', 'All'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['month', 'This month']].map(function (b) { return '<button class="btn' + ((F2.quick || 'all') === b[0] ? ' primary' : '') + '" data-lq="' + b[0] + '" style="padding:5px 10px">' + b[1] + '</button>'; }).join('') +
       '<label class="small">From<br><input type="date" id="lfFrom" value="' + (F2.from || '') + '" style="padding:5px"></label><label class="small">To<br><input type="date" id="lfTo" value="' + (F2.to || '') + '" style="padding:5px"></label>' +
@@ -267,12 +267,12 @@
       return null;
     }
   };
-  var TABS = [['stock', 'Stock by product'], ['loads', 'Loads & containers']];
+  var TABS = [['stock', 'Stock by product'], ['loads', 'Loads & containers'], ['loaded', 'Loaded trucks']];
   function render() {
     var m = $('#main'), y = window.scrollY;
     var h = '<div style="margin-bottom:14px"><h1 style="font-size:26px;margin:0">Finished goods & destinations <span class="chip soon" style="vertical-align:middle;font-size:12px">Under testing</span></h1><p class="muted" style="margin:4px 0 0">What we have in the warehouse: the ' + nice(F.asOf) + ' count, plus every run packed after it (with its lot), minus what was loaded.</p></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
-    h += S.tab === 'loads' ? vLoads() : vStock();
+    h += S.tab === 'loads' ? vLoads('open') : S.tab === 'loaded' ? vLoads('loaded') : vStock();
     m.innerHTML = h; bind(); window.scrollTo(0, y);
   }
   function withSamples(picks) {

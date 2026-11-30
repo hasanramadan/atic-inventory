@@ -369,8 +369,9 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
   window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (!h || h === 'material') return; var m = matModeOf(h, ''); if (m !== window.ATIC_MAT_MODE) location.href = matUrl(h); }, true);
   if (!A) return;
   S.profile = A.profile; S.canWrite = A.canWrite;
-  try { var acts = await A.planner.list('actuals'); buildLP(acts.map(function (x) { return x.data; })); } catch (e) { /* no Line Planner access: forecast uses plan / average pace */ }
+  var actsP = A.planner.list('actuals').catch(function () { return null; });
   var h = location.hash.slice(1); if (['overview', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
+  var acts = await actsP; if (acts) buildLP(acts.map(function (x) { return x.data; })); /* no Line Planner access: forecast uses plan / average pace */
   await loadDocs();
   if (!S.channel) S.channel = A.docs.subscribe(function () { loadDocs(); });
 })();

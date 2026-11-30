@@ -136,8 +136,19 @@
     try { var cp = JSON.parse(localStorage.getItem('aticProfileCache') || 'null'); if (cp && !A.profile) { A.profile = cp; drawRail(); A.profile = null; } } catch (e) {}
     var s = await sb.auth.getSession();
     if (!s.data || !s.data.session) { location.replace('index.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.hash)); return null; }
-    var pr = await sb.from('profiles').select('*').eq('id', s.data.session.user.id).single();
-    if (pr.error || !pr.data) { await sb.auth.signOut(); location.replace('index.html?err=noaccess'); return null; }
+    /* faster start: use the account saved on this device right away and check it with the server in the background (reload only if it changed) */
+    var pr, uid = s.data.session.user.id, cached = null; try { cached = JSON.parse(localStorage.getItem('aticProfileCache') || 'null'); } catch (e) {}
+    var fetchP = sb.from('profiles').select('*').eq('id', uid).single();
+    if (cached && cached.id === uid) {
+      pr = { data: cached };
+      fetchP.then(function (r) { if (r.error || !r.data) { sb.auth.signOut().then(function () { location.replace('index.html?err=noaccess'); }); return; }
+        var k = function (o) { return JSON.stringify([o.role, o.areas, o.tabs, o.is_owner, o.full_name, o.username]); };
+        try { localStorage.setItem('aticProfileCache', JSON.stringify(r.data)); } catch (e) {}
+        if (k(r.data) !== k(cached)) location.reload(); else A.profile = r.data; });
+    } else {
+      pr = await fetchP;
+      if (pr.error || !pr.data) { await sb.auth.signOut(); location.replace('index.html?err=noaccess'); return null; }
+    }
     A.profile = pr.data; A.session = s.data.session;
     try { localStorage.setItem('aticProfileCache', JSON.stringify(pr.data)); } catch (e) {}
     A.canWrite = pr.data.role === 'admin' || pr.data.role === 'editor';

@@ -61,6 +61,6 @@
         var key = 'aticBackupDl'; var last = ''; try { last = localStorage.getItem(key) || ''; } catch (e) {}
         if (A.profile.is_owner && last !== today) download().then(function () { try { localStorage.setItem(key, today); } catch (e) {} }, function () {});
       }, function () {});
-    }, 4000); /* after the page has loaded */
+    }, 15000); /* well after the page has loaded, so it never slows the start */
   })();
 })();
