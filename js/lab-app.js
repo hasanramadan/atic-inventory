@@ -120,10 +120,10 @@ async function boot(){
   const err=e=>{clearTimeout(timer);S.error='Could not read the lab records ('+(e.code||e.message)+').';render()};
   S.db.doc('config/main').onSnapshot(snap=>{S.cfg=snap.exists?snap.data():{products:[],sections:['SEC-1','SEC-2']};done.c1||(done.c1=1,done());if(snap.exists&&S.sol)migrateWaterWeekly();changed('cfg')},err);
   S.db.collection('people').onSnapshot(snap=>{S.people={};snap.docs.forEach(d=>S.people[d.id]=Object.assign({id:d.id},d.data()));done.c2||(done.c2=1,done());if(S.me&&S.people[S.me.id])S.me=S.people[S.me.id];changed('people')},err);
-  S.db.collection('sessions').orderBy('date','desc').limit(300).onSnapshot(snap=>{S.sessions={};snap.docs.forEach(d=>S.sessions[d.id]=Object.assign({id:d.id},d.data()));done.c3||(done.c3=1,done());syncBatches();changed('sessions')},err);
+  S.db.collection('sessions').orderBy('date','desc').limit(300).onSnapshot(snap=>{S.sessions={};snap.docs.forEach(d=>{const x=d.data();if(x.replaced)return;S.sessions[d.id]=Object.assign({id:d.id},x)});done.c3||(done.c3=1,done());syncBatches();changed('sessions')},err);
   S.db.collection('samples').orderBy('date','desc').limit(1000).onSnapshot(snap=>{
     snap.docs.forEach(d=>{const local=S.samples[d.id];const q=Q['samples/'+d.id];
-      if(local&&((q&&(q.busy||q.next))||typingTimers[d.id]||(localTouch[d.id]&&Date.now()-localTouch[d.id]<30000)))return; S.samples[d.id]=Object.assign({id:d.id},d.data())});
+      if(local&&((q&&(q.busy||q.next))||typingTimers[d.id]||(localTouch[d.id]&&Date.now()-localTouch[d.id]<30000)))return; if(d.data().replaced){delete S.samples[d.id];return} S.samples[d.id]=Object.assign({id:d.id},d.data())});
     const ids=new Set(snap.docs.map(d=>d.id));Object.keys(S.samples).forEach(k=>{if(!ids.has(k)&&!(Q['samples/'+k]&&(Q['samples/'+k].busy||Q['samples/'+k].next))&&!(localTouch[k]&&Date.now()-localTouch[k]<30000))delete S.samples[k]});
     changed('samples')},err);
   S.db.doc('config/solutions').onSnapshot(snap=>{const d=snap.exists?snap.data():null;S.sol=d&&d.list||null;if(!S.sol)seedSolutions();else migrateWaterWeekly();changed('sol')},()=>{});
