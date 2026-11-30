@@ -170,9 +170,9 @@ function materials() {
   var dcd = lastDay && D.docs.daily && D.docs.daily.days && D.docs.daily.days[lastDay];
   var dBatches = (dcd && dcd.batches) || (lastDay && D.lpDays[lastDay]) || {}, dAdj = (dcd && dcd.adj) || {};
   function usedOn(id) { var rr = fc.results.filter(function (r) { return r.id === id; })[0], dd = rr && (rr.daily || []).filter(function (x) { return x.date === lastDay; })[0]; if (dd && !dd.beforeCount) return { tot: dd.use || 0, by: dd.by || {} }; return usedOn0(id); }
-  function usedOn0(id) { var tot = 0, by = {}; Object.keys(dBatches).forEach(function (k) { var p = k.split('|'), rc = ((fc.model.recipes || {})[p[0]] || {})[p[1]] || {}, q = (Number(rc[id]) || 0) * (Number(dBatches[k]) || 0); if (q) { tot += q; by[p[0]] = (by[p[0]] || 0) + q; } }); var a = Number(dAdj[id]) || 0; if (a) { tot += a; by.hand = a; } return { tot: tot, by: by }; }
+  function usedOn0(id) { var tot = 0, by = {}; Object.keys(dBatches).forEach(function (k) { var p = k.split('|'); (ME.batchesByRecipe ? ME.batchesByRecipe(fc.model, lastDay, p[0], p[1], Number(dBatches[k]) || 0) : [{ batches: Number(dBatches[k]) || 0, recipe: ((fc.model.recipes || {})[p[0]] || {})[p[1]] || {} }]).forEach(function (part) { var q = (Number(part.recipe[id]) || 0) * part.batches; if (q) { tot += q; by[p[0]] = (by[p[0]] || 0) + q; } }); }); var a = Number(dAdj[id]) || 0; if (a) { tot += a; by.hand = a; } return { tot: tot, by: by }; }
   var lim = SP.util.addDays(TODAY, 30);
-  var all = fc.results.filter(function (r) { return r.active; }).map(function (r) { return { r: r, out: outNoDelivery(r), n: nums(r) }; })
+  var all = fc.results.filter(function (r) { return r.active && !r.replacedBy; /* finished and replaced (e.g. Irani → UAE): nothing to watch */ }).map(function (r) { return { r: r, out: outNoDelivery(r), n: nums(r) }; })
     .sort(function (a, b) { return (a.out || '9999') < (b.out || '9999') ? -1 : (a.out || '9999') > (b.out || '9999') ? 1 : a.r.name.localeCompare(b.r.name); });
   var urgent = all.filter(function (x) { return x.r.weekly > 0 && x.out && x.out <= lim; });
   function delivHTML(r, due, u, out) {
