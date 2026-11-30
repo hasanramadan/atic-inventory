@@ -139,7 +139,7 @@
   function truck3d(I) {
     /* the container from the side: the cartons fill the pallets in loading order, so a full truck shows every slot full and a part pallet shows its real height */
     var segs = I.rows.map(function (r) { return { col: COL[r.l.k.split('|')[0]] || '#888', lot: r.l.lot, pal: r.p.sample ? 0 : r.pal }; }).filter(function (x) { return x.pal > 1e-6; });
-    var cap = Math.max(I.cap, Math.ceil(I.pal - 1e-6)), si = 0, slots = '', full = I.pal >= I.cap - .05;
+    var cap = I.pal > I.cap + .05 ? Math.ceil(I.pal - .05) : I.cap, si = 0, slots = '', full = I.pal >= I.cap - .05;
     for (var k = 0; k < cap; k++) {
       var room = 1, parts = [];
       while (room > 1e-6 && si < segs.length) { var t = Math.min(room, segs[si].pal); parts.push({ col: segs[si].col, lot: segs[si].lot, h: t }); segs[si].pal -= t; room -= t; if (segs[si].pal <= 1e-6) si++; }
