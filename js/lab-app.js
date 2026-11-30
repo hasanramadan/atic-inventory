@@ -38,7 +38,7 @@ function logAct(txt){if(!S.me)return;const id=uid('a');const v={at:Date.now(),by
 function freezeUsing(solId){Object.values(S.samples).forEach(m=>{const p=product(m.productId);let ch=false;(p&&p.tests||[]).forEach(t=>{if(!(t.consts||[]).some(c=>c.sol===solId))return;const r=(m.results||{})[t.id];if(!r||r.kf||!r.in||!Object.values(r.in).some(v=>v!==''&&v!=null))return;const k=constSnap(t);if(k)r.k=k;r.kf=true;ch=true});if(ch)saveSample(m)})}
 function freezeSample(x){const p=product(x.productId);(p&&p.tests||[]).forEach(t=>{const r=(x.results||{})[t.id];if(!r||r.kf)return;const k=constSnap(t);if(k){r.k=k}r.kf=true})}
 /* batches sent to the lab win over the number typed when the record was started (newest change wins) */
-function syncBatches(){if(!S.me||!S.daybatch)return;Object.values(S.sessions).forEach(x=>{const o=S.daybatch[x.date];if(!o||!o.items)return;const p=product(x.productId);const k=p&&(p.code+'|'+x.section);if(!k||o.items[k]==null)return;const n=Number(o.items[k]);
+function syncBatches(){if(!S.me||!S.daybatch)return;Object.values(S.sessions).forEach(x=>{if(x.heat&&x.heat.length)return;const o=S.daybatch[x.date];if(!o||!o.items)return;const p=product(x.productId);const k=p&&(p.code+'|'+x.section);if(!k||o.items[k]==null)return;const n=Number(o.items[k]);
   if(n!==Number(x.batches)&&(o.at||0)>(x.batchesAt||x.createdAt||0)){x.batches=n;x.batchesAt=o.at||Date.now();saveSession(x)}})}
 function lotOf(d){try{return (window.ATIC_PARENT&&window.ATIC_PARENT.lot)?String(window.ATIC_PARENT.lot(d)):''}catch(e){return''}}
 function lockedT(s,t){if(isDoctor())return false;const ss=s&&S.sessions[s.sessionId];if(!ss)return false;if(ss.finalVal)return true;if(t.kind==='micro')return !!(ss.microVal&&ss.microVal[t.id]);return !!ss.validated}
@@ -182,6 +182,11 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!(document.
 setInterval(()=>{if(S.ready&&S.view==='overview'&&!S.dirty)changed()},15000);
 
 /* ---------- derived ---------- */
+/* Blossom and Rose water: a sample is a HEATED batch. The day is the heating (testing) day; each batch keeps the day it was prepared. */
+function isHeat(p){return !!(p&&/^(BW|RW)$/i.test(p.code||''))}
+function heatList(ss){return (ss.heat||[]).filter(x=>x&&x.prep&&Number(x.n)>0)}
+function heatPrepOf(ss,n){let k=0;for(const x of heatList(ss)){k+=Number(x.n);if(n<=k)return x.prep}return ''}
+function heatText(ss){const L=heatList(ss);return L.length?L.map(x=>x.n+' from '+niceDate(x.prep)).join(' + '):''}
 function sessionSamples(sid){return Object.values(S.samples).filter(s=>s.sessionId===sid).sort((a,b)=>a.n-b.n)}
 function testsOf(p,kind){return (p&&p.tests||[]).filter(t=>!kind||t.kind===kind)}
 function resultOf(s,t){return (s.results||{})[t.id]||{}}
@@ -416,16 +421,20 @@ function sessionView(){
   const left=Math.max(0,(Number(ss.batches)||0)-smp.length);
   let h='<div class="stack"><div class="row between"><button class="ghost" data-tab-back>← Back</button><div class="row">'+statusPill(ss)+'<button id="stickers">Print sample stickers</button></div></div>'+(isAdmin()?'<div class="note-banner small">Admin view: you can correct any value here. Testing is done by the lab.</div>':'');
   h+='<div class="session-head"><div><div class="label">'+esc(catName(p))+'</div><h1>'+esc(p?p.name:'?')+'</h1></div>'+
-    kv('Filling date',niceDate(ss.date))+(ss.prod||ss.exp?kv('Production',ss.prod?niceDate(ss.prod):'–')+kv('Expiry',ss.exp?niceDate(ss.exp):'–'):'')+kv('Section',ss.section)+kv('Lot',ss.lot||'–','lot')+kv('Batches',ss.batches||'–','batches')+kv('Tank',ss.tank||'–','tank')+
+    kv(isHeat(p)?'Heated and tested on':'Filling date',niceDate(ss.date))+(ss.prod||ss.exp?kv('Production',ss.prod?niceDate(ss.prod):'–')+kv('Expiry',ss.exp?niceDate(ss.exp):'–'):'')+kv('Section',ss.section)+kv('Lot',ss.lot||'–','lot')+kv('Batches',ss.batches||'–','batches')+kv('Tank',ss.tank||'–','tank')+
     (ss.validated&&!isDoctor()?'':'<button class="ghost" id="editSess">Edit details</button>')+'</div>';
   if(ss.note)h+='<div class="note-banner small" style="margin:6px 0">📝 '+esc(ss.note)+'</div>';
+  if(isHeat(p)){const L=heatList(ss),ed=!ss.validated||isDoctor();
+    h+='<div class="card" style="border-left:4px solid #d4a017;background:#fffaf0"><div class="row between"><div><b>🔥 Heated batches tested today</b><div class="small muted">Blossom and Rose water: whatever is used the next day is heated, and every heated batch is one sample. Say how many batches were heated and the day they were prepared.</div></div><b class="num" style="font-size:18px">'+(L.reduce((t,x)=>t+Number(x.n),0)||0)+' batches</b></div>'+
+      '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">'+(L.length?L.map((x,i)=>'<span class="pill" style="background:#fff;border:1px solid #e7c98a;font-size:13px"><b>'+x.n+'</b> prepared '+esc(niceDate(x.prep))+(ed?' <a href="#" data-heatdel="'+i+'" style="color:#b42318;text-decoration:none">✕</a>':'')+'</span>').join(''):'<span class="small muted">None yet.</span>')+'</div>'+
+      (ed?'<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="row small">Prepared on <input type="date" id="heatPrep" style="padding:5px"></label><label class="row small">Batches <input type="number" id="heatN" min="1" step="1" style="width:70px;padding:5px"></label><button id="heatAdd">Add heated batches</button></div>':'')+'</div>'}
   const pairP=p&&p.microPair;const vis=pairP?smp.filter(x=>!x.pairOf).length:smp.length,tot=pairP?Math.ceil((ss.batches||smp.length)/2):(ss.batches||smp.length);
   h+='<div class="card row between"><div class="row"><b class="num" style="font-size:18px">'+vis+' of '+tot+'</b><span>samples added'+(pairP?' (2 batches each)':'')+'</span>'+(left?'<span class="pill warn">'+left+' left to add</span>':'<span class="pill ok">All batches sampled</span>')+'<span class="muted">·</span><span class="num">'+pr.done+'</span> fully tested'+(pr.bad?'<span class="pill bad">'+pr.bad+' out of limit</span>':'')+'</div><button class="primary" id="addSample">'+(left?'Add sample '+(p?p.code:'')+(smp.length+1)+(p&&p.microPair&&(Number(ss.batches)||0)>=smp.length+2?'+'+(smp.length+2):''):'Add extra sample')+'</button></div>';
   if(!smp.length){h+='<div class="card muted">No samples yet. Press <b>Add sample</b> for each batch you take a sample from.</div>'+signoffHTML(ss,smp)+'</div>';return h}
   const cur=S.samples[S.sampleId];
   h+=groupEditor(ss,p);
   h+='<div class="work"><div class="samples" role="list">'+smp.filter(x=>!x.pairOf).map(s=>{const mt=Object.values(S.samples).find(x=>x.pairOf===s.id);const f=sampleFlags(s,p)+(mt?sampleFlags(mt,p):0);const d=sampleChemDone(s,p)&&(!mt||sampleChemDone(mt,p));const live=s.live&&Date.now()-s.live.at<90000&&s.live.by!==S.me.id;
-      return '<button class="sbtn'+(s.id===S.sampleId?' on':'')+'" data-sample="'+s.id+'"><span><b>'+esc(s.code)+'</b>'+(s.extra?' <span class="pill warn">extra</span>':'')+'<br><span class="small muted">'+(s.tank?'Tank '+esc(s.tank):'Batch '+esc(s.batch||s.n))+(live?' · <span class="live-dot"></span> '+esc(person(s.live.by).name.split(' ')[0]):'')+'</span></span>'+
+      return '<button class="sbtn'+(s.id===S.sampleId?' on':'')+'" data-sample="'+s.id+'"><span><b>'+esc(s.code)+'</b>'+(s.extra?' <span class="pill warn">extra</span>':'')+'<br><span class="small muted">'+(s.prepDate?'Prepared '+esc(niceDate(s.prepDate)):s.tank?'Tank '+esc(s.tank):'Batch '+esc(s.batch||s.n))+(live?' · <span class="live-dot"></span> '+esc(person(s.live.by).name.split(' ')[0]):'')+'</span></span>'+
       (f?'<span class="pill bad">'+f+'</span>':d?'<span class="pill ok">Done</span>':'<span class="pill">Open</span>')+'</button>'}).join('')+'</div>';
   h+='<div class="card" id="sampleForm">'+sampleForm(cur,p,ss)+'<div class="savebar"><button class="primary" id="saveRes">Save results</button><span class="small muted" id="savedAt">'+(cur.savedAt?'Saved at '+hhmm(cur.savedAt):'Results also save by themselves as you type')+'</span></div>'+((isDoctor()||!ss.validated)?'<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost danger small" id="delSample">Delete sample '+esc(cur.code)+'</button></div>':'')+'</div>';
   h+='<div class="side">'+notesPanel(cur)+'</div></div>';
@@ -561,7 +570,10 @@ function bindSession(){
   bindGroups(ss);
   $('[data-tab-back]').onclick=()=>{S.view=S.back||'today';render()};
   if(isAdmin()){const a0=$('#addSample');a0&&a0.remove()}
-  const ad=$('#addSample');ad&&(ad.onclick=()=>addSample(ss,p));
+  const ad=$('#addSample');ad&&(ad.onclick=()=>{if(isHeat(p)&&!heatList(ss).length){toast('First add the heated batches: how many, and the day they were prepared.');return}addSample(ss,p)});
+  const ha=$('#heatAdd');ha&&(ha.onclick=()=>{const d=$('#heatPrep').value,n=Math.round(Number($('#heatN').value)||0);if(!d||!(n>0)){toast('Pick the preparation day and the number of batches.');return}
+    ss.heat=heatList(ss).concat([{prep:d,n}]);ss.batches=ss.heat.reduce((t,x)=>t+Number(x.n),0);ss.batchesAt=Date.now();saveSession(ss);render();toast(n+' heated batch'+(n>1?'es':'')+' prepared '+niceDate(d)+' added')});
+  document.querySelectorAll('[data-heatdel]').forEach(b=>b.onclick=e=>{e.preventDefault();const L=heatList(ss);L.splice(+b.dataset.heatdel,1);ss.heat=L;ss.batches=L.reduce((t,x)=>t+Number(x.n),0);ss.batchesAt=Date.now();saveSession(ss);render()});
   const es=$('#editSess');es&&(es.onclick=()=>editSessionModal(ss));
   $('#stickers').onclick=()=>stickersModal(ss);
   document.querySelectorAll('[data-sample]').forEach(b=>b.onclick=()=>{flushTyping();S.sampleId=b.dataset.sample;render()});
@@ -632,6 +644,7 @@ function addSample(ss,p){
     S.sampleId=a.id;render();toast('Sample '+a.code+' added'+(left-(two?2:1)>0?' · '+Math.ceil((left-(two?2:1))/2)+' left':''));return}
   const make=(extra,reason)=>{const n=smp.length+1;const s={id:uid('m'),sessionId:ss.id,date:ss.date,productId:ss.productId,n,code:(p?p.code:'S')+n,tank:ss.tank||'',batch:extra?'':String(n),extra:!!extra,reason:reason||'',results:{},notes:[],retests:[],createdBy:S.me.id,createdAt:Date.now()};
     s.prod=ss.prod||'';s.exp=ss.exp||'';
+    if(isHeat(p)&&!extra){s.prepDate=heatPrepOf(ss,n);if(s.prepDate)s.batch='prep '+niceDate(s.prepDate)}
     saveSample(s);S.sampleId=s.id;render();toast('Sample '+s.code+' added'+(left-1>0?' · '+(left-1)+' left':''))};
   if(left>0)return make(false);
   if(p&&p.microPair){modal('<h2>Add an extra sample</h2><p class="muted">All '+(ss.batches||0)+' batches already have a sample.</p><form id="exf" class="stack"><label class="field"><span>Reason</span><textarea id="ex-r" required placeholder="e.g. Tank 3 topped up, second check after mixing"></textarea></label><div class="field"><span>How many samples?</span><label class="row"><input type="radio" name="exn" value="2" checked> Two together (a pair, Brix for each)</label><label class="row"><input type="radio" name="exn" value="1"> Just one</label></div><div class="row" style="justify-content:flex-end"><button type="button" data-close>Cancel</button><button class="primary">Add</button></div></form>',(bg,close)=>{
