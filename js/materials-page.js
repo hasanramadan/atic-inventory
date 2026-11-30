@@ -3,6 +3,9 @@
    Runs after the page's main script, so it can use S, BASE, saveDoc, render, go, U, fmtN, esc, toast, TODAY, deriveDays. */
 var LP = { days: {}, secs: {}, list: [] };
 var X = window.ATICExcel;
+var MAT_MODES = { inv: ['overview', 'inventory', 'daily', 'orders'], plan: ['forecast', 'calc'], set: ['recipes', 'stock', 'alerts', 'history'] };
+function matModeOf(h, q) { if (/[?&]set=1/.test(q || '')) return 'set'; if (/[?&]p=plan/.test(q || '')) return 'plan'; return MAT_MODES.set.indexOf(h) >= 0 ? 'set' : MAT_MODES.plan.indexOf(h) >= 0 ? 'plan' : 'inv'; }
+function matUrl(v) { var m = matModeOf(v, ''); return 'materials.html' + (m === 'set' ? '?set=1' : m === 'plan' ? '?p=plan' : '') + '#' + v; }
 var PLAN_PE = {};
 var MAT_ALIASES = {
   irani: ['Irani molasses', 'Irani molasess', 'Irani dates'], uae: ['UAE molasses', 'UAE molasess', 'UAE dates'], iraqi: ['Iraqi molasses', 'Iraqi molasess', 'Iraqi dates'],
@@ -328,15 +331,19 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
 
 /* ---------- start ---------- */
 (async function () {
-  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'forecast', label: 'Forecast & plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
-  var SETV = ['recipes', 'stock', 'alerts', 'history'], h0 = location.hash.slice(1);
-  window.ATIC_MAT_SET = /[?&]set=1/.test(location.search) || SETV.indexOf(h0) >= 0;
-  A = await ATIC.boot({ page: window.ATIC_MAT_SET ? 'settings' : 'materials', subs: ALLSUBS.filter(function (x) { return (SETV.indexOf(x.id) >= 0) === window.ATIC_MAT_SET; }) });
-  window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (!h || h === 'material') return; var inSet = SETV.indexOf(h) >= 0; if (inSet !== window.ATIC_MAT_SET) location.href = 'materials.html' + (inSet ? '?set=1' : '') + '#' + h; }, true);
+  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'forecast', label: 'Factory plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
+  /* one page, three homes (30 Nov 2026): Inventory → Raw materials (overview, inventory, daily, orders);
+     Production → Factory plan (forecast + calculator); Production → Settings (recipes, stock, alerts, history) */
+  var h0 = location.hash.slice(1), mode = matModeOf(h0, location.search);
+  window.ATIC_MAT_MODE = mode; window.ATIC_MAT_SET = mode === 'set';
+  A = await ATIC.boot(mode === 'set' ? { page: 'settings', subs: ALLSUBS.filter(function (x) { return MAT_MODES.set.indexOf(x.id) >= 0; }) }
+    : mode === 'plan' ? { page: 'plan', subs: ALLSUBS.filter(function (x) { return MAT_MODES.plan.indexOf(x.id) >= 0; }) }
+    : { page: 'materials', area: 'inventory', subs: ALLSUBS.filter(function (x) { return MAT_MODES.inv.indexOf(x.id) >= 0; }) });
+  window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (!h || h === 'material') return; var m = matModeOf(h, ''); if (m !== window.ATIC_MAT_MODE) location.href = matUrl(h); }, true);
   if (!A) return;
   S.profile = A.profile; S.canWrite = A.canWrite;
   try { var acts = await A.planner.list('actuals'); buildLP(acts.map(function (x) { return x.data; })); } catch (e) { /* no Line Planner access: forecast uses plan / average pace */ }
-  var h = location.hash.slice(1); if (['overview', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (window.ATIC_MAT_SET && ['recipes', 'stock', 'alerts', 'history'].indexOf(S.view) < 0) S.view = 'recipes';
+  var h = location.hash.slice(1); if (['overview', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
   await loadDocs();
   if (!S.channel) S.channel = A.docs.subscribe(function () { loadDocs(); });
 })();
@@ -897,10 +904,10 @@ function registerIO() {
     ],
     imports: [
       { label: 'Inventory count (weekly or monthly)', hint: 'Weekly or month-end file: Raw Material and CRITICAL STOCK sheets', run: function (f) { go('inventory'); invImport(f); } },
-      { label: 'Factory plan', hint: 'The production plan as a CSV file', accept: '.csv', run: function (f) { go('forecast'); importPlan(f, function (rs, source) { var dv = deriveDays(rs); S.saved.plan = { runs: rs, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source, updatedAt: new Date().toISOString(), unsaved: true }; render(); }); } },
+      { label: 'Factory plan', hint: 'The loading schedule / factory plan Excel (with P and E dates)', accept: '.xlsx,.xls,.csv', run: function (f) { go('forecast'); setTimeout(function () { var i = document.querySelector('#xl'); if (!i) return; var dt = new DataTransfer(); dt.items.add(f); i.files = dt.files; i.dispatchEvent(new Event('change')); }, 300); } },
       { label: 'Open orders', hint: 'One row per order line', run: function (f) { go('orders'); ordersImport(f); } },
       { label: 'Recipes', hint: 'Per batch, per product and section', run: function (f) { go('recipes'); recipesImport(f); } }
-    ]
+    ].filter(function (x) { var m = window.ATIC_MAT_MODE || 'inv'; return m === 'plan' ? x.label === 'Factory plan' : m === 'set' ? x.label === 'Recipes' : x.label !== 'Factory plan' && x.label !== 'Recipes'; })
   });
 }
 (function waitIO() { if (window.ATIC && ATIC.profile && BASE) registerIO(); else setTimeout(waitIO, 200); })();

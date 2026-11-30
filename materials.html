@@ -29,7 +29,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=202611291800"></script>
+<script src="js/shell.js?v=inv1"></script>
 <script src="js/backup.js?v=202611291100" defer></script>
 <script src="js/assistant.js?v=202611292100" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -94,7 +94,7 @@ function render() {
 var after = {};
 
 function countBanner() {
-  if (window.ATIC_MAT_SET) return '';
+  if (window.ATIC_MAT_MODE && window.ATIC_MAT_MODE !== 'inv') return '';
   var d = S.saved.inventory; if (!d || !d.asOf) return '';
   var days = Math.round((Date.parse(TODAY) - Date.parse(d.asOf)) / 864e5);
   var prev = (d.history || []).map(function (x) { return x.date; }).filter(function (x, i, a) { return x && x !== d.asOf && a.indexOf(x) === i; }).sort().reverse().slice(0, 3);
@@ -350,9 +350,55 @@ function deriveDays(runs, split) {
 }
 /* forecast until: your choice, else the last day of the factory plan, else 60 days */
 function horizonDate() { if (S.until) return S.until; var pl = S.saved.plan || {}; return pl.to && pl.to > TODAY ? pl.to : U.addDays(TODAY, 60); }
+/* ---------- packaging in the Factory plan: cartons per plan day × per-carton recipe, from today's packaging stock ---------- */
+function pkgLoad() {
+  if (S.pkgF || S.pkgLoading || !window.ATICPackaging || !ATICPackaging.forecastData) return;
+  S.pkgLoading = true;
+  ATICPackaging.forecastData(ATIC.sb).then(function (d) { S.pkgF = d || { none: true }; }, function (e) { S.pkgF = { none: true, err: e.message || String(e) }; }).then(function () { S.pkgLoading = false; if (S.view === 'forecast') { var y = window.scrollY; render(); window.scrollTo(0, y); } });
+}
+function pkgRecipe(F, product, size) { var k = Object.keys(F.recipes || {}).filter(function (x) { return x.indexOf(product + '|' + size + '|') === 0; }); return F.recipes[k.indexOf(product + '|' + size + '|Yamama') >= 0 ? product + '|' + size + '|Yamama' : k[0]] || null; }
+function pkgForecast(dv, until) {
+  pkgLoad(); var F = S.pkgF; if (!F) return null;
+  if (F.none) return { ok: false, msg: F.err ? 'Could not load the packaging stock: ' + F.err : 'Packaging materials are not set up yet.' };
+  var rowOf = {}; (F.rows || []).forEach(function (r) { rowOf[r.i.id] = r; });
+  var days = []; for (var d = TODAY; d <= until; d = U.addDays(d, 1)) days.push(d);
+  var useOn = {}, prodOn = {}, missing = {};
+  days.forEach(function (d) {
+    var u = {}, any = false;
+    ['SEC-1', 'SEC-2'].forEach(function (s) { ((dv.lineDays[d] || {})[s] || []).forEach(function (y) {
+      if (!(y.batches > 0)) return; any = true; var size = y.size || (SIZES[y.product] || [])[(SIZES[y.product] || []).length - 1], ctn = y.batches * bpbOf(y.product, size), R = pkgRecipe(F, y.product, size);
+      (prodOn[d] = prodOn[d] || []).push(LINES[s] + ': ' + y.product + ' ' + size + ' ≈ ' + fmtN(ctn) + ' ctn');
+      if (!R) { missing[y.product + ' ' + size] = 1; return; }
+      Object.keys(R).forEach(function (id) { u[id] = (u[id] || 0) + ctn * R[id]; });
+    }); });
+    if (!any && d > (dv.to || '') && new Date(d + 'T00:00:00Z').getUTCDay() !== 5) Object.keys(rowOf).forEach(function (id) { if (rowOf[id].perDay > 0) u[id] = rowOf[id].perDay; });
+    useOn[d] = u;
+  });
+  var list = F.items.filter(function (i) { return days.some(function (d) { return useOn[d][i.id] > 0; }); }).map(function (i) {
+    var r = rowOf[i.id] || {}, now = r.now, st = now == null ? 0 : now, use = 0, rec = 0, out = null, daily = [];
+    days.forEach(function (d) {
+      var a = (F.orders || []).filter(function (o) { return o.item === i.id && ((o.due || TODAY) < TODAY ? TODAY : (o.due || null)) === d; }).reduce(function (t, o) { return t + (o.left || 0); }, 0);
+      var u = useOn[d][i.id] || 0; st += a - u; use += u; rec += a; if (out == null && now != null && st < 0) out = d;
+      daily.push({ date: d, use: u, rec: a, closing: st });
+    });
+    var lead = (F.lead || {})[i.id];
+    return { id: i.id, name: i.name, unit: i.unit || 'pcs', now: now, use: use, rec: rec, end: st, out: out, lead: lead, orderBy: out ? U.addDays(out, -(lead || 0)) : null, daily: daily };
+  }).sort(function (a, b) { return (a.out || '9') < (b.out || '9') ? -1 : (a.out || '9') > (b.out || '9') ? 1 : a.name < b.name ? -1 : 1; });
+  return { ok: true, list: list, prodOn: prodOn, missing: Object.keys(missing) };
+}
+function pkgDayHtml(PF, id, dv) {
+  if (!PF || !PF.ok) return '<p class="small muted">Packaging stock not loaded yet.</p>';
+  var L = id === 'all' ? PF.list : PF.list.filter(function (x) { return x.id === id; });
+  if (!L.length) return '<p class="small muted">Nothing planned uses this item.</p>';
+  var ds = L[0].daily.map(function (x) { return x.date; });
+  if (id === 'all') return '<p class="small muted" style="margin:6px 0 10px">Packaging stock at the end of each day. Red = below zero.' + (PF.missing.length ? ' No packaging recipe yet for ' + esc(PF.missing.join(', ')) + '.' : '') + '</p><div class="tablewrap" style="max-height:460px;overflow:auto"><table><thead><tr><th>Day</th>' + L.map(function (x) { return '<th class="n">' + esc(x.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    ds.map(function (d, k) { return '<tr><td>' + DAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(d) + '</td>' + L.map(function (x) { var c = x.daily[k].closing; return '<td class="n" style="' + (c < 0 ? 'color:var(--red);font-weight:600' : '') + '">' + fmtN(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  var x = L[0];
+  return '<div class="tablewrap" style="max-height:460px;overflow:auto;margin-top:8px"><table><thead><tr><th>Day</th><th>Producing</th><th class="n">Use</th><th class="n">Arriving</th><th class="n">Stock end of day</th></tr></thead><tbody>' + x.daily.map(function (y) { var w = new Date(y.date + 'T00:00:00Z').getUTCDay(); return '<tr class="' + (y.closing < 0 ? 'neg' : '') + '"><td>' + DAYS[w] + ' ' + U.nice(y.date) + '</td><td class="small">' + ((PF.prodOn[y.date] || []).join(' · ') || (w === 5 ? '<span class="muted">Friday off</span>' : y.use ? '<span class="muted">Recent pace</span>' : '<span class="muted">Nothing planned</span>')) + '</td><td class="n">' + (y.use ? fmtN(y.use) : '') + '</td><td class="n">' + (y.rec ? '+' + fmtN(y.rec) : '') + '</td><td class="n">' + fmtN(y.closing) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
-  var h = head('Production forecast', 'Say what you will produce and until when. The app turns it into batches and shows every material day by day.',
+  var h = head('Factory plan', 'What we will produce and until when. The app turns it into batches and cartons, and shows raw materials and packaging materials day by day: when each runs out and when to order.',
     '<label class="btn" for="xl" style="display:inline-flex">Import factory plan (Excel)</label><input type="file" id="xl" accept=".xlsx,.xls,.csv" hidden>');
   h += accessNote(); h += lastSaved('plan');
   if (S.saved.plan && S.saved.plan.unsaved) h += '<div class="banner demo"><b>Not saved yet.</b> Check the runs below, then press Save plan so everyone sees them.</div>';
@@ -429,11 +475,19 @@ function vForecast(fc) {
     '<div class="tablewrap"><table><thead><tr><th>Material</th><th class="n">Stock today</th><th class="n">Will use</th><th class="n">Arriving</th><th class="n" title="Without deliveries; in brackets: with the deliveries still to come">Stock on ' + U.nice(until) + '</th><th>Runs out</th><th>Order by</th><th>Status</th></tr></thead><tbody>' +
     rows.map(function (x) { var r = x.r; return '<tr class="pick' + (x.end - (x.rec || 0) < 0 ? ' neg' : '') + (S.fmat === r.id ? ' sel' : '') + '" data-fm="' + r.id + '"><td><b>' + esc(r.name) + '</b> <span class="small muted">' + r.unit + '</span></td><td class="n">' + fmtN(Math.max(0, x.start)) + '</td><td class="n">' + fmtN(x.use) + '</td><td class="n">' + (x.rec ? '+' + fmtN(x.rec) : '') + '</td><td class="n"><b' + (x.end - (x.rec || 0) < 0 ? ' style="color:var(--red)"' : '') + '>' + fmtN(x.end - (x.rec || 0)) + '</b>' + (x.rec ? '<span class="wd2" style="color:var(--ink)">(' + fmtN(x.end) + ' if the deliveries arrive)</span>' : '') + '</td><td>' + ((typeof runOutHTML === 'function' ? runOutHTML(r) : (r.runOut ? U.nice(r.runOut) : '–'))) + '</td><td>' + (r.status === 'order' ? '<b style="color:var(--red)">Now</b>' : r.orderBy ? U.nice(r.orderBy) : '–') + '</td><td><span class="chip ' + r.status + '"><span class="dot"></span>' + STATUS[r.status] + '</span></td></tr>'; }).join('') +
     '</tbody></table></div><p class="hint">A negative stock on the date means the plan cannot be produced without new stock arriving first.</p></div>';
+  // 2b. packaging materials, same idea, kept separate from the raw materials
+  var PF = pkgForecast(dv, until);
+  h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">Packaging materials until ' + U.nice(until) + '</h3><span class="small muted">' + (PF && PF.ok ? 'Cartons of the plan × what one carton takes (Packaging materials)' : '') + '</span></div>' +
+    (!PF ? '<p class="small muted" style="margin:8px 0 0">Loading the packaging stock…</p>' : !PF.ok ? '<p class="small muted" style="margin:8px 0 0">' + esc(PF.msg) + '</p>' :
+    '<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Packaging item</th><th class="n">Stock today</th><th class="n">Will use</th><th class="n">Arriving</th><th class="n">Stock on ' + U.nice(until) + '</th><th>Runs out</th><th>Order by</th><th>Status</th></tr></thead><tbody>' +
+    PF.list.map(function (x) { var st = x.out && x.orderBy <= TODAY ? 'order' : x.out && x.orderBy <= U.addDays(TODAY, 14) ? 'soon' : 'ok'; return '<tr class="pick' + (x.end < 0 ? ' neg' : '') + '" data-pk="' + esc(x.id) + '"><td><b>' + esc(x.name) + '</b> <span class="small muted">' + esc(x.unit) + '</span></td><td class="n">' + (x.now == null ? '<span class="muted">not counted</span>' : fmtN(x.now)) + '</td><td class="n">' + fmtN(x.use) + '</td><td class="n">' + (x.rec ? '+' + fmtN(x.rec) : '') + '</td><td class="n"><b' + (x.end < 0 ? ' style="color:var(--red)"' : '') + '>' + fmtN(x.end) + '</b></td><td>' + (x.out ? U.nice(x.out) : '<span class="muted">not before ' + U.nice(until) + '</span>') + '</td><td>' + (x.out ? (x.orderBy <= TODAY ? '<b style="color:var(--red)">Now</b>' : U.nice(x.orderBy)) + (x.lead != null ? ' <span class="small muted">(' + x.lead + ' d lead)</span>' : '') : '') + '</td><td><span class="chip ' + st + '">' + STATUS[st] + '</span></td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Only items this plan uses. Days after the last plan day use the recent pace from the Line Planner. Click an item for its days.</p>') + '</div>';
+
   // 3. day by day
   var act = fc.results.filter(function (r) { return r.active; });
   var fsel = S.fmat || 'all';
-  h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">3 · Day by day</h3><select id="fsel"><option value="all"' + (fsel === 'all' ? ' selected' : '') + '>All materials</option>' + act.map(function (r) { return '<option value="' + r.id + '"' + (fsel === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select></div>';
-  if (fsel === 'all') {
+  h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">3 · Day by day</h3><select id="fsel"><optgroup label="Raw materials"><option value="all"' + (fsel === 'all' ? ' selected' : '') + '>All raw materials</option>' + act.map(function (r) { return '<option value="' + r.id + '"' + (fsel === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</optgroup>' + (PF && PF.ok ? '<optgroup label="Packaging materials"><option value="pkg:all"' + (fsel === 'pkg:all' ? ' selected' : '') + '>All packaging materials</option>' + PF.list.map(function (x) { return '<option value="pkg:' + esc(x.id) + '"' + (fsel === 'pkg:' + x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>' : '') + '</select></div>';
+  if (/^pkg:/.test(fsel)) { h += pkgDayHtml(PF, fsel.slice(4), dv) + '</div>'; }
+  else if (fsel === 'all') {
     var dl = act[0] ? act[0].daily.filter(function (x) { return x.date >= TODAY && x.date <= until; }) : [];
     h += '<p class="small muted" style="margin:6px 0 10px">Stock at the end of each day. Red = below zero, amber = below the safety level. Pick one material above for its chart.</p><div class="tablewrap" style="max-height:460px;overflow:auto"><table><thead><tr><th>Day</th>' + act.map(function (r) { return '<th class="n">' + esc(r.name) + '<br><small>' + r.unit + '</small></th>'; }).join('') + '</tr></thead><tbody>' +
       dl.map(function (x, i) { var w = new Date(x.date + 'T00:00:00Z').getUTCDay(); return '<tr><td>' + DAYS[w] + ' ' + U.nice(x.date) + '</td>' + act.map(function (r) { var v = r.daily.filter(function (y) { return y.date === x.date; })[0]; var c = v ? v.closing : 0; return '<td class="n" style="' + (c < 0 ? 'color:var(--red);font-weight:600' : c < r.safety ? 'color:var(--amber)' : '') + '">' + fmtN(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
@@ -529,6 +583,7 @@ after.forecast = function (fc) {
   document.querySelectorAll('[data-until]').forEach(function (b) { b.onclick = function () { S.until = b.dataset.until; render(); }; });
   document.querySelectorAll('[data-fm]').forEach(function (tr) { tr.onclick = function () { S.fmat = tr.dataset.fm; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
   $('#xl').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) importPlan(f, stage); }; /* cleared, so the same file can be chosen again */
+  document.querySelectorAll('[data-pk]').forEach(function (el) { el.onclick = function () { S.fmat = 'pkg:' + el.dataset.pk; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
   $('#fsel').onchange = function (e) { S.fmat = e.target.value; var y = window.scrollY; render(); window.scrollTo(0, y); };
   var sel = (S.fmat && S.fmat !== 'all') ? fc.results.filter(function (r) { return r.id === S.fmat; })[0] : null;
   if (sel && window.Chart && $('#fch')) {
@@ -827,10 +882,11 @@ after.history = function () {
 };
 
 /* ---------- routing & data ---------- */
-function go(v) { var SV = ['recipes', 'stock', 'alerts', 'history']; if (v !== 'material' && (SV.indexOf(v) >= 0) !== !!window.ATIC_MAT_SET) { location.href = 'materials.html' + (SV.indexOf(v) >= 0 ? '?set=1' : '') + '#' + v; return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
+function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, '') !== window.ATIC_MAT_MODE) { location.href = matUrl(v); return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
-<script src="js/materials-page.js?v=pe4"></script>
+<script src="js/materials-page.js?v=inv1"></script>
+<script src="js/packaging.js?v=inv1"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>
 <script src="js/prod-calc.js?v=202611291100"></script>

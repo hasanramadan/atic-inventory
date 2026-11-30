@@ -315,7 +315,7 @@
   function checkCard() { var cs = (P.counts || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); if (cs.length < 2) return 'Needs two counts.'; var K = checkPeriod(cs[cs.length - 2], cs[cs.length - 1]), R = K.rows.filter(function (r) { return r.u > 0 || Math.abs(r.gap) > 0; }); return rcHead('📊 Count check ' + nice(K.a.date) + ' → ' + nice(K.b.date), K.days + ' production days · ' + n(K.ctn) + ' cartons') + '<div class="rc-list">' + R.map(function (r) { var c = r.res === 'ok' ? 'ok' : r.res === 'near' ? 'warn' : r.res === 'in' || r.res === 'out' ? 'idle' : 'bad'; return rcRow(c, r.i.name, 'should be ' + n(r.est) + ' · counted ' + n(r.af), (r.gap > 0 ? '+' : '') + n(r.gap), c); }).join('') + '</div>'; }
   function recvCard() { var L = (P.receipts || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 8), E = P.orders || []; return rcHead('🚚 Deliveries', '') + '<div class="rc-list">' + (E.length ? E.map(function (o) { return rcRow('warn', item(o.item).name, n(o.left) + ' expected' + (o.supplier ? ' · ' + esc(o.supplier) : ''), o.due ? nice(o.due) : 'no date', o.due && o.due < TODAY ? 'bad' : ''); }).join('') : '<div class="rc-note">Nothing expected is entered yet.</div>') + L.map(function (r) { return rcRow('ok', item(r.item).name, '+' + n(r.qty) + ' · ' + esc(r.ref || ''), nice(r.date), 'ok'); }).join('') + '</div>'; }
   function dayUse(d1, d2, label) { var C = compute(), rs = C.rows.filter(function (x) { return x.a.date >= d1 && x.a.date <= d2 && x.u; }); if (!rs.length) return rcHead('📅 ' + label, '') + '<div class="rc-note">Nothing packed in the Line actuals for that day yet.</div>'; var tot = {}, ctn = 0; rs.forEach(function (x) { ctn += x.r.boxes; Object.keys(x.u).forEach(function (k) { tot[k] = (tot[k] || 0) + x.u[k]; }); }); return rcHead('📅 Packaging used · ' + label, n(ctn) + ' cartons · ' + rs.map(function (x) { return x.r.product + ' ' + x.r.size + ' (lot ' + (x.a.lot || '–') + ')'; }).join(', ')) + '<table class="rc-t"><tbody>' + Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).map(function (k) { return '<tr><td>' + esc(item(k).name) + '</td><td class="r"><b>' + n(tot[k]) + '</b></td></tr>'; }).join('') + '</tbody></table>'; }
-  window.ATIC_ASK = {
+  var PKG_ASK = {
     help: 'Ask me about packaging, for example:\n• What should I order?\n• How many green caps do we have?\n• GM 750 labels\n• Days left\n• What did lot 26330-1 use?\n• Packaging used yesterday\n• Count check\n• Deliveries expected',
     menu: function () { return [['🛒 What to order', 'x:order'], ['⏳ Days left', 'x:days'], ['📦 One item…', 'x:items'], ['📅 Used on the last production day', 'x:lastday'], ['📊 Last count check', 'x:check'], ['🚚 Deliveries', 'x:recv']]; },
     run: function (v) {
@@ -494,7 +494,8 @@
   }
   window.ATICPackaging = {
     start: async function () {
-      A = await ATIC.boot({ page: 'packaging', area: 'packaging', subs: [] }); if (!A) return;
+      window.ATIC_ASK = PKG_ASK;
+      A = await ATIC.boot({ page: 'packaging', area: 'inventory', subs: TABS.map(function (t) { return { id: t[0], label: t[1] }; }) }); if (!A) return;
       await load();
       if (!P) { $('#main').innerHTML = '<div class="panel"><h2>Packaging is not set up yet</h2><p class="muted">The packaging data has not been loaded.</p></div>'; return; }
       var h0 = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h0; })) S.tab = h0;
@@ -502,6 +503,8 @@
       buildRaw(); render(); registerIO();
       A.sb.channel('pkg-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'app_docs', filter: 'name=eq.packaging' }, async function () { await load(); buildRaw(); render(); }).subscribe();
     },
-    _compute: function () { return compute(); }, _rows: function () { return stockRows(compute()); }
+    _compute: function () { return compute(); }, _rows: function () { return stockRows(compute()); },
+    /* for the Factory plan: stock now, per-carton recipes and expected deliveries, without opening this page */
+    forecastData: async function (sb) { if (!A) A = { sb: sb, canWrite: false }; await load(); if (!P) return null; var C = compute(); return { items: P.items, recipes: P.recipes, orders: (P.orders || []).filter(function (o) { return (o.left || 0) > 0; }), lead: P.lead || {}, rows: stockRows(C), count: C.count }; }
   };
 })();

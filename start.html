@@ -58,17 +58,18 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=202611291800"></script>
+<script src="js/shell.js?v=inv1"></script>
 <script src="js/backup.js?v=202611291100" defer></script>
 <script>
 (async function () {
   var A = await ATIC.boot({ page: 'start', area: 'start' }); if (!A) return;
-  var p = A.profile, all = ATIC.areasOf(p), inLab = /[?&]in=lab\b/.test(location.search);
+  var p = A.profile, all = ATIC.areasOf(p), inLab = /[?&]in=lab\b/.test(location.search), inInv = /[?&]in=inv\b/.test(location.search);
   var hasLab = all.indexOf('lab') >= 0, hasRes = all.indexOf('research') >= 0;
   /* Research sits inside the Lab: outside, the Lab door opens a second choice (Lab testing & results / Research) */
   var outside = all.filter(function (k) { return !(k === 'research' && hasLab); });
-  var areas = inLab ? ['labtests', 'research'].filter(function (k) { return k === 'labtests' ? hasLab : hasRes; }) : outside;
-  if (!inLab && outside.length < 2) { location.replace(outside[0] === 'lab' && hasRes ? 'start.html?in=lab' : ATIC.areaHome(p)); return; }
+  var areas = inInv ? (all.indexOf('inventory') >= 0 ? ['rawmat', 'packaging'] : []) : inLab ? ['labtests', 'research'].filter(function (k) { return k === 'labtests' ? hasLab : hasRes; }) : outside;
+  if (inInv && !areas.length) { location.replace(ATIC.areaHome(p)); return; }
+  if (!inLab && !inInv && outside.length < 2) { location.replace(outside[0] === 'lab' && hasRes ? 'start.html?in=lab' : ATIC.areaHome(p)); return; }
   if (inLab && areas.length < 2) { location.replace(areas[0] === 'research' ? 'research.html' : 'lab.html'); return; }
   var SCENE = {
     production: '<div class="belt"><div class="rail"></div>' + [0, 1, 2, 3].map(function (i) { return '<div class="b" style="animation-delay:-' + i + 's"></div>'; }).join('') + '</div>',
@@ -78,20 +79,22 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
     preparation: '<div class="tank"><svg viewBox="0 0 170 170"><ellipse cx="85" cy="38" rx="55" ry="14" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.6)" stroke-width="3"/><path d="M30 38v96c0 8 25 16 55 16s55-8 55-16V38" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.6)" stroke-width="3"/><path class="wave" d="M33 88c18 8 34-6 52 0s34 8 52 0v44c0 7-24 14-52 14s-52-7-52-14z" fill="#c2385a" opacity=".85"/><line x1="85" y1="10" x2="85" y2="105" stroke="#d4a017" stroke-width="4"/><g class="mix"><rect x="60" y="102" width="50" height="6" rx="3" fill="#d4a017"/></g></svg></div>'
   };
   var INFO = {
-    production: { c: '#2f9e6c', h: 'Production', p: 'Today, the Line Planner, raw materials and the team.', tag: 'Open', href: ATIC.firstPage(p) || 'materials.html' },
+    production: { c: '#2f9e6c', h: 'Production', p: 'Today, the factory plan, forecasting (Line Planner, Supply Planner, results) and the team.', tag: 'Open', href: ATIC.firstPage(p) || 'materials.html' },
     lab: { c: '#4fb3e8', h: 'Lab', p: 'Lab testing and results, and Research.', tag: 'Open', href: hasRes ? 'start.html?in=lab' : 'lab.html' },
     labtests: { c: '#4fb3e8', h: 'Lab testing & results', p: 'Quality control: product chemistry and micro, water, swabs, raw materials, with limits, sign-off and a live view for the lab manager.', tag: 'Open', href: 'lab.html' },
     research: { c: '#9b7be8', h: 'Research', p: 'Trials and experiments: formulas, tests you build, solutions, results, comparisons and reports.', tag: 'Open', href: 'research.html' },
-    packaging: { c: '#e8955b', h: 'Packaging materials', p: 'Bottles, caps, labels, cartons and filters: stock in the inventory next to raw materials, used per production.', tag: 'Under testing', href: 'packaging.html' },
+    inventory: { c: '#e8955b', h: 'Inventory', p: 'Raw materials and packaging materials: counts, stock, daily consumption, orders and receiving.', tag: 'Open', href: 'start.html?in=inv' },
+    rawmat: { c: '#2f9e6c', h: 'Raw materials', p: 'Overview, the inventory counts, daily consumption, orders and receiving.', tag: 'Open', href: 'materials.html#overview' },
+    packaging: { c: '#e8955b', h: 'Packaging materials', p: 'Bottles, caps, labels, cartons, partitions and film: stock, use per lot, received and breakage.', tag: 'Under testing', href: 'packaging.html' },
     finished: { c: '#5b8de8', h: 'Finished goods & destinations', p: 'What we have in the warehouse, by lot: what has a destination and what is free, and loads filled until the container is full.', tag: 'Under testing', href: 'finished.html' },
     preparation: { c: '#d4a017', h: 'Preparation', p: 'Products, sizes and batches per section → the raw materials to prepare, with the lot number.', tag: 'Open', href: 'prep.html' }
   };
   document.getElementById('hello').textContent = 'Welcome, ' + String(p.full_name || p.username).split(' ')[0];
   document.getElementById('who').textContent = (p.full_name || p.username) + (p.is_owner ? ' · Creator' : '');
   document.getElementById('out').onclick = ATIC.signOut;
-  SCENE.labtests = SCENE.lab;
+  SCENE.labtests = SCENE.lab; SCENE.inventory = SCENE.packaging; SCENE.rawmat = SCENE.preparation;
   SCENE.finished = '<div class="tank"><svg viewBox="0 0 170 170"><rect x="22" y="70" width="126" height="56" rx="6" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.65)" stroke-width="3"/>' + [0, 1, 2, 3].map(function (i) { return '<rect x="' + (30 + i * 29) + '" y="78" width="24" height="40" rx="3" fill="#5b8de8" opacity="' + (i < 3 ? .85 : .35) + '"/>'; }).join('') + '<circle cx="45" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><circle cx="125" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><g class="wave"><path d="M60 40h50l-25 22z" fill="#d4a017"/></g></svg></div>';
-  if (inLab) { var sm = document.querySelector('.st-top small'); if (sm) sm.textContent = 'Lab: choose'; if (outside.length > 1) { var bk = document.createElement('a'); bk.href = 'start.html'; bk.textContent = '← All areas'; bk.style.cssText = 'color:inherit;opacity:.8;margin-right:14px;text-decoration:none'; var me = document.querySelector('.st-top .me'); me.insertBefore(bk, me.firstChild); } }
+  if (inLab || inInv) { var sm = document.querySelector('.st-top small'); if (sm) sm.textContent = inInv ? 'Inventory: choose' : 'Lab: choose'; if (outside.length > 1) { var bk = document.createElement('a'); bk.href = 'start.html'; bk.textContent = '← All areas'; bk.style.cssText = 'color:inherit;opacity:.8;margin-right:14px;text-decoration:none'; var me = document.querySelector('.st-top .me'); me.insertBefore(bk, me.firstChild); } }
   if (ATIC.allowed(p, 'admin')) { var ad = document.createElement('a'); ad.href = 'admin.html'; ad.textContent = 'Admin'; ad.style.cssText = 'color:inherit;opacity:.8;margin-left:10px;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px'; document.querySelector('.st-top .me').appendChild(ad); }
   var stage = document.getElementById('stage');
   stage.innerHTML = areas.map(function (k) { var x = INFO[k]; return '<button class="door" data-href="' + x.href + '" style="--c:' + x.c + '" aria-label="' + x.h + (x.tag === 'Coming soon' ? ' (coming soon)' : '') + '"><span class="glow"></span><span class="face"></span><span class="scene">' + SCENE[k] + '</span><span class="txt"><span class="tag' + (x.tag === 'Coming soon' || x.tag === 'Under testing' ? ' soon' : '') + '">' + x.tag + '</span><h2>' + x.h + '</h2><p>' + x.p + '</p><span class="go">Enter →</span></span></button>'; }).join('');
