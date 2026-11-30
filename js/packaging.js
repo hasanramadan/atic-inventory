@@ -144,6 +144,7 @@
     });
   }
   function peTxt(a, r) {
+    if (r && r.pe && r.pe.length) return ' · <span class="pe">' + r.pe.map(function (q) { return 'P ' + (q.p ? nice(q.p) : '?') + ' · E ' + (q.e ? nice(q.e) : '?') + (r.pe.length > 1 && q.ctn ? ' (' + n(q.ctn) + ' ctn)' : ''); }).join(' + ') + '</span>';
     var t = a.notes || '', re = /P\s*(\d{1,2})\/(\d{1,2})\/(\d{4})[,;]?\s*E\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/g, m, out = [];
     while ((m = re.exec(t))) out.push('P ' + m[1] + '/' + m[2] + '/' + m[3] + ' · E ' + m[4] + '/' + m[5] + '/' + m[6]);
     if (!out.length) { var ld = ((LD.byActual || {})[a.id] || []).filter(function (x) { return x.product === r.product && x.size === r.size; })[0]; if (ld) ld.pe.forEach(function (q) { out.push('P ' + (q.p ? nice(q.p) : '?') + ' · E ' + (q.e ? nice(q.e) : '?')); }); }

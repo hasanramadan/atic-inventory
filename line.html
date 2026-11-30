@@ -754,7 +754,24 @@ function aRunRow(r, k) {
     <td><input type="number" aria-label="Run ${k + 1} boxes" data-k="${k}" data-f="boxes" min="0" step="1" inputmode="numeric" value="${esc(r.boxes ?? '')}"></td>
     <td><input type="number" aria-label="Run ${k + 1} filling minutes" data-k="${k}" data-f="fillMin" min="0" step="1" inputmode="numeric" value="${esc(r.fillMin ?? '')}" placeholder="optional"></td>
     <td><input type="number" aria-label="Run ${k + 1} changeover minutes before this run" data-k="${k}" data-f="changeoverMin" min="0" step="1" inputmode="numeric" value="${esc(r.changeoverMin ?? '')}" placeholder="${k === 0 ? 'if any' : ''}"></td>
-    <td>${n > 1 ? `<button type="button" class="linkbtn" data-act="rm" data-k="${k}">Remove</button>` : ''}</td></tr>`;
+    <td>${n > 1 ? `<button type="button" class="linkbtn" data-act="rm" data-k="${k}">Remove</button>` : ''}</td></tr>${r.prepOnly ? '' : peRow(r, k)}`;
+}
+/* P (production) and E (expiry) of each run: separate from the lot and the filling date. One run can carry two P/E (e.g. 446 ctn old date + 810 new date). */
+function planPE(date, sec, r) {
+  const L = (((FPLAN && FPLAN.pe) || {})[date] || {})[sec === 'S1' ? 'SEC-1' : 'SEC-2'] || [];
+  const m = L.filter(x => x.product === r.product && (!x.size || x.size === r.size));
+  return (m.length ? m : L.filter(x => x.product === r.product)).map(x => ({ p: x.p || '', e: x.e || '', ctn: null }));
+}
+function peRow(r, k) {
+  if (!r.pe || !r.pe.length) r.pe = [{ p: '', e: '', ctn: null }];
+  const two = r.pe.length > 1, miss = r.pe.some(x => !x.p || !x.e);
+  return `<tr class="perow" data-k="${k}"><td></td><td colspan="10" style="padding:2px 6px 10px"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px">
+    <b style="color:${miss ? '#b42318' : 'inherit'}">P / E${r.peFrom ? ` <span class="note" style="font-weight:400">(${r.peFrom})</span>` : ''}</b>
+    ${r.pe.map((x, j) => `<span style="display:inline-flex;gap:6px;align-items:center;background:#f4f7fb;border:1px solid #dde4ee;border-radius:10px;padding:4px 8px">
+      <label>P <input type="date" data-k="${k}" data-j="${j}" data-pe="p" value="${esc(x.p || '')}" aria-label="Run ${k + 1} production date"></label>
+      <label>E <input type="date" data-k="${k}" data-j="${j}" data-pe="e" value="${esc(x.e || '')}" aria-label="Run ${k + 1} expiry date"></label>
+      ${two ? `<label><input type="number" min="0" step="1" data-k="${k}" data-j="${j}" data-pe="ctn" value="${esc(x.ctn ?? '')}" placeholder="cartons" style="width:84px"> ctn</label><button type="button" class="linkbtn" data-perm="${j}" data-k="${k}">✕</button>` : ''}</span>`).join('')}
+    <button type="button" class="linkbtn" data-peadd="${k}">+ another P/E in this run</button></div></td></tr>`;
 }
 function aRender() {
   $('a_runs').innerHTML = A.runs.map(aRunRow).join('');
@@ -779,7 +796,7 @@ function aFill(key) {
     src = `Editing the actual saved ${new Date(a.savedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}.`;
     const prev = a.prevProduct ? { product: a.prevProduct, size: a.prevSize } : null;
     prodSel('a_pprod', prev ? prev.product : '', true); sizeSel('a_psize', prev ? prev.product : '', prev ? prev.size : '');
-    A.runs = ENGINE.actualRuns(a).map(r => ({ ...r }));
+    A.runs = ENGINE.actualRuns(a).map((r, i) => { const pe = ((a.runs || [])[i] || {}).pe; const pl = pe && pe.length ? null : planPE(date, sec, r); return { ...r, pe: pe && pe.length ? pe.map(x => ({ ...x })) : pl, peFrom: pe && pe.length ? '' : (pl && pl.length ? 'from the factory plan' : '') }; });
     set('a_work', a.workMin ?? 600); set('a_fill', a.fillMin); set('a_stop', a.stopMin); set('a_last', a.lastBox);
     set('a_start', a.startMin); set('a_prep', a.prepMin); set('a_rc', a.cleanRoutineMin); set('a_deep', a.cleanDeepMin); set('a_reasons', a.reasons); set('a_notes', a.notes);
     $('a_norun').checked = !!a.noRun; $('a_excl').checked = !!a.excludeFromLearning;
@@ -803,7 +820,7 @@ function aFill(key) {
     }
     // opening balances default to yesterday's saved closing balance
     runs.forEach((r, j) => { if (r.opening == null && !runs.slice(0, j).some(q => q.product === r.product)) { const c = savedClosing(sec, date, r.product); r.opening = c && !c.none ? c.value : 0; } });
-    A.runs = runs.map(r => ({ ...r, closing: null, boxes: null, fillMin: null, changeoverMin: null }));
+    A.runs = runs.map(r => { const pl = planPE(date, sec, r); return { ...r, closing: null, boxes: null, fillMin: null, changeoverMin: null, pe: pl, peFrom: pl.length ? 'from the factory plan' : '' }; });
     prodSel('a_pprod', prev ? prev.product : '', true); sizeSel('a_psize', prev ? prev.product : '', prev ? prev.size : '');
     ['a_fill', 'a_stop', 'a_last', 'a_start', 'a_prep', 'a_rc', 'a_deep', 'a_reasons', 'a_notes'].forEach(id => set(id, ''));
     set('a_work', 600); delete $('a_stop').dataset.touched; $('a_norun').checked = false; $('a_excl').checked = false;
@@ -835,14 +852,14 @@ function initActualForm() {
   $('a_date').onchange = reload; $('a_sec').onchange = reload;
   $('a_pprod').onchange = () => { const p = $('a_pprod').value; $('a_psize').innerHTML = p ? opts(sizeList(p), P0.sizes[p][0]) : '<option value="">–</option>'; };
   const rows = $('a_runs');
-  rows.addEventListener('input', e => { const el = e.target, k = +el.dataset.k, f = el.dataset.f; if (!f || !A.runs[k] || f === 'prepOnly') return; if (f !== 'product' && f !== 'size') { A.runs[k][f] = el.value === '' ? null : +el.value; aTotals(); } });
+  rows.addEventListener('input', e => { const el = e.target; if (el.dataset.pe) { const r = A.runs[+el.dataset.k], x = r && r.pe && r.pe[+el.dataset.j]; if (x) { x[el.dataset.pe] = el.dataset.pe === 'ctn' ? (el.value === '' ? null : +el.value) : el.value; r.peFrom = ''; } return; } const k = +el.dataset.k, f = el.dataset.f; if (!f || !A.runs[k] || f === 'prepOnly') return; if (f !== 'product' && f !== 'size') { A.runs[k][f] = el.value === '' ? null : +el.value; aTotals(); } });
   rows.addEventListener('change', e => {
     const el = e.target, k = +el.dataset.k, f = el.dataset.f; const r = A.runs[k]; if (!r) return;
-    if (f === 'product') { r.product = el.value; if (!P0.sizes[r.product].includes(r.size)) r.size = P0.sizes[r.product][0]; const c = savedClosing($('a_sec').value, $('a_date').value, r.product); if (!A.runs.slice(0, k).some(q => q.product === r.product)) r.opening = c && !c.none ? c.value : 0; aRender(); }
-    else if (f === 'size') r.size = el.value;
+    if (f === 'product') { r.product = el.value; if (!P0.sizes[r.product].includes(r.size)) r.size = P0.sizes[r.product][0]; r.pe = planPE($('a_date').value, $('a_sec').value, r); r.peFrom = r.pe.length ? 'from the factory plan' : ''; const c = savedClosing($('a_sec').value, $('a_date').value, r.product); if (!A.runs.slice(0, k).some(q => q.product === r.product)) r.opening = c && !c.none ? c.value : 0; aRender(); }
+    else if (f === 'size') { r.size = el.value; if (!r.pe || !r.pe.some(x => x.p || x.e) || r.peFrom) { r.pe = planPE($('a_date').value, $('a_sec').value, r); r.peFrom = r.pe.length ? 'from the factory plan' : ''; aRender(); } }
     else if (f === 'prepOnly') { r.prepOnly = el.checked; if (el.checked) { r.boxes = null; r.fillMin = null; r.changeoverMin = null; if (r.closing == null && r.opening != null && r.batches != null) r.closing = Math.round((num(r.opening) + num(r.batches)) * 100) / 100; } aRender(); }
   });
-  rows.addEventListener('click', e => { const b = e.target.closest('[data-act=rm]'); if (!b) return; A.runs.splice(+b.dataset.k, 1); aRender(); });
+  rows.addEventListener('click', e => { const pa = e.target.closest('[data-peadd]'), pr = e.target.closest('[data-perm]'); if (pa) { const r = A.runs[+pa.dataset.peadd]; r.pe = r.pe || []; if (r.pe.length === 1 && r.pe[0].ctn == null && num(r.boxes) != null) r.pe[0].ctn = num(r.boxes); r.pe.push({ p: '', e: '', ctn: null }); aRender(); return; } if (pr) { const r = A.runs[+pr.dataset.k]; r.pe.splice(+pr.dataset.perm, 1); if (r.pe.length === 1) r.pe[0].ctn = null; aRender(); return; } const b = e.target.closest('[data-act=rm]'); if (!b) return; A.runs.splice(+b.dataset.k, 1); aRender(); });
   $('a_addrun').onclick = () => { if (A.runs.length >= 6) return; const l = A.runs[A.runs.length - 1]; const other = P0.sizes[l.product].find(z => z !== l.size); A.runs.push({ product: l.product, size: other || l.size, batches: 0, opening: null, closing: null, boxes: null, fillMin: null, changeoverMin: null }); aRender(); };
   const autoStop = () => { const w = +$('a_work').value, f = +$('a_fill').value; if (w > 0 && f > 0 && !$('a_stop').dataset.touched) $('a_stop').value = Math.max(0, w - f); };
   $('a_fill').oninput = autoStop; $('a_work').oninput = autoStop;
@@ -857,7 +874,7 @@ async function saveActual() {
   const date = $('a_date').value, sec = $('a_sec').value;
   if (isFriday(date)) { msg.className = 'msg err'; msg.textContent = `${nice(date)} is a Friday, the day off. Nothing was saved. If the sheet is dated Friday, it belongs to Thursday or Saturday: pick that date.`; return; }
   const noRun = $('a_norun').checked || A.runs.every(r => r.prepOnly);
-  const runs = A.runs.map(r => { const po = noRun || !!r.prepOnly; return { product: r.product, size: r.size, batches: num(r.batches), opening: num(r.opening), closing: num(r.closing), boxes: po ? 0 : num(r.boxes), fillMin: po ? 0 : num(r.fillMin), changeoverMin: po ? null : num(r.changeoverMin), ...(po && !noRun ? { prepOnly: true } : {}) }; });
+  const runs = A.runs.map(r => { const po = noRun || !!r.prepOnly; return { product: r.product, size: r.size, batches: num(r.batches), opening: num(r.opening), closing: num(r.closing), boxes: po ? 0 : num(r.boxes), fillMin: po ? 0 : num(r.fillMin), changeoverMin: po ? null : num(r.changeoverMin), ...(po && !noRun ? { prepOnly: true } : {}), ...(!po && r.pe && r.pe.some(x => x.p || x.e) ? { pe: r.pe.filter(x => x.p || x.e).map((x, j, all) => ({ p: x.p || null, e: x.e || null, ctn: all.length > 1 ? num(x.ctn) : (num(r.boxes) ?? null) })) } : {}) }; });
   const errs = [];
   if (noRun) {
     if (!date) errs.push('a date');
@@ -1667,7 +1684,7 @@ $('a_docx').onchange = async e => {
 };
 function wordFill(d) {
   $('a_date').value = d.date; $('a_sec').value = d.sec; aFill(d.date + '_' + d.sec);
-  A.runs = d.runs.map(r => ({ product: r.product, size: r.size || (P0.sizes[r.product] || [])[0], batches: r.batches, opening: r.opening, closing: r.closing, boxes: r.boxes, fillMin: d.runs.length > 1 ? r.fillMin : null, changeoverMin: r.changeoverMin }));
+  A.runs = d.runs.map(r => ({ product: r.product, size: r.size || (P0.sizes[r.product] || [])[0], batches: r.batches, opening: r.opening, closing: r.closing, boxes: r.boxes, fillMin: d.runs.length > 1 ? r.fillMin : null, changeoverMin: r.changeoverMin, pe: r.pe && r.pe.length ? r.pe : planPE(d.date || $('a_date').value, d.sec || $('a_sec').value, r), peFrom: r.pe && r.pe.length ? 'from the report' : 'from the factory plan' }));
   const set = (id, v) => { $(id).value = v ?? ''; };
   $('a_norun').checked = false; aNoRun();
   set('a_work', d.workMin ?? 600); set('a_fill', d.fillMin); set('a_stop', d.stopMin); if (d.stopMin != null) $('a_stop').dataset.touched = '1';

@@ -51,6 +51,7 @@
   }
   /* P and E of a run: the Line report first (it can have two P/E with cartons), then the saved lot dates */
   function peOf(a, r) {
+    if (r && r.pe && r.pe.length) return r.pe.map(function (q) { return { p: q.p, e: q.e, ctn: r.pe.length > 1 ? q.ctn : (q.ctn || r.boxes) }; });
     var t = a.notes || '', re = /P\s*(\d{1,2})\/(\d{1,2})\/(\d{4})[,;]?\s*E\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/g, m, out = [];
     var iso = function (d, mo, y) { return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2); };
     while ((m = re.exec(t))) { var af = t.slice(m.index + m[0].length, m.index + m[0].length + 40), bf = t.slice(Math.max(0, m.index - 40), m.index), c = (af.match(/^\)?:?\s*([\d,]+)\s*cartons/) || bf.match(/([\d,]+)\s*cartons\s*\(?$/) || [])[1]; out.push({ p: iso(m[1], m[2], m[3]), e: iso(m[4], m[5], m[6]), ctn: c ? +c.replace(/,/g, '') : null }); }

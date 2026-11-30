@@ -353,7 +353,7 @@ function horizonDate() { if (S.until) return S.until; var pl = S.saved.plan || {
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
   var h = head('Production forecast', 'Say what you will produce and until when. The app turns it into batches and shows every material day by day.',
-    '<label class="btn" for="xl" style="display:inline-flex">Import factory plan (CSV)</label><input type="file" id="xl" accept=".csv" hidden>');
+    '<label class="btn" for="xl" style="display:inline-flex">Import factory plan (Excel)</label><input type="file" id="xl" accept=".xlsx,.xls,.csv" hidden>');
   h += accessNote(); h += lastSaved('plan');
   if (S.saved.plan && S.saved.plan.unsaved) h += '<div class="banner demo"><b>Not saved yet.</b> Check the runs below, then press Save plan so everyone sees them.</div>';
   // 1. runs
@@ -393,6 +393,13 @@ function vForecast(fc) {
     '<button class="btn" id="swGo">Switch</button></div>' +
     '<p class="small muted" style="margin:6px 0 0">The run on that line stops there and the new product takes over until the old run\'s end date. With a target the new product runs until its cartons are done, then the next run starts.</p>';
   h += '</div>';
+  // P and E from the factory plan
+  (function () {
+    var pe = (S.saved.plan && S.saved.plan.pe) || {}, ds = Object.keys(pe).filter(function (d) { return d >= U.addDays(TODAY, -7); }).sort().slice(0, 40);
+    if (!ds.length) { h += '<div class="panel"><h3 style="font-size:17px;margin-bottom:4px">P and E from the factory plan</h3><p class="small muted" style="margin:0">Import the factory manager\'s Excel (Import factory plan) to bring the production (P) and expiry (E) date of every day. The Line Planner then fills them in by itself when an actual is entered.</p></div>'; return; }
+    h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px;margin-bottom:4px">P and E from the factory plan</h3><span class="small muted">The day is the filling date. P and E are what is printed on the product, and can be older than the filling date.</span></div><div class="tablewrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>Filling day</th><th>Line</th><th>Product</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th>Destination</th><th>Remarks</th></tr></thead><tbody>' +
+      ds.map(function (d) { return ['SEC-1', 'SEC-2'].map(function (sc) { return ((pe[d] || {})[sc] || []).map(function (x) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<tr' + (d === TODAY ? ' style="background:#fff8e6"' : '') + '><td>' + DAYS[w] + ' ' + U.nice(d) + '</td><td>' + LINES[sc] + '</td><td><span class="pc pc-' + x.product + '">' + x.product + '</span> ' + esc(x.size || '') + '</td><td><b>' + (x.p ? U.nice(x.p) + ' ' + x.p.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td><b>' + (x.e ? U.nice(x.e) + ' ' + x.e.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td class="n">' + (x.qty ? fmtN(x.qty) : '<span class="small muted">' + esc(x.qtyText || '') + '</span>') + '</td><td>' + esc(x.dest || '') + '</td><td class="small">' + esc(x.note || '') + '</td></tr>'; }).join(''); }).join(''); }).join('') + '</tbody></table></div></div>';
+  })();
   // changeovers
   if (dv.changeovers.length) {
     var spl = (S.saved.plan && S.saved.plan.split) || {};
@@ -450,11 +457,11 @@ after.forecast = function (fc) {
   var runs = planRuns();
   function savePlan(rs, source) {
     var sp = (S.saved.plan && S.saved.plan.split) || {}, dv = deriveDays(rs, sp);
-    var doc = { runs: rs, split: sp, lineDays: dv.lineDays, recipeOf: dv.recipeOf, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source || (S.saved.plan && S.saved.plan.source) || 'Entered in app', updatedAt: new Date().toISOString() };
-    if (!rs.length) doc = { runs: [], days: {}, weeks: [], updatedAt: doc.updatedAt };
+    var doc = { runs: rs, split: sp, pe: (S.saved.plan && S.saved.plan.pe) || {}, lineDays: dv.lineDays, recipeOf: dv.recipeOf, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source || (S.saved.plan && S.saved.plan.source) || 'Entered in app', updatedAt: new Date().toISOString() };
+    if (!rs.length) doc = { runs: [], pe: doc.pe, days: {}, weeks: [], updatedAt: doc.updatedAt };
     return saveDoc('plan', doc);
   }
-  function stage(rs, source, sp) { sp = sp || (S.saved.plan && S.saved.plan.split) || {}; var dv = deriveDays(rs, sp); S.saved.plan = { runs: rs, split: sp, lineDays: dv.lineDays, recipeOf: dv.recipeOf, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source, updatedAt: new Date().toISOString(), unsaved: true }; var y = window.scrollY; render(); window.scrollTo(0, y); }
+  function stage(rs, source, sp, pe) { sp = sp || (S.saved.plan && S.saved.plan.split) || {}; pe = pe || (S.saved.plan && S.saved.plan.pe) || {}; var dv = deriveDays(rs, sp); S.saved.plan = { runs: rs, split: sp, pe: pe, lineDays: dv.lineDays, recipeOf: dv.recipeOf, days: dv.days, from: dv.from, to: dv.to, weeks: [], source: source, updatedAt: new Date().toISOString(), unsaved: true }; var y = window.scrollY; render(); window.scrollTo(0, y); }
   var src0 = function () { return (S.saved.plan && S.saved.plan.source) || 'Entered in app'; };
   $('#rP').onchange = function () { $('#rZ').innerHTML = (SIZES[this.value] || []).map(function (z) { return '<option>' + z + '</option>'; }).join(''); var rl = recipeList(this.value); $('#rR').innerHTML = rl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join(''); $('#rR').hidden = rl.length < 2; };
   document.querySelectorAll('.ctn').forEach(function (el) { el.onchange = function () { var v = Math.round(Number(el.value) || 0); runs[+el.dataset.ri].cartons = v > 0 ? v : null; stage(runs, src0()); toast(v > 0 ? 'Cartons set: the batches follow. Press Save plan to keep it.' : 'Cartons cleared.'); }; });
@@ -541,48 +548,102 @@ function prodCode(s) {
   if (/^\s*GM|GRENADINE/.test(s)) return 'GM'; if (/^\s*RW|ROSE/.test(s)) return 'RW'; if (/^\s*BW|BLOSSOM/.test(s)) return 'BW';
   if (/^\s*LS|LEMON/.test(s)) return 'LS'; if (/^\s*WV|VINEGAR/.test(s)) return 'WV'; return null;
 }
+/* Factory plan (the factory manager's Excel, one sheet per month, Line 1 and Line 2 side by side).
+   Finds the columns by their titles (Day, Item, Qty, P date, E date, destination), so moved columns still work.
+   The day on the left is the filling date; P and E are the production and expiry printed on the product. */
+function sizeOf(item, code) {
+  var m = String(item || '').match(/(\d+(?:\.\d+)?)\s*(ml|l)?\b/i); if (!m) return (SIZES[code] || [])[0] || '';
+  var v = +m[1], u = (m[2] || (v < 10 ? 'L' : 'ml')).toLowerCase();
+  if (u === 'ml' && v >= 1000) { v = v / 1000; u = 'l'; }
+  return u === 'l' ? (String(v) + 'L') : (v + 'ml');
+}
+function xlDay(v) { /* Excel serial -> yyyy-mm-dd (no time zone shift) */ var d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+function isoOk(y, m, d) { if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null; var t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 ? t.toISOString().slice(0, 10) : null; }
+/* every way a date cell can be read: Excel often turns 2/11/2026 (2 Nov) into 11 Feb, so both orders are kept and the closest one wins */
+function dateCands(v) {
+  var out = [];
+  if (typeof v === 'number' && v > 20000 && v < 80000) { var iso = xlDay(v), y = +iso.slice(0, 4), m = +iso.slice(5, 7), d = +iso.slice(8, 10); out.push(iso); var sw = isoOk(y, d, m); if (sw && sw !== iso) out.push(sw); }
+  else { var t = String(v || '').trim(), a;
+    if ((a = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) { [isoOk(+a[1], +a[2], +a[3]), isoOk(+a[1], +a[3], +a[2])].forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); }
+    else if ((a = t.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})/))) { var yy = +a[3] < 100 ? 2000 + +a[3] : +a[3]; [isoOk(yy, +a[2], +a[1]), isoOk(yy, +a[1], +a[2])].forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); }
+  }
+  return out;
+}
+function pickP(v, fill) { var c = dateCands(v); if (!c.length) return null; c.sort(function (a, b) { var da = U.diffDays(a, fill), db = U.diffDays(b, fill); var pa = Math.abs(da) + (da < -3 ? 1000 : 0), pb = Math.abs(db) + (db < -3 ? 1000 : 0); return pa - pb; }); return c[0]; }
+function pickE(v, p) {
+  var c = dateCands(v); if (!c.length) return null; if (!p) return c[0];
+  var targets = [12, 18, 24, 36].map(function (mo) { var d = new Date(p + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + mo); return d.toISOString().slice(0, 10); });
+  var dist = function (x) { return Math.min.apply(null, targets.map(function (t) { return Math.abs(U.diffDays(x, t)); })); };
+  c.sort(function (a, b) { return dist(a) - dist(b); }); return c[0];
+}
+function readPlanBook(wb) {
+  var pe = {}, hit = {}, from = U.addDays(TODAY, -60), y0 = Number(TODAY.slice(0, 4)), days = 0;
+  wb.SheetNames.forEach(function (sn) {
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' });
+    var ym = sn.match(/(20\d\d)|\b(\d\d)\s*$/), MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    var mon = MON.indexOf((sn.toLowerCase().match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/) || [])[1]) + 1;
+    var hr = -1, blocks = [];
+    for (var i = 0; i < Math.min(rows.length, 8) && hr < 0; i++) {
+      var r = rows[i].map(function (c) { return String(c).trim().toLowerCase(); });
+      r.forEach(function (c, k) { if (c === 'day') { var b = { day: k }; for (var q = k + 1; q < r.length && r[q] !== 'day'; q++) { var t = r[q]; if (b.item == null && /^item/.test(t)) b.item = q; else if (b.qty == null && /^qty/.test(t)) b.qty = q; else if (b.p == null && /^p\s*date|^production/.test(t)) b.p = q; else if (b.e == null && /^e\s*date|^expir/.test(t)) b.e = q; else if (b.dest == null && /^destin/.test(t)) b.dest = q; else if (b.rem == null && /^remark/.test(t)) b.rem = q; } if (b.item != null && b.p != null) blocks.push(b); } });
+      if (blocks.length) hr = i;
+    }
+    if (hr < 0) return;
+    function parse(year) {
+    var recs = [];
+    blocks.slice(0, 2).forEach(function (b, li) {
+      var sec = li === 0 ? 'SEC-1' : 'SEC-2', cur = null;
+      for (var i = hr + 1; i < rows.length; i++) {
+        var r = rows[i], dc = String(r[b.day] || ''), mm = dc.match(/(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?\s+(\d{1,2})\s*\/\s*(\d{1,2})/i);
+        if (mm) cur = isoOk(year, +mm[3], +mm[2]);
+        var code = prodCode(r[b.item]); if (!cur || !code) continue;
+        var size = sizeOf(r[b.item], code), q = r[b.qty], qn = typeof q === 'number' ? q : (String(q).match(/=\s*(\d[\d,]*)/) ? +String(q).match(/=\s*(\d[\d,]*)/)[1].replace(/,/g, '') : null);
+        var P = b.p != null ? pickP(r[b.p], cur) : null, E = b.e != null ? pickE(r[b.e], P) : null;
+        if (mon && +cur.slice(5, 7) !== mon) continue; /* rows spilling into the next month belong to that month's sheet */
+        recs.push({ d: cur, sec: sec, x: { product: code, size: size, p: P, e: E, qty: qn, qtyText: typeof q === 'number' ? '' : String(q || '').trim(), dest: String(r[b.dest] || '').trim(), note: String(b.rem != null ? r[b.rem] || '' : '').trim() } });
+      }
+    });
+    return recs;
+    }
+    /* a sheet without a year in its name: the year whose P dates sit right before the filling days */
+    var recs;
+    if (ym) recs = parse(ym[1] ? +ym[1] : 2000 + +ym[2]);
+    else { var best = null; [y0, y0 - 1].forEach(function (yy) { var rc = parse(yy), sc = rc.filter(function (z) { var g = z.x.p ? U.diffDays(z.x.p, z.d) : -999; return g >= -3 && g <= 60; }).length; if (!best || sc > best.sc) best = { sc: sc, rc: rc }; }); recs = best.rc; }
+    recs.forEach(function (z) {
+      var cur = z.d, sec = z.sec, x = z.x;
+      if (cur >= from) { var L = ((pe[cur] = pe[cur] || {})[sec] = pe[cur][sec] || []), sig = JSON.stringify(x); if (!L.some(function (y) { return JSON.stringify(y) === sig; })) { L.push(x); days++; } }
+      if (cur >= TODAY && cur <= U.addDays(TODAY, 60)) hit[x.product + '|' + x.size + '|' + sec + '|' + cur] = 1;
+    });
+  });
+  return { pe: pe, hit: hit, n: days };
+}
 function importPlan(file, stage) {
   if (!window.XLSX) { toast('The Excel reader did not load. Check your connection.'); return; }
   var rd = new FileReader();
   rd.onload = function () {
     try {
-      var wb = XLSX.read(rd.result, { type: 'array' });
-      var y = Number(TODAY.slice(0, 4)), until = U.addDays(TODAY, 42), hit = {};
-      wb.SheetNames.forEach(function (sn) {
-        var rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
-        [0, 9].forEach(function (off, li) {
-          var cur = null, sec = li === 0 ? 'SEC-1' : 'SEC-2';
-          rows.forEach(function (r) {
-            var dcell = String(r[off] || ''), mm = dcell.match(/(sun|mon|tue|wed|thu|fri|sat)[a-z]*\s+(\d{1,2})\s*\/\s*(\d{1,2})/i);
-            var c = prodCode(r[off + 1]);
-            if (mm) cur = y + '-' + String(+mm[3]).padStart(2, '0') + '-' + String(+mm[2]).padStart(2, '0');
-            else if (!c && prodCode(dcell)) c = prodCode(dcell);
-            if (!cur || !c || cur < TODAY || cur > until) return;
-            hit[c + '|' + sec + '|' + cur] = 1;
-          });
-        });
-      });
-      var keys = Object.keys(hit).sort();
-      if (!keys.length) { toast('No production days from today on were found in that file.'); return; }
-      var byPL = {}; keys.forEach(function (k) { var p = k.split('|'); (byPL[p[0] + '|' + p[1]] = byPL[p[0] + '|' + p[1]] || []).push(p[2]); });
+      var wb = XLSX.read(rd.result, { type: 'array' }), R = readPlanBook(wb), keys = Object.keys(R.hit).sort();
+      if (!R.n) { toast('No plan days were found in that file. It needs the columns Day, Item, P date and E date.'); return; }
+      var byPL = {}; keys.forEach(function (k) { var p = k.split('|'); (byPL[p[0] + '|' + p[1] + '|' + p[2]] = byPL[p[0] + '|' + p[1] + '|' + p[2]] || []).push(p[3]); });
       var runs = [];
       Object.keys(byPL).forEach(function (pl) {
         var p = pl.split('|'), ds = byPL[pl].sort(), start = ds[0], prev = ds[0], sat = 'none';
-        function close(end) { runs.push({ product: p[0], from: start, to: end, lines: p[1], sat: sat }); }
+        function close(end) { runs.push({ product: p[0], size: p[1], from: start, to: end, lines: p[2], sat: sat }); }
         ds.forEach(function (d, i) {
-          if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) sat = p[1];
-          if (i && U.diffDays(prev, d) > 2) { close(prev); start = d; sat = new Date(d + 'T00:00:00Z').getUTCDay() === 6 ? p[1] : 'none'; }
+          if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) sat = p[2];
+          if (i && U.diffDays(prev, d) > 2) { close(prev); start = d; sat = new Date(d + 'T00:00:00Z').getUTCDay() === 6 ? p[2] : 'none'; }
           prev = d;
         });
         close(prev);
       });
       var merged = [];
       runs.forEach(function (r) {
-        var twin = merged.filter(function (m) { return m.product === r.product && m.from === r.from && m.to === r.to && m.lines !== r.lines && m.lines !== 'both'; })[0];
+        var twin = merged.filter(function (m) { return m.product === r.product && m.size === r.size && m.from === r.from && m.to === r.to && m.lines !== r.lines && m.lines !== 'both'; })[0];
         if (twin) { twin.lines = 'both'; twin.sat = twin.sat !== 'none' && r.sat !== 'none' ? 'both' : (twin.sat !== 'none' ? twin.sat : r.sat); } else merged.push(r);
       });
-      stage(merged, file.name);
-      toast('Read ' + keys.length + ' line-days into ' + merged.length + ' runs from ' + file.name + '. Check them, then press Save plan.');
+      merged.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+      stage(merged, file.name, null, R.pe);
+      toast('Read ' + R.n + ' plan lines with P and E, and ' + merged.length + ' runs from today on, from ' + file.name + '. This replaces the old plan. Check it, then press Save plan.');
     } catch (err) { toast('Could not read that file: ' + err.message); }
   };
   rd.readAsArrayBuffer(file);
