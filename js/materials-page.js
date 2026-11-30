@@ -1177,7 +1177,13 @@ function dcLot(date) { var a = LP.list.filter(function (x) { return x.date === d
 function vDaily(fc) {
   var model = fc.model, mk = S.dc.month || TODAY.slice(0, 7);
   var months = {}; months[TODAY.slice(0, 7)] = 1; Object.keys(LP.days).concat(Object.keys(LP.secs), Object.keys(dcDoc())).forEach(function (d) { months[d.slice(0, 7)] = 1; });
-  var mStart = mk + '-01', mEnd = U.addDays(U.addDays(mStart, 32).slice(0, 7) + '-01', -1), last = mEnd < TODAY ? mEnd : TODAY;
+  /* period: a month, or quick ranges (yesterday, last 7 days) or your own From–To, so long histories stay readable */
+  var rg = S.dc.range || 'month', mStart = mk + '-01', mEnd = U.addDays(U.addDays(mStart, 32).slice(0, 7) + '-01', -1), last = mEnd < TODAY ? mEnd : TODAY;
+  if (rg === 'yday') { mStart = last = U.addDays(TODAY, -1); }
+  else if (rg === 'today') { mStart = last = TODAY; }
+  else if (rg === 'week') { mStart = U.addDays(TODAY, -6); last = TODAY; }
+  else if (rg === 'custom') { mStart = S.dc.from || U.addDays(TODAY, -6); last = S.dc.to || TODAY; if (last < mStart) { var t0 = last; last = mStart; mStart = t0; } }
+  var rLabel = rg === 'month' ? null : rg === 'yday' ? 'Yesterday' : rg === 'today' ? 'Today' : rg === 'week' ? 'Last 7 days' : U.nice(mStart) + ' – ' + U.nice(last);
   var rows = [], totals = {}, used = {};
   for (var d = mStart; d <= last; d = U.addDays(d, 1)) {
     var fri = new Date(d + 'T00:00:00Z').getUTCDay() === 5, x = dcDay(d), by = {}, u = dcUse(model, x, by);
@@ -1186,15 +1192,18 @@ function vDaily(fc) {
   }
   var mats = model.materials.filter(function (m) { return used[m.id]; });
   var nameOfMonth = function (k) { return new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+  var pLabel = rLabel || nameOfMonth(mk);
   var h = head('Daily consumption', 'Raw materials used each day: the batches really made (Line Planner actuals) × the recipe. Open a day to correct it.',
-    '<select id="dcMonth" style="padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)">' + Object.keys(months).sort().reverse().map(function (k) { return '<option value="' + k + '"' + (k === mk ? ' selected' : '') + '>' + nameOfMonth(k) + '</option>'; }).join('') + '</select>');
+    '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' + [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days']].map(function (b) { return '<button class="btn' + (rg === b[0] ? ' primary' : '') + '" data-dcr="' + b[0] + '">' + b[1] + '</button>'; }).join('') +
+    '<select id="dcMonth" style="padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)' + (rg === 'month' ? ';border-color:var(--brand);font-weight:600' : '') + '">' + Object.keys(months).sort().reverse().map(function (k) { return '<option value="' + k + '"' + (k === mk && rg === 'month' ? ' selected' : '') + '>' + nameOfMonth(k) + '</option>'; }).join('') + (rg !== 'month' ? '<option value="" selected>Pick a month</option>' : '') + '</select>' +
+    '<label class="small muted">From <input type="date" id="dcF" value="' + mStart + '" style="padding:6px"></label><label class="small muted">To <input type="date" id="dcT" value="' + last + '" max="' + TODAY + '" style="padding:6px"></label></div>');
   h += accessNote();
   var missing = rows.filter(function (r) { return !r.fri && !r.x.fromLP && !r.x.edited && r.d < TODAY; }).length, edited = rows.filter(function (r) { return r.x.edited; }).length;
   var nb = 0; rows.forEach(function (r) { Object.keys(r.x.batches || {}).forEach(function (k) { nb += Number(r.x.batches[k]) || 0; }); });
-  h += '<div class="kpis"><div class="kpi"><span class="l">Batches made</span><span class="v num">' + fmtN(nb) + '</span><span class="small muted">' + esc(nameOfMonth(mk)) + '</span></div>' +
+  h += '<div class="kpis"><div class="kpi"><span class="l">Batches made</span><span class="v num">' + fmtN(nb) + '</span><span class="small muted">' + esc(pLabel) + '</span></div>' +
     '<div class="kpi ' + (missing ? 'soon' : 'ok') + '"><span class="l">Working days with no actual</span><span class="v num">' + missing + '</span><span class="small muted">enter them in the Line Planner</span></div>' +
     '<div class="kpi"><span class="l">Days corrected by hand</span><span class="v num">' + edited + '</span><span class="small muted">saved as real use</span></div>' +
-    '<div class="kpi"><span class="l">Materials used</span><span class="v num">' + mats.length + '</span><span class="small muted">this month</span></div></div>';
+    '<div class="kpi"><span class="l">Materials used</span><span class="v num">' + mats.length + '</span><span class="small muted">' + (rLabel ? 'in this period' : 'this month') + '</span></div></div>';
   h += '<div class="tablewrap"><table class="dc"><thead><tr><th>Day</th><th>Lot</th><th>Batches made</th>' + mats.map(function (m) { return '<th class="n">' + esc(m.name) + '<br><span class="small muted">' + esc(m.unit) + '</span></th>'; }).join('') + '<th></th></tr></thead><tbody>';
   rows.slice().reverse().forEach(function (r) {
     var b = Object.keys(r.x.batches || {}).filter(function (k) { return Number(r.x.batches[k]); }).map(function (k) { var p = k.split('|'); return '<span class="bt">' + esc(p[0]) + ' <b>' + fmtN(r.x.batches[k]) + '</b> <small>' + (p[1] === 'SEC-1' ? 'S1' : 'S2') + '</small></span>'; }).join(' ');
@@ -1205,12 +1214,14 @@ function vDaily(fc) {
       mats.map(function (m) { var v = r.u[m.id], a = (r.x.adj || {})[m.id]; return '<td class="n">' + (v ? fmtN(v) : '') + dcSplit(r.by[m.id]) + (a ? '<br><span class="small" style="color:var(--amber)">' + (a > 0 ? '+' : '') + fmtN(a) + ' by hand</span>' : '') + '</td>'; }).join('') +
       '<td>' + (S.canWrite ? '<button class="btn ghost" data-dce="' + r.d + '">Open</button>' : '') + '</td></tr>';
   });
-  h += '</tbody><tfoot><tr><td colspan="3"><b>Total ' + esc(nameOfMonth(mk)) + '</b></td>' + mats.map(function (m) { return '<td class="n"><b>' + fmtN(totals[m.id]) + '</b></td>'; }).join('') + '<td></td></tr></tfoot></table></div>';
+  h += '</tbody><tfoot><tr><td colspan="3"><b>Total ' + esc(pLabel) + '</b></td>' + mats.map(function (m) { return '<td class="n"><b>' + fmtN(totals[m.id]) + '</b></td>'; }).join('') + '<td></td></tr></tfoot></table></div>';
   h += '<p class="hint">Batches come from the actuals saved in the Line Planner (batches prepared, also prep-only). Every product made that day uses its own recipe, so two products with salt both use salt. A corrected day replaces the Line Planner numbers for raw materials only; the Line Planner itself is not changed.</p>';
   return h;
 }
 after.daily = function (fc) {
-  var mo = $('#dcMonth'); if (mo) mo.onchange = function () { S.dc.month = mo.value; render(); };
+  var mo = $('#dcMonth'); if (mo) mo.onchange = function () { if (!mo.value) return; S.dc.month = mo.value; S.dc.range = 'month'; render(); };
+  document.querySelectorAll('[data-dcr]').forEach(function (b) { b.onclick = function () { S.dc.range = b.dataset.dcr; render(); }; });
+  var cf = function () { S.dc.range = 'custom'; S.dc.from = $('#dcF').value; S.dc.to = $('#dcT').value; render(); }; if ($('#dcF')) { $('#dcF').onchange = cf; $('#dcT').onchange = cf; }
   document.querySelectorAll('[data-dce]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); dcEdit(fc, b.dataset.dce); }; });
 };
 function dcEdit(fc, date) {
