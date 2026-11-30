@@ -885,7 +885,7 @@ after.history = function () {
 function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, '') !== window.ATIC_MAT_MODE) { location.href = matUrl(v); return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
-<script src="js/materials-page.js?v=cmp1"></script>
+<script src="js/materials-page.js?v=td1"></script>
 <script src="js/packaging.js?v=lu1"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>
