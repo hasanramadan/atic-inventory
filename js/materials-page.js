@@ -3,6 +3,7 @@
    Runs after the page's main script, so it can use S, BASE, saveDoc, render, go, U, fmtN, esc, toast, TODAY, deriveDays. */
 var LP = { days: {}, secs: {}, list: [] };
 var X = window.ATICExcel;
+var PLAN_PE = {};
 var MAT_ALIASES = {
   irani: ['Irani molasses', 'Irani molasess', 'Irani dates'], uae: ['UAE molasses', 'UAE molasess', 'UAE dates'], iraqi: ['Iraqi molasses', 'Iraqi molasess', 'Iraqi dates'],
   citric: ['Citric acid anhydrous', 'Citric'], sugar: ['Sugar'], salt: ['Salt'], pomegranate: ['Pomegranate concentrate', 'Pomegrante concentrate', 'Pomegranate'],
@@ -48,8 +49,9 @@ function bestSheet(book) {
 /* Read a plan file: ANY dates (any month, any year). A workbook is read sheet by sheet; you tick the sheets to use
    (by default every sheet that looks like a month plan, or the one with the coming days). */
 function importPlan(file, stage, picks) {
-  if (!/\.csv$/i.test(file.name || '')) { toast('The factory plan is read from a CSV file. In Excel: File → Save As → CSV, then import that.'); return; }
-  X.readFile(file).then(function (book) {
+  /* P and E of every plan day (read straight from the workbook; Excel's day/month swap is undone) */
+  var peP = (typeof readPlanBook === 'function' && window.XLSX) ? file.arrayBuffer().then(function (buf) { try { return readPlanBook(XLSX.read(buf, { type: 'array' })).pe; } catch (e) { return {}; } }) : Promise.resolve({});
+  Promise.all([X.readFile(file), peP]).then(function (both) { var book = both[0]; PLAN_PE = both[1] || {};
     var per = book.sheets.map(function (sh, i) {
       var g; try { g = X.planGrid({ name: book.name, sheets: [Object.assign({}, sh, { hidden: false })] }, { ref: TODAY }); } catch (e) { g = { days: [], notes: [], datesSeen: 0, productsSeen: 0 }; }
       var ds = g.days.map(function (d) { return d.date; }).sort();
@@ -57,7 +59,11 @@ function importPlan(file, stage, picks) {
     });
     if (!picks) {
       if (book.sheets.length === 1) picks = [0];
-      else { picks = per.filter(function (p) { return p.month && p.n > 0; }).map(function (p) { return p.i; }); if (!picks.length) { var b = bestSheet(book); picks = b != null ? [b] : per.filter(function (p) { return p.n > 0; }).map(function (p) { return p.i; }); } }
+      else {
+        /* a big workbook (loading schedule with one sheet per month, trucks, orders…): the month sheets named with a year, from last month on */
+        var cm = +TODAY.slice(0, 4) * 12 + +TODAY.slice(5, 7) - 1;
+        picks = per.filter(function (p) { var sm = sheetMonth(p.name); return sm && /\d/.test(p.name) && sm.y && p.n > 0 && sm.y * 12 + sm.m - 1 >= cm - 1 && sm.y * 12 + sm.m - 1 <= cm + 3; }).map(function (p) { return p.i; });
+        if (!picks.length) picks = per.filter(function (p) { return p.month && p.n > 0; }).map(function (p) { return p.i; }); if (!picks.length) { var b = bestSheet(book); picks = b != null ? [b] : per.filter(function (p) { return p.n > 0; }).map(function (p) { return p.i; }); } }
     }
     var seen = {}, days = [], notes = [], g = { days: [], notes: notes, datesSeen: 0, productsSeen: 0 };
     picks.forEach(function (i) { var p = per[i]; if (!p) return; g.datesSeen += p.g.datesSeen; g.productsSeen += p.g.productsSeen; p.g.notes.forEach(function (n) { notes.push(n); });
@@ -73,7 +79,7 @@ function planDialog(book, g, days, stage, ctx) {
   var cell = function (date, sec) { return days.filter(function (d) { return d.date === date && d.sec === sec; }).map(function (d) { return '<span class="pc pc-' + d.product + '">' + d.product + '</span>' + (d.size ? ' <span class="small">' + esc(d.size) + '</span>' : '') + (d.batches ? ' <span class="small muted">' + fmtN(d.batches) + ' bt</span>' : ''); }).join('<br>') || '<span class="muted">·</span>'; };
   var h = '<div class="xd" role="dialog" aria-modal="true" aria-label="Factory plan"><header><div><h2>Factory plan from Excel</h2><p class="small muted" style="margin:4px 0 0">' + esc(book.name) + ' · ' + book.sheets.length + ' sheet' + (book.sheets.length === 1 ? '' : 's') + '</p></div><button class="btn ghost" data-x="close" aria-label="Close">✕</button></header><div class="body">';
   if (days.length) {
-    h += '<p class="sum" style="margin:0">Found <b>' + days.length + '</b> line-days from <b>' + U.nice(dates[0]) + ' ' + dates[0].slice(0, 4) + '</b> to <b>' + U.nice(dates[dates.length - 1]) + ' ' + dates[dates.length - 1].slice(0, 4) + '</b>. Check them, then use them.</p>';
+    h += '<p class="sum" style="margin:0">Found <b>' + days.length + '</b> line-days from <b>' + U.nice(dates[0]) + ' ' + dates[0].slice(0, 4) + '</b> to <b>' + U.nice(dates[dates.length - 1]) + ' ' + dates[dates.length - 1].slice(0, 4) + '</b>. Check them, then use them.' + (function () { var n = 0; Object.keys(PLAN_PE).forEach(function (d) { Object.keys(PLAN_PE[d]).forEach(function (k) { n += PLAN_PE[d][k].filter(function (x) { return x.p && x.e; }).length; }); }); return n ? ' P and E found for <b>' + n + '</b> plan lines; they go with the plan.' : ''; })() + '</p>';
     h += '<div class="tablewrap" style="max-height:380px"><table><thead><tr><th>Day</th><th>Section 1</th><th>Section 2</th></tr></thead><tbody>' + dates.map(function (d) { return '<tr><td>' + DAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(d) + '</td><td>' + cell(d, 'S1') + '</td><td>' + cell(d, 'S2') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   } else {
     var all = g.days.map(function (d) { return d.date; }).sort(), sh = ctx && ctx.idx != null ? book.sheets[ctx.idx].name : null;
@@ -91,7 +97,7 @@ function planDialog(book, g, days, stage, ctx) {
   var pn = back.querySelector('#pgNone'); if (pn) pn.onclick = function () { rerun([]); };
   back.querySelectorAll('[data-x="close"]').forEach(function (b) { b.onclick = function () { back.remove(); }; });
   back.querySelector('[data-x="table"]').onclick = function () { back.remove(); planAsTable(book, stage); };
-  var ap = back.querySelector('[data-x="apply"]'); if (ap) ap.onclick = function () { back.remove(); stage(daysToRuns(days), book.name, {}); toast('Read ' + days.length + ' line-days from ' + book.name + '. Check them, then press Save plan.'); };
+  var ap = back.querySelector('[data-x="apply"]'); if (ap) ap.onclick = function () { back.remove(); var keep = {}; Object.keys(PLAN_PE).forEach(function (d) { keep[d] = PLAN_PE[d]; }); stage(daysToRuns(days), book.name, {}, keep); toast('Read ' + days.length + ' line-days from ' + book.name + '. Check them, then press Save plan.'); };
 }
 function planAsTable(book, stage) {
   var spec = { fields: [
