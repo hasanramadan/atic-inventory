@@ -111,7 +111,7 @@
 <script src="js/shell.js?v=inv4"></script>
 <script src="js/backup.js?v=202611291100" defer></script>
 <script src="js/assistant.js?v=202611292100" defer></script>
-<script src="js/materials-engine.js?v=202611291230"></script>
+<script src="js/materials-engine.js?v=rv1"></script>
 <script>
 (async function () {
   var A = await ATIC.boot({ page: 'prep', area: 'preparation' }); if (!A) return;
@@ -177,7 +177,7 @@
   function store() { try { localStorage.setItem(key(), JSON.stringify(S.rows)); } catch (e) {} }
   function fromLP(date) {
     var out = { 'SEC-1': [], 'SEC-2': [] }, src = '';
-    var put = function (sec, runs) { runs.forEach(function (q) { var b = Math.round((Number(q.batches) || 0) * 1000) / 1000; if (q.product && b > 0 && PN[q.product]) { var e = out[sec].filter(function (x) { return x.p === q.product && (x.z || '') === (q.size || ''); })[0]; if (e) e.b += b; else out[sec].push({ p: q.product, z: q.size || '', b: b }); } }); };
+    var put = function (sec, runs) { runs.forEach(function (q) { var b = Math.round((Number(q.batches) || 0) * 1000) / 1000; if (q.product && b > 0 && PN[q.product]) { var e = out[sec].filter(function (x) { return x.p === q.product && (x.z || '') === (q.size || ''); })[0]; if (e) e.b += b; else out[sec].push({ p: q.product, z: q.size || '', b: b, v: q.recipe || ((docs.recipes && docs.recipes.defaults) || {})[q.product] || '' }); } }); };
     ['S1', 'S2'].forEach(function (s) {
       var sec = s === 'S1' ? 'SEC-1' : 'SEC-2';
       var a = acts.filter(function (x) { return x.date === date && x.sec === s; })[0], pl = plans.filter(function (x) { return x.date === date && x.sec === s; })[0];
@@ -187,6 +187,7 @@
     if (!out['SEC-1'].length && !out['SEC-2'].length) {
       var ld = docs.plan && docs.plan.lineDays && docs.plan.lineDays[date];
       if (ld) ['SEC-1', 'SEC-2'].forEach(function (sc) { (ld[sc] || []).forEach(function (x) { if (PN[x.product] && Number(x.batches) > 0) out[sc].push({ p: x.product, z: x.size || '', v: x.recipe || '', b: Math.round(Number(x.batches) * 1000) / 1000 }); }); });
+      ['SEC-1', 'SEC-2'].forEach(function (sc) { out[sc].forEach(function (e) { if (!e.v) e.v = ((docs.recipes && docs.recipes.defaults) || {})[e.p] || ''; }); });
       if (out['SEC-1'].length || out['SEC-2'].length) src = 'factory';
       var fp = !src && docs.plan && docs.plan.days && docs.plan.days[date];
       if (fp) { Object.keys(fp).forEach(function (k) { var q = k.split('|'); if (q[1] && out[q[1]] && Math.round(fp[k]) > 0 && PN[q[0]]) out[q[1]].push({ p: q[0], b: Math.round(fp[k]) }); }); if (out['SEC-1'].length || out['SEC-2'].length) src = 'factory'; }
@@ -207,7 +208,7 @@
     Object.keys(S.rows).filter(function (sec) { return !only || sec === only; }).forEach(function (sec) {
       S.rows[sec].forEach(function (row) {
         if (!row.p || !(row.b > 0)) return;
-        var rec = recOf(row.p, row.v, sec); row.z = row.z || '';
+        if (row.v === undefined) row.v = ((docs.recipes && docs.recipes.defaults) || {})[row.p] || ''; var rec = recOf(row.p, row.v, sec); row.z = row.z || '';
         Object.keys(rec).forEach(function (mid) {
           var per = Number(rec[mid]) || 0; if (!per || !MATS[mid]) return;
           var o = out[mid] = out[mid] || { id: mid, app: 0, by: [] };

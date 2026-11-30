@@ -67,6 +67,8 @@
     /* extra recipes per product (e.g. a second GM recipe): { GM: { v1: { name, 'SEC-1': {...}, 'SEC-2': {...} } } }.
        A section left empty uses the other section's amounts, like the main recipe. */
     m.variants = clone((saved.recipes && saved.recipes.variants) || {});
+    /* the recipe used when nothing else says so (GM: No Irani, UAE instead), and the recipes really used on past days, kept apart from the factory plan so a new plan never changes the past */
+    m.recDefault = clone((saved.recipes && saved.recipes.defaults) || {}); m.recHist = clone((saved.recipes && saved.recipes.history) || {});
     Object.keys(m.variants).forEach(function (p) { Object.keys(m.variants[p] || {}).forEach(function (v) {
       var r = m.variants[p][v]; ['SEC-1', 'SEC-2'].forEach(function (s) { var o = s === 'SEC-1' ? 'SEC-2' : 'SEC-1'; r[s] = Object.assign({}, r[s] || {}); Object.keys(r[o] || {}).forEach(function (k) { if (!(Number(r[s][k]) > 0) && Number(r[o][k]) > 0) r[s][k] = Number(r[o][k]); }); });
     }); });
@@ -138,6 +140,8 @@
   // recipe mix for a day: the plan's line list can hold several runs of one product with different recipes (e.g. 5 batches no caramel, then 4 standard)
   function mixOf(m, day, product, section) {
     var L = m.plan && m.plan.lineDays && m.plan.lineDays[day] && m.plan.lineDays[day][section];
+    var has = function (A) { return A && A.some(function (x) { return x.product === product && Number(x.batches) > 0 && x.recipe; }); };
+    if (!has(L)) { var H = m.recHist && m.recHist.mix && m.recHist.mix[day] && m.recHist.mix[day][section]; if (has(H)) L = H; }
     if (!L) return null;
     var xs = L.filter(function (x) { return x.product === product && Number(x.batches) > 0; });
     if (!xs.length || !xs.some(function (x) { return x.recipe; })) return null;
@@ -145,7 +149,7 @@
   }
   function splitMix(m, day, product, section, b, source) {
     var mix = mixOf(m, day, product, section);
-    if (!mix) return [{ product: product, section: section, batches: b, source: source, variant: (m.plan && m.plan.recipeOf && m.plan.recipeOf[day] && m.plan.recipeOf[day][product + '|' + section]) || null }];
+    if (!mix) return [{ product: product, section: section, batches: b, source: source, variant: (m.plan && m.plan.recipeOf && m.plan.recipeOf[day] && m.plan.recipeOf[day][product + '|' + section]) || (m.recHist && m.recHist.recipeOf && m.recHist.recipeOf[day] && m.recHist.recipeOf[day][product + '|' + section]) || (m.recDefault && m.recDefault[product]) || null }];
     var out = [], left = b;
     mix.forEach(function (x, i) { var n = i === mix.length - 1 ? left : Math.min(left, x.batches); if (n > 0) out.push({ product: product, section: section, batches: n, source: source, variant: x.variant }); left -= n; });
     return out;
