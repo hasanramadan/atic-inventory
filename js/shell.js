@@ -141,7 +141,7 @@
     var fetchP = sb.from('profiles').select('*').eq('id', uid).single();
     if (cached && cached.id === uid) {
       pr = { data: cached };
-      fetchP.then(function (r) { if (r.error || !r.data) { sb.auth.signOut().then(function () { location.replace('index.html?err=noaccess'); }); return; }
+      fetchP.then(function (r) { if (r.error) return; /* a network hiccup never signs anyone out */ if (!r.data) { sb.auth.signOut().then(function () { location.replace('index.html?err=noaccess'); }); return; }
         var k = function (o) { return JSON.stringify([o.role, o.areas, o.tabs, o.is_owner, o.full_name, o.username]); };
         try { localStorage.setItem('aticProfileCache', JSON.stringify(r.data)); } catch (e) {}
         if (k(r.data) !== k(cached)) location.reload(); else A.profile = r.data; });
