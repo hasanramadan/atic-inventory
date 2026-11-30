@@ -335,7 +335,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
   /* one page, three homes (30 Nov 2026): Inventory → Raw materials (overview, inventory, daily, orders);
      Production → Factory plan (forecast + calculator); Production → Settings (recipes, stock, alerts, history) */
   var h0 = location.hash.slice(1), mode = matModeOf(h0, location.search);
-  window.ATIC_MAT_MODE = mode; window.ATIC_MAT_SET = mode === 'set';
+  window.ATIC_MAT_MODE = mode; window.ATIC_MAT_SET = mode === 'set'; document.title = 'ATIC ' + (mode === 'plan' ? 'Factory plan' : mode === 'set' ? 'Settings' : 'Raw materials');
   A = await ATIC.boot(mode === 'set' ? { page: 'settings', subs: ALLSUBS.filter(function (x) { return MAT_MODES.set.indexOf(x.id) >= 0; }) }
     : mode === 'plan' ? { page: 'plan', subs: ALLSUBS.filter(function (x) { return MAT_MODES.plan.indexOf(x.id) >= 0; }) }
     : { page: 'materials', area: 'inventory', subs: ALLSUBS.filter(function (x) { return MAT_MODES.inv.indexOf(x.id) >= 0; }) });

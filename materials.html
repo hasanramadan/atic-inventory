@@ -29,7 +29,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=inv1"></script>
+<script src="js/shell.js?v=inv2"></script>
 <script src="js/backup.js?v=202611291100" defer></script>
 <script src="js/assistant.js?v=202611292100" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -469,7 +469,7 @@ function vForecast(fc) {
     var endRow = upto[upto.length - 1]; var startRow = r.daily.filter(function (x) { return x.date < TODAY; }).pop();
     return { r: r, start: startRow ? startRow.closing : r.stockNow, use: use, rec: rec, end: endRow ? endRow.closing : r.stockNow };
   });
-  h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">2 · Forecast until</h3><div class="row"><input type="date" id="until" value="' + until + '" min="' + TODAY + '" max="' + U.addDays(TODAY, 175) + '">' +
+  h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">2 · Raw materials until</h3><div class="row"><input type="date" id="until" value="' + until + '" min="' + TODAY + '" max="' + U.addDays(TODAY, 175) + '">' +
     ((S.saved.plan || {}).to > TODAY ? [['End of plan', S.saved.plan.to]] : []).concat([['End of week', U.addDays(U.weekStart(TODAY), 6)], ['+30 days', U.addDays(TODAY, 30)], ['+60 days', U.addDays(TODAY, 60)], ['+90 days', U.addDays(TODAY, 90)]]).map(function (o) { return '<button class="btn' + (o[1] === until ? ' primary' : '') + '" data-until="' + o[1] + '">' + o[0] + '</button>'; }).join('') + '</div></div>' +
     '<p class="small muted" style="margin:6px 0 12px">From today ' + U.nice(TODAY) + ' to ' + U.nice(until) + ' (' + U.diffDays(TODAY, until) + ' days). Click a material to see it day by day.</p>' +
     '<div class="tablewrap"><table><thead><tr><th>Material</th><th class="n">Stock today</th><th class="n">Will use</th><th class="n">Arriving</th><th class="n" title="Without deliveries; in brackets: with the deliveries still to come">Stock on ' + U.nice(until) + '</th><th>Runs out</th><th>Order by</th><th>Status</th></tr></thead><tbody>' +
@@ -480,7 +480,7 @@ function vForecast(fc) {
   h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">Packaging materials until ' + U.nice(until) + '</h3><span class="small muted">' + (PF && PF.ok ? 'Cartons of the plan × what one carton takes (Packaging materials)' : '') + '</span></div>' +
     (!PF ? '<p class="small muted" style="margin:8px 0 0">Loading the packaging stock…</p>' : !PF.ok ? '<p class="small muted" style="margin:8px 0 0">' + esc(PF.msg) + '</p>' :
     '<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Packaging item</th><th class="n">Stock today</th><th class="n">Will use</th><th class="n">Arriving</th><th class="n">Stock on ' + U.nice(until) + '</th><th>Runs out</th><th>Order by</th><th>Status</th></tr></thead><tbody>' +
-    PF.list.map(function (x) { var st = x.out && x.orderBy <= TODAY ? 'order' : x.out && x.orderBy <= U.addDays(TODAY, 14) ? 'soon' : 'ok'; return '<tr class="pick' + (x.end < 0 ? ' neg' : '') + '" data-pk="' + esc(x.id) + '"><td><b>' + esc(x.name) + '</b> <span class="small muted">' + esc(x.unit) + '</span></td><td class="n">' + (x.now == null ? '<span class="muted">not counted</span>' : fmtN(x.now)) + '</td><td class="n">' + fmtN(x.use) + '</td><td class="n">' + (x.rec ? '+' + fmtN(x.rec) : '') + '</td><td class="n"><b' + (x.end < 0 ? ' style="color:var(--red)"' : '') + '>' + fmtN(x.end) + '</b></td><td>' + (x.out ? U.nice(x.out) : '<span class="muted">not before ' + U.nice(until) + '</span>') + '</td><td>' + (x.out ? (x.orderBy <= TODAY ? '<b style="color:var(--red)">Now</b>' : U.nice(x.orderBy)) + (x.lead != null ? ' <span class="small muted">(' + x.lead + ' d lead)</span>' : '') : '') + '</td><td><span class="chip ' + st + '">' + STATUS[st] + '</span></td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Only items this plan uses. Days after the last plan day use the recent pace from the Line Planner. Click an item for its days.</p>') + '</div>';
+    PF.list.map(function (x) { var st = x.now == null ? 'idle' : x.out && x.orderBy <= TODAY ? 'order' : x.out && x.orderBy <= U.addDays(TODAY, 14) ? 'soon' : 'ok'; return '<tr class="pick' + (x.end < 0 ? ' neg' : '') + '" data-pk="' + esc(x.id) + '"><td><b>' + esc(x.name) + '</b> <span class="small muted">' + esc(x.unit) + '</span></td><td class="n">' + (x.now == null ? '<span class="muted">not counted</span>' : fmtN(x.now)) + '</td><td class="n">' + fmtN(Math.round(x.use)) + '</td><td class="n">' + (x.rec ? '+' + fmtN(x.rec) : '') + '</td><td class="n">' + (x.now == null ? '<span class="muted">–</span>' : '<b' + (x.end < 0 ? ' style="color:var(--red)"' : '') + '>' + fmtN(Math.round(x.end)) + '</b>') + '</td><td>' + (x.out ? U.nice(x.out) : '<span class="muted">not before ' + U.nice(until) + '</span>') + '</td><td>' + (x.out ? (x.orderBy <= TODAY ? '<b style="color:var(--red)">Now</b>' : U.nice(x.orderBy)) + (x.lead != null ? ' <span class="small muted">(' + x.lead + ' d lead)</span>' : '') : '') + '</td><td><span class="chip ' + st + '">' + STATUS[st] + '</span></td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Only items this plan uses. Days after the last plan day use the recent pace from the Line Planner. Click an item for its days.</p>') + '</div>';
 
   // 3. day by day
   var act = fc.results.filter(function (r) { return r.active; });
@@ -885,7 +885,7 @@ after.history = function () {
 function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, '') !== window.ATIC_MAT_MODE) { location.href = matUrl(v); return; } S.view = v; if (v !== 'material') { try { history.replaceState(null, '', '#' + v); } catch (e) {} } render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
-<script src="js/materials-page.js?v=inv1"></script>
+<script src="js/materials-page.js?v=inv2"></script>
 <script src="js/packaging.js?v=inv1"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>

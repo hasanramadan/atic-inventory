@@ -64,7 +64,7 @@
     var p = A.profile, cur = curSub();
     var h = '<div class="logo" style="flex-direction:column;align-items:flex-start;gap:6px"><a class="lgimg" href="start.html" title="ATIC Oman"><img src="img/atic-logo.jpg" alt="ATIC Oman"></a><small style="opacity:.8">' + (A.area === 'production' ? 'Planning &amp; forecasting' : esc((AREAS.filter(function (a) { return a.key === A.area; })[0] || {}).label || '')) + '</small></div><nav id="shellNav" aria-label="Sections">';
     var moreOpen = false; try { moreOpen = localStorage.getItem('atic.more') === '1'; } catch (e) {}
-    var list = A.area === 'production' ? ordered(p).filter(function (x) { return !x.inv; }) : [], main = list.filter(function (x) { return !x.fc; }), more = list.filter(function (x) { return x.fc; });
+    var list = A.area === 'production' ? ordered(p).filter(function (x) { return !x.inv; }) : [], main = list.filter(function (x) { return !x.fc; }), more = PAGES.filter(function (x) { return x.fc && list.indexOf(x) >= 0; });
     if (more.some(function (x) { return x.key === A.page; })) moreOpen = true;
     var ordered2 = main.filter(function (x) { return x.key !== 'team' && x.key !== 'admin' && x.key !== 'settings'; });
     var tailAdmin = main.filter(function (x) { return x.key === 'team'; }).concat(main.filter(function (x) { return x.key === 'settings'; })).concat(main.filter(function (x) { return x.key === 'admin'; }));
