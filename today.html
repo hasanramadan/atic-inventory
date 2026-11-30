@@ -122,6 +122,30 @@ function lastResults() {
   h += '<div class="more">' + link('line', 'line.html#compare', 'All days and the weekly report →') + '</div>';
   return h + '</div>';
 }
+/* line speed: cartons per hour of filling (filled cartons ÷ filling minutes × 60), saved with each actual */
+function speedOf(a) {
+  if (a.speed && a.speed.ctnPerHour) return a.speed;
+  var runs = (a.runs || []).filter(function (r) { return !r.prepOnly && r.boxes > 0; }), box = runs.reduce(function (t, r) { return t + r.boxes; }, 0), fm = Number(a.fillMin) || runs.reduce(function (t, r) { return t + (Number(r.fillMin) || 0); }, 0);
+  if (!box || !fm) return null;
+  return { ctnPerHour: Math.round(box / fm * 60), ctnPerMin: Math.round(box / fm * 10) / 10, fillMin: fm, cartons: box, runs: runs.map(function (r) { var m = Number(r.fillMin) || (runs.length === 1 ? fm : 0); return { product: r.product, size: r.size, ctnPerHour: m ? Math.round(r.boxes / m * 60) : null }; }) };
+}
+function lineSpeed() {
+  var A2 = D.actuals.filter(function (a) { return a.date <= TODAY && a.kind !== 'plan' && speedOf(a); }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
+  if (!A2.length) return '';
+  var h = '<div class="card"><div class="ch"><h2>Line speed</h2><span class="tag">Cartons per hour of filling</span></div><div class="secs">';
+  ['S1', 'S2'].forEach(function (sec) {
+    var L = A2.filter(function (a) { return a.sec === sec; }); if (!L.length) return;
+    var last = L[L.length - 1], sp = speedOf(last), main = (last.runs || []).filter(function (r) { return !r.prepOnly && r.boxes > 0; })[0] || {};
+    var same = L.filter(function (a) { return (a.runs || []).some(function (r) { return !r.prepOnly && r.boxes > 0 && r.product === main.product && r.size === main.size; }); }).slice(-8, -1);
+    var avg = same.length ? Math.round(same.reduce(function (t, a) { return t + speedOf(a).ctnPerHour; }, 0) / same.length) : null, d = avg ? Math.round((sp.ctnPerHour - avg) / avg * 100) : null;
+    var tail = L.slice(-10), mx = Math.max.apply(null, tail.map(function (a) { return speedOf(a).ctnPerHour; }).concat([1]));
+    h += '<div class="sec"><div class="sname">' + secName(sec) + ' · ' + nice(last.date, true) + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;margin:4px 0"><b style="font-size:30px">' + fmt(sp.ctnPerHour) + '</b><span class="small">cartons / hour</span>' + (d != null ? '<span class="small" style="font-weight:600;color:' + (d >= 0 ? '#1f7a4d' : '#b42318') + '">' + (d >= 0 ? '▲ +' : '▼ ') + d + '% vs the last ' + same.length + ' days of ' + esc(pname(main.product) + ' ' + main.size) + ' (' + fmt(avg) + ')</span>' : '') + '</div>' +
+      '<div class="small" style="color:#5b6b7b">' + fmt(sp.cartons) + ' cartons in ' + fmt(sp.fillMin) + ' min of filling · ' + sp.ctnPerMin + ' per minute' + ((sp.runs || []).length > 1 ? ' · ' + sp.runs.map(function (r) { return esc(r.product + ' ' + r.size) + ' ' + (r.ctnPerHour ? fmt(r.ctnPerHour) + '/h' : '–'); }).join(' · ') : '') + '</div>' +
+      '<div style="display:flex;align-items:flex-end;gap:4px;height:46px;margin-top:8px" title="Last ' + tail.length + ' production days">' + tail.map(function (a) { var v = speedOf(a).ctnPerHour; return '<i title="' + nice(a.date) + ': ' + v + ' ctn/h" style="flex:1;border-radius:4px 4px 1px 1px;height:' + Math.max(6, Math.round(v / mx * 100)) + '%;background:' + (a === last ? '#2f9e6c' : '#cfe3d8') + '"></i>'; }).join('') + '</div></div>';
+  });
+  return h + '</div></div>';
+}
 function materials() {
   if (!D.docs.baseline) return '';
   var fc;
@@ -197,6 +221,7 @@ function render() {
   var h = '<div class="wrap"><div class="top"><h1>Today</h1><p class="sub">' + nice(TODAY, true) + ' · Lot ' + esc(A.lot ? A.lot(TODAY) : '') + '</p></div>';
   h += '<div class="card"><div class="ch"><h2>Plan · ' + nice(TODAY, true) + '</h2><span class="tag">Forecast</span></div>' + (fri ? '<p class="empty">Friday · the factory is off.</p>' : '<div class="secs">' + planToday('S1') + planToday('S2') + '</div>') + '</div>';
   h += lastResults();
+  h += lineSpeed();
   h += materials();
   $('#main').innerHTML = h + '</div>';
 }

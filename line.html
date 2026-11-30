@@ -925,6 +925,7 @@ async function saveActual() {
     excludeFromLearning: $('a_excl').checked,
     savedAt: new Date().toISOString(), by: S.userId || null,
   };
+  { const fr = runs.filter(r => !r.prepOnly && r.boxes > 0), bx = fr.reduce((t, r) => t + r.boxes, 0); if (bx && fill) doc.speed = { ctnPerHour: Math.round(bx / fill * 60), ctnPerMin: Math.round(bx / fill * 10) / 10, fillMin: fill, cartons: bx, runs: fr.map(r => { const m = r.fillMin || (fr.length === 1 ? fill : 0); return { product: r.product, size: r.size, ctnPerHour: m ? Math.round(r.boxes / m * 60) : null }; }) }; }
   S.saving['act' + key] = true; $('a_save').disabled = true; msg.className = 'msg note'; msg.textContent = 'Saving…';
   try { await S.db.doc(`actuals/${key}`).set(doc);
     { const pl = S.plans.find(x => x.date === date && x.sec === sec), fb = pl && pl.out ? pl.out.boxesP50 : null; if (ATIC.teamPost) ATIC.teamPost('🏭', `Actual saved: ${SECN[sec]}, ${nice(date)}: ${fmt(doc.boxes)} boxes${fb ? ` vs forecast ${fmt(fb)} (${doc.boxes >= fb ? '+' : ''}${Math.round((doc.boxes - fb) / Math.max(1, fb) * 100)}%)` : ''}, stoppage ${doc.workMin ? Math.round(doc.stopMin / doc.workMin * 100) : 0}%.`, { href: 'line.html#compare', title: 'Compare' }); }
