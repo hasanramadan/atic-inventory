@@ -129,6 +129,17 @@ function speedOf(a) {
   if (!box || !fm) return null;
   return { ctnPerHour: Math.round(box / fm * 60), ctnPerMin: Math.round(box / fm * 10) / 10, fillMin: fm, cartons: box, runs: runs.map(function (r) { var m = Number(r.fillMin) || (runs.length === 1 ? fm : 0); return { product: r.product, size: r.size, ctnPerHour: m ? Math.round(r.boxes / m * 60) : null }; }) };
 }
+/* a small look back: average speed per week for each product and size on this section (last 6 weeks) */
+function speedHist(L) {
+  var wk = function (d) { var t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - t.getUTCDay()); return t.toISOString().slice(0, 10); };
+  var by = {}, weeks = {};
+  L.forEach(function (a) { var sp = speedOf(a); (sp.runs || []).forEach(function (r) { var v = r.ctnPerHour || (sp.runs.length === 1 ? sp.ctnPerHour : null); if (!v) return; var k = r.product + ' ' + r.size, w = wk(a.date); weeks[w] = 1; var o = (by[k] = by[k] || {})[w] = (by[k] || {})[w] || { t: 0, n: 0 }; o.t += v; o.n++; }); });
+  var W = Object.keys(weeks).sort().slice(-6); if (!W.length) return '';
+  var K = Object.keys(by).filter(function (k) { return W.some(function (w) { return by[k][w]; }); });
+  return '<details class="sphist" style="margin-top:8px"><summary class="small" style="cursor:pointer;color:#2f6e52;font-weight:600">History · average per week</summary><table class="tbl" style="margin-top:6px;font-size:12.5px"><thead><tr><th></th>' + W.map(function (w) { return '<th class="n">' + nice(w) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    K.map(function (k) { var vals = W.map(function (w) { var o = by[k][w]; return o ? Math.round(o.t / o.n) : null; }); return '<tr><td>' + esc(k) + '</td>' + vals.map(function (v, i) { var pv = null; for (var j = i - 1; j >= 0; j--) if (vals[j] != null) { pv = vals[j]; break; } return '<td class="n">' + (v == null ? '<span class="muted">·</span>' : v + (pv ? ' <span style="font-size:10px;color:' + (v >= pv ? '#1f7a4d' : '#b42318') + '">' + (v >= pv ? '▲' : '▼') + '</span>' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table><div class="small muted">Cartons per hour of filling, by the week starting on the date shown.</div></details>';
+}
 function lineSpeed() {
   var A2 = D.actuals.filter(function (a) { return a.date <= TODAY && a.kind !== 'plan' && speedOf(a); }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
   if (!A2.length) return '';
@@ -142,7 +153,7 @@ function lineSpeed() {
     h += '<div class="sec"><div class="sname">' + secName(sec) + ' · ' + nice(last.date, true) + '</div>' +
       '<div style="display:flex;align-items:baseline;gap:8px;margin:4px 0"><b style="font-size:30px">' + fmt(sp.ctnPerHour) + '</b><span class="small">cartons / hour</span>' + (d != null ? '<span class="small" style="font-weight:600;color:' + (d >= 0 ? '#1f7a4d' : '#b42318') + '">' + (d >= 0 ? '▲ +' : '▼ ') + d + '% vs the last ' + same.length + ' days of ' + esc(pname(main.product) + ' ' + main.size) + ' (' + fmt(avg) + ')</span>' : '') + '</div>' +
       '<div class="small" style="color:#5b6b7b">' + fmt(sp.cartons) + ' cartons in ' + fmt(sp.fillMin) + ' min of filling · ' + sp.ctnPerMin + ' per minute' + ((sp.runs || []).length > 1 ? ' · ' + sp.runs.map(function (r) { return esc(r.product + ' ' + r.size) + ' ' + (r.ctnPerHour ? fmt(r.ctnPerHour) + '/h' : '–'); }).join(' · ') : '') + '</div>' +
-      '<div style="display:flex;align-items:flex-end;gap:4px;height:46px;margin-top:8px" title="Last ' + tail.length + ' production days">' + tail.map(function (a) { var v = speedOf(a).ctnPerHour; return '<i title="' + nice(a.date) + ': ' + v + ' ctn/h" style="flex:1;border-radius:4px 4px 1px 1px;height:' + Math.max(6, Math.round(v / mx * 100)) + '%;background:' + (a === last ? '#2f9e6c' : '#cfe3d8') + '"></i>'; }).join('') + '</div></div>';
+      '<div style="display:flex;align-items:flex-end;gap:4px;height:46px;margin-top:8px" title="Last ' + tail.length + ' production days">' + tail.map(function (a) { var v = speedOf(a).ctnPerHour; return '<i title="' + nice(a.date) + ': ' + v + ' ctn/h" style="flex:1;border-radius:4px 4px 1px 1px;height:' + Math.max(6, Math.round(v / mx * 100)) + '%;background:' + (a === last ? '#2f9e6c' : '#cfe3d8') + '"></i>'; }).join('') + '</div>' + speedHist(L) + '</div>';
   });
   return h + '</div></div>';
 }
