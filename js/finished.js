@@ -31,8 +31,10 @@
   /* all lots: the count + runs packed after it */
   function lines() {
     var out = (F.lines || []).map(function (l) { return Object.assign({}, l); });
+    /* a run already in the stock file (same lot, product and size) is never added again, whatever the file's date */
+    var inFile = {}; (F.lines || []).forEach(function (l) { if (l.lot) inFile[String(l.lot) + '|' + l.product + '|' + l.size] = 1; });
     ACT.filter(function (a) { return a.date > F.asOf; }).forEach(function (a) {
-      (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }).forEach(function (r) {
+      (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly && !(a.lot && inFile[String(a.lot) + '|' + r.product + '|' + r.size]); }).forEach(function (r) {
         var pe = peOf(a, r), base = 'p' + a.id + '|' + r.product + '|' + r.size, split = pe.length > 1 && pe.every(function (q) { return q.ctn > 0; }) && pe.reduce(function (t, q) { return t + q.ctn; }, 0) === r.boxes;
         (split ? pe : [pe[0] || {}]).forEach(function (q, j) {
           out.push({ id: base + (split && j ? '#' + j : ''), name: NAMES[r.product] || r.product, product: r.product, brand: 'Yamama', size: r.size, section: a.sec, qty: split ? q.ctn : r.boxes, prod: q.p || null, exp: q.e || null, lot: a.lot || '', dest: '', dn: '', loadDate: null, remark: !split && pe.length > 1 ? 'Two P/E in this run: ' + pe.map(function (x) { return 'P ' + nice(x.p) + ' E ' + nice(x.e) + (x.ctn ? ' (' + n(x.ctn) + ')' : ''); }).join(' + ') : '', src: 'line' });
