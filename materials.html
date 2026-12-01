@@ -30,7 +30,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=fast2"></script>
+<script src="js/shell.js?v=live1"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=rv2" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -182,7 +182,7 @@ function card(r) {
     '</button>';
 }
 function spark(r) {
-  var w = 240, h = 44, pts = r.weeks.slice(0, 20).map(function (x) { return Math.max(0, x.closing); });
+  var w = 240, h = 28, pts = r.weeks.slice(0, 20).map(function (x) { return Math.max(0, x.closing); });
   var all = pts.concat([r.safety, Math.max(0, r.stockNow)]); var mx = Math.max.apply(null, all) || 1;
   var xy = pts.map(function (v, i) { return [i / (pts.length - 1) * w, h - 3 - v / mx * (h - 8)]; });
   var d = xy.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
@@ -915,7 +915,7 @@ function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, ''
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
 <script src="js/stock-visual.js?v=sv1"></script>
-<script src="js/materials-page.js?v=big1"></script>
+<script src="js/materials-page.js?v=big2"></script>
 <script src="js/packaging.js?v=sv2"></script>
 <script src="js/line-engine.js?v=202611291100"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>

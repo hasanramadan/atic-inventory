@@ -2,6 +2,7 @@
 (function () {
   var PAGES = [
     { key: 'today', href: 'today.html', label: 'Today' },
+    { key: 'live', href: 'live.html', label: 'Live', tag: 'LIVE' }, /* pallets and tanks right now: Hasan and Yasser enter, Mr. Muhammad and Dr. Hiyam watch (1 Dec 2026) */
     { key: 'plan', href: 'materials.html?p=plan#forecast', label: 'Factory plan' },
     { key: 'line', href: 'line.html', label: 'Line Planner', fc: true },
     { key: 'supply', href: 'supply.html', label: 'Supply Planner', fc: true },
@@ -26,9 +27,11 @@
   /* the whole site is light, whatever the computer's dark mode (29 Nov 2026) */
   try { document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
   var ADMIN_ALSO = [];
+  var LIVE_USERS = ['hasan', 'yasser', 'mohamad', 'drhiyam'];
   function allowed(profile, key) {
     if (!profile) return false;
     if (key === 'admin') return !!profile.is_owner || ADMIN_ALSO.indexOf(profile.username) >= 0; /* Admin: the owner only (29 Nov 2026); add usernames to ADMIN_ALSO to open it for someone else */
+    if (key === 'live') return !!profile.is_owner || LIVE_USERS.indexOf(profile.username) >= 0;
     if (profile.role === 'admin') return true;
     if (key === 'today') return true; // the Today page is for everyone in Production
     if (key === 'team' && profile.role === 'viewer') return false; // Team: admins and editors only
@@ -46,7 +49,8 @@
     list = list.filter(function (x) { return x.key !== 'admin'; }); /* Admin is a small link next to Sign out, not a page in the menu */
     list = list.filter(function (x) { return allowed(profile, x.key); });
     var t = list.filter(function (x) { return x.key === 'today'; }); if (!t.length && allowed(profile, 'today')) t = [byKey.today];
-    return t.concat(list.filter(function (x) { return x.key !== 'today'; }));
+    var lv = allowed(profile, 'live') ? [byKey.live] : [];
+    return t.concat(lv, list.filter(function (x) { return x.key !== 'today' && x.key !== 'live'; }));
   }
   function firstPageOf(profile) { var p = ordered(profile)[0]; return p ? p.href : null; }
   function firstPage(profile) { return firstPageOf(profile); }
