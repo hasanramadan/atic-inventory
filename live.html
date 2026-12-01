@@ -69,7 +69,7 @@ var EDIT = ['hasan', 'yasser'];
 var TODAY = (function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
 var NAMES = { GM: 'Grenadine Molasses', RW: 'Rose Water', BW: 'Blossom Water', LS: 'Lemon Substitute', WV: 'White Vinegar', FC: 'Fruit Cordial' };
 var SIZES = ['300ml', '500ml', '750ml', '1L', '3.785L'];
-var PER_PAL = { '750ml': 70, '300ml': 84, '500ml': 70, '1L': 84, '3.785L': 40 };
+var PER_PAL = { 'GM|300ml': 72, '750ml': 70, '300ml': 84, '500ml': 70, '1L': 84, '3.785L': 40 };
 var TANK_CAP = 15;
 function $(s) { return document.querySelector(s); }
 function esc(s) { return A.esc(s); }
@@ -106,7 +106,7 @@ function tankSvg(inTank, prep) {
 
 function card(s) {
   var L = sec(s), run = running(s), ed = canEdit(), P = L.pallets, ctn = P.reduce(function (t, x) { return t + (Number(x.ctn) || 0); }, 0), exp = expected(s);
-  var per = PER_PAL[run.size] || 70, full = P.filter(function (x) { return x.ctn >= per; }).length;
+  var per = PER_PAL[run.product + '|' + run.size] || PER_PAL[run.size] || 70, full = P.filter(function (x) { return x.ctn >= per; }).length;
   var first = P.length ? P[0].at : null, hrs = first ? Math.max(0.25, (Date.now() - new Date(TODAY + 'T07:00:00').getTime()) / 3600000) : null, pace = hrs ? ctn / hrs : null;
   var T = L.tank, h = '<div class="sc"><div class="sc-h"><div><h2>' + (s === 'S1' ? 'Section 1' : 'Section 2') + '</h2><div class="prod">' + (run.product ? esc(NAMES[run.product] || run.product) + ' ' + esc(run.size) + (run.from ? ' · <span style="opacity:.7">' + esc(run.from) + '</span>' : '') : 'Nothing set') + '</div></div>' +
     (ed ? '<div style="display:flex;gap:6px"><select data-prod="' + s + '"><option value="">Product…</option>' + Object.keys(NAMES).map(function (k) { return '<option value="' + k + '"' + (run.product === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><select data-size="' + s + '">' + SIZES.map(function (z) { return '<option' + (run.size === z ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select></div>' : '') + '</div>';
