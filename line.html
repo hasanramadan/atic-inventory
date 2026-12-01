@@ -460,8 +460,13 @@ function factoryRuns(date, sec) {
 }
 function applySavedPlan() {
   for (const sec of SECS) {
-    const p = S.plans.find(x => x.date === S.date && x.sec === sec);
+    let p = S.plans.find(x => x.date === S.date && x.sec === sec);
     const i = S.inp[sec];
+    /* a forecast saved before the previous day's actual was entered is out of date: start again from the actual + factory plan */
+    if (p && p.savedAt) {
+      const prevA = (S.actuals || []).filter(a => a.sec === sec && a.date < S.date && a.kind !== 'plan').sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      if (prevA && prevA.savedAt && prevA.savedAt > p.savedAt && !(i.fromPlan && i.fromPlan === p.savedAt)) p = null;
+    }
     if (!p || !p.inputs) {
       const fr = factoryRuns(S.date, sec);
       if (fr && fr.length && i.fromPlan !== 'factory:' + S.date) {
