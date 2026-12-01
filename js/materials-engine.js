@@ -258,8 +258,9 @@
       if (orderBy && orderBy < today) orderBy = orderBy; // keep overdue date for "days late"
       var daysToOrder = orderBy ? diffDays(today, orderBy) : null;
       var status = !active ? 'idle' : (daysToOrder === null ? 'ok' : daysToOrder <= 0 ? 'order' : daysToOrder <= 21 ? 'soon' : 'ok');
-      var stockNow = opening;
-      var weeksCover = weekly > 0 ? Math.max(0, opening) / weekly : null;
+      /* stock now = the count rolled to today: what was used and received since the start of this week counts too */
+      var stockNow = opening; daily.forEach(function (x) { if (x.date < today && !x.beforeCount) stockNow = x.closing; });
+      var weeksCover = weekly > 0 ? Math.max(0, stockNow) / weekly : null;
       var arrival = addDays(today, lead.max);
       var projAtArrival = (function () {
         var wi = Math.floor(diffDays(start, arrival) / 7); var x = weeks[Math.min(wi, weeks.length - 1)]; return x ? x.closing : 0;
@@ -342,7 +343,7 @@
     if (!r.active) return ['None of the current recipes use this material, so nothing is being consumed.'];
     var out = [];
     var counted = r.countedOn === today ? 'today' : 'on ' + nice(r.countedOn);
-    if (r.usedSinceCount > 0.5) out.push('Counted ' + fmt(r.stockCounted, r.unit) + ' ' + counted + '. About ' + fmt(r.usedSinceCount, r.unit) + ' has been used since' + (r.actualSince ? ' (' + r.actualSince + ' day' + (r.actualSince === 1 ? '' : 's') + ' from the batches really prepared in the Line Planner)' : '') + ', so this week starts at roughly ' + fmt(Math.max(0, r.stockNow), r.unit) + '.');
+    if (r.usedSinceCount > 0.5) out.push('Counted ' + fmt(r.stockCounted, r.unit) + ' ' + counted + '. About ' + fmt(r.usedSinceCount, r.unit) + ' has been used since' + (r.actualSince ? ' (' + r.actualSince + ' day' + (r.actualSince === 1 ? '' : 's') + ' from the batches really prepared in the Line Planner)' : '') + ', so today it is roughly ' + fmt(Math.max(0, r.stockNow), r.unit) + '.');
     else out.push('Stock is ' + fmt(r.stockCounted, r.unit) + ', counted ' + counted + '.');
     var age = diffDays(r.countedOn, today);
     if (age > 14) out.push('This count is ' + age + ' days old. Update it on the Stock page for a sharper forecast.');
