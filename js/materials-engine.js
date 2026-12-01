@@ -260,7 +260,7 @@
       var status = !active ? 'idle' : (daysToOrder === null ? 'ok' : daysToOrder <= 0 ? 'order' : daysToOrder <= 21 ? 'soon' : 'ok');
       /* stock now = the count rolled to today: what was used and received since the start of this week counts too */
       var stockNow = opening; daily.forEach(function (x) { if (x.date < today && !x.beforeCount) stockNow = x.closing; });
-      var weeksCover = weekly > 0 ? Math.max(0, stockNow) / weekly : null;
+      var weeksCover = runOut ? Math.max(0, diffDays(today, runOut)) / 7 : weekly > 0 ? Math.max(0, stockNow) / weekly : null; /* cover follows the plan when it says when the stock runs out */
       var arrival = addDays(today, lead.max);
       var projAtArrival = (function () {
         var wi = Math.floor(diffDays(start, arrival) / 7); var x = weeks[Math.min(wi, weeks.length - 1)]; return x ? x.closing : 0;
