@@ -85,7 +85,8 @@ const ENGINE = (() => {
     const changes = [];
     const list = (actuals || []).filter(a => a && a.date && !a.noRun && !a.excludeFromLearning && (!before || a.date < before))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sec < b.sec ? -1 : 1));
-    const wOf = a => LOG_WEIGHT * (ref ? 0.5 ** (Math.max(0, daysBetween(a.date, ref)) / LOG_HALF_LIFE) : 1);
+    const HL = opts.halfLife || LOG_HALF_LIFE, LW = opts.logWeight || LOG_WEIGHT;
+    const wOf = a => LW * (ref ? 0.5 ** (Math.max(0, daysBetween(a.date, ref)) / HL) : 1);
     const acc = {};
     const push = (k, obs, w) => { if (!isFinite(obs) || obs < 0 || !(w > 0)) return; (acc[k] = acc[k] || []).push([obs, w]); };
     const lastBySec = {};
