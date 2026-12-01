@@ -11,7 +11,7 @@ const ENGINE = (() => {
     : (cat === C.MS || cat === C.CO || cat === C.PREP) ? 'plan'
     : cat === C.RUN ? 'run' : cat === C.IDLE ? 'idle' : 'unpl';
   const LOG_WEIGHT = 3;          // one logged day counts like 3 history days
-  const LOG_HALF_LIFE = 60;      // days; recent logged days count more
+  const LOG_HALF_LIFE = 14;      // days; recent logged days count more (was 60; backtest 1 Dec 2026: 14 is best)
   const BAL_EPS = 0.05;          // batches; less than this counts as "no balance"
   const clone = o => JSON.parse(JSON.stringify(o));
   const round = (x, d = 0) => { const f = 10 ** d; return Math.round(x * f) / f; };
@@ -77,13 +77,26 @@ const ENGINE = (() => {
   }
 
   // ---------------------------------------------------------------- learning
+  /* a breakdown day (very long stoppage, or the line filled less than half the shift) teaches nothing about a normal day */
+  function isBreakdown(a) { const st = num(a.stopMin), w = num(a.workMin), f = num(a.fillMin); return (st != null && st >= 250) || (w != null && f != null && w >= 300 && f < 0.5 * w); }
+  /* Calibration: how the last normal days of this section came out against the forecast the model would have made for them
+     (same batches, before knowing the day). The median actual ÷ forecast, kept between 0.85 and 1.15, corrects this section's speed. */
+  function calibrate(P0, actuals, date, sec, opts = {}) {
+    const k = opts.k || 14, prior = (actuals || []).filter(a => a && a.sec === sec && a.date < date && !a.noRun && !a.excludeFromLearning && !isBreakdown(a) && num(a.boxes) > 0)
+      .sort((a, b) => a.date < b.date ? -1 : 1).slice(-k), rat = [];
+    for (const a of prior) { try { const L = learn(P0, actuals, { before: a.date }); const f = forecast(L.P, reforecastInput(P0, actuals, a)); if (f && f.boxes && f.boxes.p50 > 0) rat.push(num(a.boxes) / f.boxes.p50); } catch (e) { } }
+    if (rat.length < 4) return { factor: 1, n: rat.length };
+    rat.sort((x, y) => x - y); const m = rat.length % 2 ? rat[(rat.length - 1) / 2] : (rat[rat.length / 2 - 1] + rat[rat.length / 2]) / 2;
+    return { factor: Math.max(0.85, Math.min(1.15, m)), n: rat.length };
+  }
+  function applyCalibration(P, sec, factor) { if (!(factor > 0) || factor === 1) return P; Object.keys(P.speed || {}).forEach(k => { if (k.endsWith('|' + sec)) { const s = P.speed[k]; s.p10 *= factor; s.p50 *= factor; s.p90 *= factor; } }); return P; }
   // Blend history parameters with logged actuals. Each actual counts like LOG_WEIGHT history days,
   // discounted by age (half-life LOG_HALF_LIFE days). History weight = its own sample size, capped.
   function learn(P, actuals, opts = {}) {
     const before = opts.before || null, ref = opts.ref || before || opts.today || null;
     const E = clone(P);
     const changes = [];
-    const list = (actuals || []).filter(a => a && a.date && !a.noRun && !a.excludeFromLearning && (!before || a.date < before))
+    const list = (actuals || []).filter(a => a && a.date && !a.noRun && !a.excludeFromLearning && !isBreakdown(a) && (!before || a.date < before))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sec < b.sec ? -1 : 1));
     const HL = opts.halfLife || LOG_HALF_LIFE, LW = opts.logWeight || LOG_WEIGHT;
     const wOf = a => LW * (ref ? 0.5 ** (Math.max(0, daysBetween(a.date, ref)) / HL) : 1);
@@ -629,7 +642,7 @@ const ENGINE = (() => {
     }
     return out.join('\n');
   }
-  return { filledRuns, SHIFT, C, GROUP, MACH_CATS, CHG_LABEL, WD, COMPONENTS, hhmm, parseHHMM, itemKey, changeType, weekdayIdx, addDays, hashStr, rng, intSplit, batchInfo,
+  return { isBreakdown, calibrate, applyCalibration, filledRuns, SHIFT, C, GROUP, MACH_CATS, CHG_LABEL, WD, COMPONENTS, hhmm, parseHHMM, itemKey, changeType, weekdayIdx, addDays, hashStr, rng, intSplit, batchInfo,
     inputRuns, actualRuns, actualTotals, learn, forecast, planSummary, compare, weekly, topReasons, csv, reportCsv, actualMachine, reforecastInput };
 })();
 // ==ENGINE END==

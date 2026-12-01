@@ -360,7 +360,7 @@
 <script src="js/io.js?v=202611292030"></script>
 <script src="js/excel.js?v=202611291100"></script>
 <script src="js/word.js?v=202611291100"></script>
-<script src="js/line-engine.js?v=hl1"></script>
+<script src="js/line-engine.js?v=cal1"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 // The engine is in js/line-engine.js (shared with ATIC BETA 2.0, Supply Planner and Forecast Results).
@@ -501,6 +501,9 @@ function engineInput(sec) {
 // ---------------------------------------------------------------- forecast + cards
 function compute() {
   S.L = ENGINE.learn(P0, S.actuals, { before: S.date });
+  /* correct each section by how its last 14 normal days came out against the forecast (computed once per date) */
+  S.cal = S.cal || {}; const ck = S.date + '|' + S.actuals.length;
+  for (const sec of SECS) { if (!S.cal[sec] || S.cal[sec].key !== ck) { try { S.cal[sec] = Object.assign(ENGINE.calibrate(P0, S.actuals, S.date, sec), { key: ck }); } catch (e) { S.cal[sec] = { factor: 1, n: 0, key: ck }; } } ENGINE.applyCalibration(S.L.P, sec, S.cal[sec].factor); }
   S.Lall = ENGINE.learn(P0, S.actuals, { today: todayIso() });
   for (const sec of SECS) {
     try { S.fc[sec] = ENGINE.forecast(S.L.P, engineInput(sec)); } catch (e) { S.fc[sec] = null; console.error(e); }
