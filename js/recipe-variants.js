@@ -155,6 +155,7 @@ function runOutHTML(r) { var p = runOutParts(r); return '<span class="ro"><b cla
 
   /* ---------- Recipes in use: ONE place that says which recipe each product uses now. Factory plan, Preparation,
      raw-material use, Today and the assistant all follow it from its start date (1 Dec 2026). ---------- */
+  function recDoc() { return S.saved.recipes || {}; }
   window.recInUse = function (p) { var u = (recDoc().inUse || {})[p]; return u && u.recipe != null ? u : null; };
   window.recInUseName = function (p) { var u = window.recInUse(p); return recipeName(p, u && u.recipe !== 'std' ? u.recipe : ''); };
   window.inUsePanel = function () {
