@@ -516,6 +516,13 @@
     if (!confirm('Replace the stock with this count of ' + d + '? Lots packed after that day are added from the Line actuals. Loads marked loaded before it stay in the history.')) return;
     F.history = (F.history || []).concat([{ asOf: F.asOf, lines: F.lines, alloc: F.alloc, savedAt: new Date().toISOString() }]).slice(-6);
     F.asOf = d; F.source = R.name; F.lines = out; F.alloc = alloc; F.assign = {}; F.loads = (F.loads || []).filter(function (x) { return x.status !== 'loaded' || (x.loadedOn || '') > d; });
+    /* rows the file marks LOADED have left the factory: they become a loaded truck (per destination + DN), so they leave the stock
+       and stay in Loaded trucks, instead of showing as stock again (2 Dec 2026, DN 769) */
+    var gone = {};
+    R.rows.forEach(function (r, i) { if (!/^loaded/i.test(r.lstatus || '')) return; var id = out[i].id, k = (r.dest || '') + '|' + (r.dn || ''); (gone[k] = gone[k] || { dest: r.dest || '', dn: r.dn || '', date: r.loadDate || d, picks: [] }).picks.push({ line: id, qty: r.qty }); });
+    Object.keys(gone).forEach(function (k) { var g = gone[k];
+      F.loads = F.loads.filter(function (x) { return !(x.status === 'loaded' && String(x.dn || '') === String(g.dn) && g.dn && tkey(x.dest, x.dn) === tkey(g.dest, g.dn)); });
+      F.loads.push({ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dest: g.dest, dn: g.dn, date: g.date, pallets: ((F.trucks || {})[tkey(g.dest, g.dn)] || {}).pallets || 22, picks: g.picks, status: 'loaded', loadedOn: g.date, loadedBy: who(), at: new Date().toISOString(), fromFile: R.name }); });
     save();
   }
   function importStock(book) { checkDialog(parseFinished(book)); }
