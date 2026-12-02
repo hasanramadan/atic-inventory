@@ -49,10 +49,11 @@
 .prow{display:grid;grid-template-columns:18px 1fr auto auto auto 34px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .prow .dot{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 2px 6px rgba(0,0,0,.2)}
 .prow select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 15px var(--f-body)}
-.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
-.step button{width:38px;height:40px;border:0;background:transparent;font:600 20px var(--f-body);color:var(--ink);cursor:pointer}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface-2)}
+.step button{width:52px;height:56px;border:0;background:transparent;font:600 26px var(--f-body);color:var(--ink);cursor:pointer}
 .step button:hover{background:var(--line)}
-.step input{width:58px;height:40px;border:0;text-align:center;font:600 18px var(--f-mono);background:var(--surface);color:var(--ink);-moz-appearance:textfield}
+.step input{width:92px;height:56px;border:0;text-align:center;font:700 28px var(--f-mono);background:var(--surface);color:var(--ink);-moz-appearance:textfield}
+.recin{font-size:13px;font-weight:600;background:#eef4f0;color:#1f5b40;border-radius:999px;padding:4px 12px;white-space:nowrap}
 .step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none}
 .x{border:0;background:transparent;color:var(--faint);font-size:20px;cursor:pointer;border-radius:8px;height:34px}.x:hover{color:var(--red);background:var(--red-soft)}
 .add{margin-top:8px;width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:12px;padding:10px;color:var(--muted);font-weight:500;cursor:pointer}.add:hover{border-color:var(--brand);color:var(--brand)}
@@ -111,7 +112,7 @@
 <script src="js/shell.js?v=nolive"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=rv2" defer></script>
-<script src="js/materials-engine.js?v=now2"></script>
+<script src="js/materials-engine.js?v=iu1"></script>
 <script>
 (async function () {
   var A = await ATIC.boot({ page: 'prep', area: 'preparation' }); if (!A) return;
@@ -168,6 +169,8 @@
   }
   function packsTxt(x, kg) { if (kg == null) return ''; return (PACKS[x.id] || []).filter(function (k) { return k.of === 'kg' && k.size > 0; }).map(function (k) { var n = kg / k.size; return fq(n) + ' ' + pl(k.per, n) + ' of ' + fq(k.size) + ' kg'; }).join(' or '); }
   function recList(p) { var V = (model.variants || {})[p] || {}; return [{ id: '', name: (docs.recipes && docs.recipes.names && docs.recipes.names[p]) || 'Standard' }].concat(Object.keys(V).map(function (k) { return { id: k, name: V[k].name || k }; })); }
+  /* the recipe in use (set once in Factory plan / Recipes → Recipes in use) decides; the old default only when none is set */
+  function useRec(p) { var u = docs.recipes && docs.recipes.inUse && docs.recipes.inUse[p]; if (u && u.recipe != null && (!u.from || S.date >= u.from)) return u.recipe === 'std' ? '' : u.recipe; return ((docs.recipes && docs.recipes.defaults) || {})[p] || ''; }
   function recOf(p, v, sec) { var V = v && model.variants && model.variants[p] && model.variants[p][v]; return (V ? V[sec] : (model.recipes[p] || {})[sec]) || {}; }
   var PRODS = model.products.map(function (p) { return p.id; }).filter(function (p) { return PN[p]; });
 
@@ -187,7 +190,7 @@
     if (!out['SEC-1'].length && !out['SEC-2'].length) {
       var ld = docs.plan && docs.plan.lineDays && docs.plan.lineDays[date];
       if (ld) ['SEC-1', 'SEC-2'].forEach(function (sc) { (ld[sc] || []).forEach(function (x) { if (PN[x.product] && Number(x.batches) > 0) out[sc].push({ p: x.product, z: x.size || '', v: x.recipe || '', b: Math.round(Number(x.batches) * 1000) / 1000 }); }); });
-      ['SEC-1', 'SEC-2'].forEach(function (sc) { out[sc].forEach(function (e) { if (!e.v) e.v = ((docs.recipes && docs.recipes.defaults) || {})[e.p] || ''; }); });
+      ['SEC-1', 'SEC-2'].forEach(function (sc) { out[sc].forEach(function (e) { e.v = useRec(e.p); }); });
       if (out['SEC-1'].length || out['SEC-2'].length) src = 'factory';
       var fp = !src && docs.plan && docs.plan.days && docs.plan.days[date];
       if (fp) { Object.keys(fp).forEach(function (k) { var q = k.split('|'); if (q[1] && out[q[1]] && Math.round(fp[k]) > 0 && PN[q[0]]) out[q[1]].push({ p: q[0], b: Math.round(fp[k]) }); }); if (out['SEC-1'].length || out['SEC-2'].length) src = 'factory'; }
@@ -208,7 +211,7 @@
     Object.keys(S.rows).filter(function (sec) { return !only || sec === only; }).forEach(function (sec) {
       S.rows[sec].forEach(function (row) {
         if (!row.p || !(row.b > 0)) return;
-        if (row.v === undefined) row.v = ((docs.recipes && docs.recipes.defaults) || {})[row.p] || ''; var rec = recOf(row.p, row.v, sec); row.z = row.z || '';
+        row.v = useRec(row.p); var rec = recOf(row.p, row.v, sec); row.z = row.z || '';
         Object.keys(rec).forEach(function (mid) {
           var per = Number(rec[mid]) || 0; if (!per || !MATS[mid]) return;
           var o = out[mid] = out[mid] || { id: mid, app: 0, by: [] };
@@ -253,7 +256,7 @@
     var c = COL[r.p] || ['#cfd8d4', '#9aa'];
     return '<div class="prow"><span class="dot" style="background:radial-gradient(circle at 35% 30%,' + c[0] + ',' + c[1] + ')"></span>' +
       '<select data-s="' + sec + '" data-i="' + i + '" aria-label="Product"><option value="">Choose a product…</option>' + PRODS.map(function (p) { return '<option value="' + p + '"' + (p === r.p ? ' selected' : '') + '>' + PN[p] + '</option>'; }).join('') + '</select>' +
-      (recList(r.p).length > 1 ? '<select class="rv" data-s="' + sec + '" data-i="' + i + '" aria-label="Recipe" style="width:auto">' + recList(r.p).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === (r.v || '') ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' : '') +
+      (recList(r.p).length > 1 ? '<span class="recin" title="Recipe in use: change it in Factory plan → Recipes in use">' + esc((recList(r.p).filter(function (x) { return x.id === useRec(r.p); })[0] || { name: 'Standard' }).name) + '</span>' : '') +
       '<select class="zs" data-s="' + sec + '" data-i="' + i + '" aria-label="Size" style="width:auto">' + ((SIZES[r.p] || []).length ? SIZES[r.p].map(function (z) { return '<option' + (z === r.z ? ' selected' : '') + '>' + z + '</option>'; }).join('') : '<option value="">–</option>') + '</select>' +
       '<div class="step"><button type="button" data-d="-1" data-s="' + sec + '" data-i="' + i + '" aria-label="One batch less">−</button><input type="number" min="0" step="any" inputmode="decimal" value="' + (r.b || 0) + '" data-s="' + sec + '" data-i="' + i + '" aria-label="Batches"><button type="button" data-d="1" data-s="' + sec + '" data-i="' + i + '" aria-label="One batch more">+</button></div>' +
       '<button type="button" class="x" data-rm="' + i + '" data-s="' + sec + '" aria-label="Remove">×</button></div>';

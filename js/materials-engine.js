@@ -68,7 +68,7 @@
        A section left empty uses the other section's amounts, like the main recipe. */
     m.variants = clone((saved.recipes && saved.recipes.variants) || {});
     /* the recipe used when nothing else says so (GM: No Irani, UAE instead), and the recipes really used on past days, kept apart from the factory plan so a new plan never changes the past */
-    m.recDefault = clone((saved.recipes && saved.recipes.defaults) || {}); m.recHist = clone((saved.recipes && saved.recipes.history) || {});
+    m.recDefault = clone((saved.recipes && saved.recipes.defaults) || {}); m.recInUse = clone((saved.recipes && saved.recipes.inUse) || {}); m.recHist = clone((saved.recipes && saved.recipes.history) || {});
     Object.keys(m.variants).forEach(function (p) { Object.keys(m.variants[p] || {}).forEach(function (v) {
       var r = m.variants[p][v]; ['SEC-1', 'SEC-2'].forEach(function (s) { var o = s === 'SEC-1' ? 'SEC-2' : 'SEC-1'; r[s] = Object.assign({}, r[s] || {}); Object.keys(r[o] || {}).forEach(function (k) { if (!(Number(r[s][k]) > 0) && Number(r[o][k]) > 0) r[s][k] = Number(r[o][k]); }); });
     }); });
@@ -138,10 +138,17 @@
     return res;
   }
   // recipe mix for a day: the plan's line list can hold several runs of one product with different recipes (e.g. 5 batches no caramel, then 4 standard)
+  /* the recipe in use (Recipes in use, one place for the whole site): from its start date on, every batch of the product uses it */
+  function inUseOf(m, day, product) { var u = m.recInUse && m.recInUse[product]; return u && u.recipe != null && (!u.from || day >= u.from) ? u : null; }
   function mixOf(m, day, product, section) {
-    var L = m.plan && m.plan.lineDays && m.plan.lineDays[day] && m.plan.lineDays[day][section];
+    var u = inUseOf(m, day, product), uMix = u ? [{ variant: u.recipe && u.recipe !== 'std' ? u.recipe : null, batches: 1e9 }] : null;
+    var today = m.today || (function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+    if (u && day >= today) return uMix; /* today and the future: the recipe in use, whatever the plan says */
     var has = function (A) { return A && A.some(function (x) { return x.product === product && Number(x.batches) > 0 && x.recipe; }); };
-    if (!has(L)) { var H = m.recHist && m.recHist.mix && m.recHist.mix[day] && m.recHist.mix[day][section]; if (has(H)) L = H; }
+    var H = m.recHist && m.recHist.mix && m.recHist.mix[day] && m.recHist.mix[day][section], L = null;
+    if (has(H)) L = H; /* past days: what was really used */
+    else if (u) return uMix;
+    else { L = m.plan && m.plan.lineDays && m.plan.lineDays[day] && m.plan.lineDays[day][section]; }
     if (!L) return null;
     var xs = L.filter(function (x) { return x.product === product && Number(x.batches) > 0; });
     if (!xs.length || !xs.some(function (x) { return x.recipe; })) return null;

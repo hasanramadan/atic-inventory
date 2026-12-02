@@ -15,6 +15,7 @@
       data = Object.assign({}, data);
       if (!('variants' in data)) data.variants = variants();
       if (!('names' in data)) data.names = names();
+      ['inUse', 'defaults', 'history', 'log'].forEach(function (k) { if (!(k in data) && recDoc()[k] !== undefined) data[k] = JSON.parse(JSON.stringify(recDoc()[k])); });
     }
     return _save(name, data);
   };
@@ -151,4 +152,27 @@ function runOutHTML(r) { var p = runOutParts(r); return '<span class="ro"><b cla
     if (m.orderVia) h = h.replace(/(<span class="unit">)([^<]*)(<\/span>)/, '$1$2 · <b style="color:var(--ink)">ordered through ' + esc(m.orderVia) + '</b>$3');
     return h;
   };
+
+  /* ---------- Recipes in use: ONE place that says which recipe each product uses now. Factory plan, Preparation,
+     raw-material use, Today and the assistant all follow it from its start date (1 Dec 2026). ---------- */
+  window.recInUse = function (p) { var u = (recDoc().inUse || {})[p]; return u && u.recipe != null ? u : null; };
+  window.recInUseName = function (p) { var u = window.recInUse(p); return recipeName(p, u && u.recipe !== 'std' ? u.recipe : ''); };
+  window.inUsePanel = function () {
+    var ps = BASE.products.filter(function (p) { return recipeList(p.id).length > 1; }); if (!ps.length) return '';
+    var ed = !!S.canWrite;
+    return '<div class="panel inuse"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:17px;margin:0">Recipes in use now</h3><span class="small muted">The whole site follows this: factory plan, preparation, raw-material use, Today.</span></div><div class="iu-list">' +
+      ps.map(function (p) { var u = window.recInUse(p.id), cur = u ? (u.recipe === 'std' ? '' : u.recipe) : ''; return '<div class="iu"><span class="pc pc-' + p.id + '">' + p.id + '</span><b>' + esc(PN[p.id]) + '</b>' +
+        (ed ? '<select data-inuse="' + p.id + '">' + recipeList(p.id).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' : '<span class="iu-n">' + esc(window.recInUseName(p.id)) + '</span>') +
+        '<span class="small muted">' + (u ? 'since ' + U.nice(u.from) + (u.by ? ' · ' + esc(u.by) : '') : 'not set') + '</span></div>'; }).join('') + '</div></div>';
+  };
+  if (!document.getElementById('iucss')) document.head.insertAdjacentHTML('beforeend', '<style id="iucss">.inuse{border-left:4px solid var(--brand,#1b4d3a)}.iu-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.iu{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.iu select{font:inherit;font-weight:600;padding:7px 10px;border-radius:9px;border:1px solid var(--line)}.iu-n{font-weight:600}.iuchip{display:inline-block;margin-top:4px;font-size:12.5px;background:#eef4f0;color:#1f5b40;border-radius:999px;padding:2px 10px}</style>');
+  document.addEventListener('change', function (e) {
+    var el = e.target.closest && e.target.closest('[data-inuse]'); if (!el) return;
+    var p = el.dataset.inuse, v = el.value || 'std', D = JSON.parse(JSON.stringify(recDoc())), who = (S.profile && (S.profile.full_name || S.profile.username)) || '';
+    var prev = (D.inUse || {})[p];
+    D.inUse = D.inUse || {}; D.inUse[p] = { recipe: v, from: TODAY, by: who, at: new Date().toISOString() };
+    D.defaults = D.defaults || {}; D.defaults[p] = v === 'std' ? '' : v;
+    D.log = (D.log || []).concat([{ id: 'u' + Date.now(), at: new Date().toISOString(), date: TODAY, product: p, from: prev ? recipeName(p, prev.recipe === 'std' ? '' : prev.recipe) : '', to: recipeName(p, v === 'std' ? '' : v), why: 'Recipe in use changed', confirmed: true }]);
+    S.saved.recipes = D; saveDoc('recipes', D); toast(PN[p] + ': ' + recipeName(p, v === 'std' ? '' : v) + ' is now the recipe in use, from today.'); if (typeof render === 'function') render();
+  });
 })();

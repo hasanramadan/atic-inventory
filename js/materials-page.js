@@ -352,7 +352,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
   after.stock = function (fc) { _aStock(fc); var f = $('#xlStock'); if (f) f.onchange = function () { if (this.files[0]) stockImport(this.files[0]); this.value = ''; }; };
   vOrders = function (fc) { return _vOrders(fc).replace('<div class="row"></div></div>', '<div class="row">' + fileBtn('xlOrd', 'Import orders (Excel)') + '</div></div>'); };
   after.orders = function (fc) { _aOrders(fc); var f = $('#xlOrd'); if (f) f.onchange = function () { if (this.files[0]) ordersImport(this.files[0]); this.value = ''; }; };
-  vRecipes = function (fc) { return _vRec(fc).replace('<div class="row"></div></div>', '<div class="row">' + fileBtn('xlRec', 'Import recipes (Excel)') + '</div></div>'); };
+  vRecipes = function (fc) { return (window.inUsePanel ? inUsePanel() : '') + _vRec(fc).replace('<div class="row"></div></div>', '<div class="row">' + fileBtn('xlRec', 'Import recipes (Excel)') + '</div></div>'); };
   after.recipes = function (fc) { _aRec(fc); var f = $('#xlRec'); if (f) f.onchange = function () { if (this.files[0]) recipesImport(this.files[0]); this.value = ''; }; };
 })();
 
