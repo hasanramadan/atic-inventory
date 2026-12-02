@@ -3,7 +3,7 @@
    Runs after the page's main script, so it can use S, BASE, saveDoc, render, go, U, fmtN, esc, toast, TODAY, deriveDays. */
 var LP = { days: {}, secs: {}, list: [] };
 var X = window.ATICExcel;
-var MAT_MODES = { inv: ['overview', 'report', 'inventory', 'daily', 'orders'], plan: ['forecast', 'calc'], set: ['recipes', 'stock', 'alerts', 'history'] };
+var MAT_MODES = { inv: ['overview', 'report', 'inventory', 'daily', 'orders'], plan: ['forecast', 'calc'], set: ['recipes', 'rechist', 'stock', 'alerts', 'history'] };
 function matModeOf(h, q) { if (/[?&]set=1/.test(q || '')) return 'set'; if (/[?&]p=plan/.test(q || '')) return 'plan'; return MAT_MODES.set.indexOf(h) >= 0 ? 'set' : MAT_MODES.plan.indexOf(h) >= 0 ? 'plan' : 'inv'; }
 function matUrl(v) { var m = matModeOf(v, ''); return 'materials.html' + (m === 'set' ? '?set=1' : m === 'plan' ? '?p=plan' : '') + '#' + v; }
 var PLAN_PE = {}, PLAN_FROM_TODAY = true;
@@ -358,7 +358,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
 
 /* ---------- start ---------- */
 (async function () {
-  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'report', label: 'Stock report' }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'forecast', label: 'Factory plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
+  var ALLSUBS = [{ id: 'overview', label: 'Overview', badge: ' ', badgeHidden: true }, { id: 'report', label: 'Stock report' }, { id: 'inventory', label: 'Inventory', badge: ' ', badgeHidden: true }, { id: 'daily', label: 'Daily consumption' }, { id: 'orders', label: 'Orders & receiving' }, { id: 'forecast', label: 'Factory plan' }, { id: 'calc', label: 'Production calculator' }, { id: 'recipes', label: 'Recipes' }, { id: 'rechist', label: 'Recipe history' }, { id: 'stock', label: 'Stock & lead times' }, { id: 'alerts', label: 'Email alerts' }, { id: 'history', label: 'History' }];
   /* one page, three homes (30 Nov 2026): Inventory → Raw materials (overview, inventory, daily, orders);
      Production → Factory plan (forecast + calculator); Production → Settings (recipes, stock, alerts, history) */
   var h0 = location.hash.slice(1), mode = matModeOf(h0, location.search);
@@ -370,7 +370,7 @@ function fileBtn(id, label) { return '<label class="btn" for="' + id + '" style=
   if (!A) return;
   S.profile = A.profile; S.canWrite = A.canWrite;
   var actsP = A.planner.list('actuals').catch(function () { return null; });
-  var h = location.hash.slice(1); if (['overview', 'report', 'forecast', 'calc', 'recipes', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
+  var h = location.hash.slice(1); if (['overview', 'report', 'forecast', 'calc', 'recipes', 'rechist', 'inventory', 'daily', 'stock', 'orders', 'alerts', 'history'].indexOf(h) >= 0) S.view = h; if (MAT_MODES[window.ATIC_MAT_MODE].indexOf(S.view) < 0) S.view = MAT_MODES[window.ATIC_MAT_MODE][0];
   var acts = await actsP; if (acts) buildLP(acts.map(function (x) { return x.data; })); /* no Line Planner access: forecast uses plan / average pace */
   await loadDocs();
   if (!S.channel) S.channel = A.docs.subscribe(function () { loadDocs(); });
@@ -1732,4 +1732,37 @@ window.vReport = function (fc) {
   if (now.length) h += '<h3>In use now<small>used by the line on ' + (lastD ? U.nice(lastD) : '') + '</small></h3><div class="slist">' + now.map(row).join('') + '</div>';
   if (rest.length) h += '<h3>Not in use now<small>counted, not used on the last production day</small></h3><div class="slist">' + rest.map(row).join('') + '</div>';
   return h + '<p class="small muted" style="margin:12px 4px">The bar shows weeks of stock (full bar = 12 weeks); the grey mark is the lead time of a new order.</p></div>';
+};
+
+
+/* ---------- Recipe history (Settings): which recipe each section used, from when to when, how many batches.
+   Built from the days with a line actual (batches prepared) × the recipe recorded for that day; the recipe log below says why it changed. ---------- */
+window.vRecHist = function (fc) {
+  var m = fc.model, E = window.ATICEngine, AD = m.actualDays || {}, prods = BASE.products.filter(function (p) { return recipeList(p.id).length > 1; }).map(function (p) { return p.id; });
+  var nm = function (p, v) { return recipeName(p, v || ''); };
+  var per = {}; /* product|sec -> list of {day, parts:[{name,b}]} */
+  Object.keys(AD).sort().forEach(function (d) {
+    Object.keys(AD[d]).forEach(function (k) { var q = k.split('|'), b = Number(AD[d][k]) || 0; if (!b || prods.indexOf(q[0]) < 0) return;
+      var parts = E.batchesByRecipe(m, d, q[0], q[1], b).map(function (x) { return { name: nm(q[0], x.variant), b: x.batches }; });
+      (per[k] = per[k] || []).push({ d: d, parts: parts }); });
+  });
+  var h = '<div class="panel"><h2 style="margin:0 0 4px">Recipe history</h2><p class="small muted" style="margin:0 0 4px">Which recipe each section used, from when to when, and how many batches. Built from the Line Planner actuals and the recipe recorded for each day. The recipe in use now is set in Recipes.</p></div>';
+  if (!prods.length) return h + '<div class="panel"><p class="muted" style="margin:0">Only one recipe per product so far.</p></div>';
+  prods.forEach(function (p) {
+    ['SEC-1', 'SEC-2'].forEach(function (sec) {
+      var L = per[p + '|' + sec] || []; if (!L.length) return;
+      var periods = [];
+      L.forEach(function (x) {
+        var label = x.parts.length === 1 ? x.parts[0].name : 'Mixed: ' + x.parts.map(function (y) { return fmtN(y.b) + ' ' + y.name; }).join(' → '), bt = x.parts.reduce(function (t, y) { return t + y.b; }, 0), last = periods[periods.length - 1];
+        if (last && last.label === label && x.parts.length === 1) { last.to = x.d; last.days++; last.b += bt; } else periods.push({ label: label, from: x.d, to: x.d, days: 1, b: bt, mixed: x.parts.length > 1 });
+      });
+      var cur = window.recInUse ? recInUse(p) : null;
+      h += '<div class="panel"><h3 style="font-size:17px;margin:0 0 8px"><span class="pc pc-' + p + '">' + p + '</span> ' + esc(PN[p]) + ' · ' + (sec === 'SEC-1' ? 'Section 1' : 'Section 2') + '</h3><div class="tablewrap"><table><thead><tr><th>Recipe</th><th>From</th><th>To</th><th class="n">Days</th><th class="n">Batches</th></tr></thead><tbody>' +
+        periods.slice().reverse().map(function (x, i) { return '<tr' + (x.mixed ? ' style="background:#fff8e6"' : i === 0 ? ' style="background:#eef6f1"' : '') + '><td><b>' + esc(x.label) + '</b>' + (i === 0 && !x.mixed ? ' <span class="small muted">· latest</span>' : '') + '</td><td>' + U.nice(x.from) + '</td><td>' + U.nice(x.to) + '</td><td class="n">' + x.days + '</td><td class="n">' + fmtN(x.b) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    });
+  });
+  var log = ((S.saved.recipes || {}).log || []).slice().sort(function (a, b) { return (b.date + (b.at || '')).localeCompare(a.date + (a.at || '')); });
+  if (log.length) h += '<div class="panel"><h3 style="font-size:17px;margin:0 0 8px">Why the recipe changed</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Section</th><th>From</th><th>To</th><th>Why</th></tr></thead><tbody>' +
+    log.map(function (x) { return '<tr><td>' + U.nice(x.date) + (x.batch ? '<div class="small muted">from batch ' + x.batch + '</div>' : '') + '</td><td>' + esc(x.product || '') + '</td><td>' + esc(x.section === 'SEC-1' ? 'Section 1' : x.section === 'SEC-2' ? 'Section 2' : 'Both') + '</td><td>' + esc(x.from || '') + '</td><td><b>' + esc(x.to || '') + '</b></td><td class="small">' + esc(x.why || '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  return h;
 };
