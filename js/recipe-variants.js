@@ -161,7 +161,7 @@ function runOutHTML(r) { var p = runOutParts(r); return '<span class="ro"><b cla
   window.inUsePanel = function () {
     var ps = BASE.products.filter(function (p) { return recipeList(p.id).length > 1; }); if (!ps.length) return '';
     var ed = !!S.canWrite;
-    return '<div class="panel inuse"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:17px;margin:0">Recipes in use now</h3><span class="small muted">The whole site follows this: factory plan, preparation, raw-material use, Today.</span></div><div class="iu-list">' +
+    return '<div class="panel inuse"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:17px;margin:0">Recipes in use now</h3><span class="small muted">When a product has more than one recipe, pick the one in use here. The whole site follows it: factory plan, preparation, raw-material use, Today.</span></div><div class="iu-list">' +
       ps.map(function (p) { var u = window.recInUse(p.id), cur = u ? (u.recipe === 'std' ? '' : u.recipe) : ''; return '<div class="iu"><span class="pc pc-' + p.id + '">' + p.id + '</span><b>' + esc(PN[p.id]) + '</b>' +
         (ed ? '<select data-inuse="' + p.id + '">' + recipeList(p.id).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' : '<span class="iu-n">' + esc(window.recInUseName(p.id)) + '</span>') +
         '<span class="small muted">' + (u ? 'since ' + U.nice(u.from) + (u.by ? ' · ' + esc(u.by) : '') : 'not set') + '</span></div>'; }).join('') + '</div></div>';
