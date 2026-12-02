@@ -190,7 +190,8 @@
       h += '<div class="ldc' + (ld.status === 'loaded' ? ' done' : '') + '"><div class="ldh"><div class="row" style="gap:10px">' + (ld.dest ? flag(ld.dest) : '') + '<div><h3>' + esc(ld.dest || 'No destination') + (ld.auto ? ' <span class="chip info" style="font-size:11px;vertical-align:middle">from the lots with DN ' + esc(ld.dn) + '</span>' : '') + '</h3><div class="small muted">' + (ld.dn ? 'DN ' + esc(ld.dn) + ' · ' : '') + (ld.date ? 'Loading ' + nice(ld.date) : 'No loading date') + (ld.status === 'loaded' ? ' · <b style="color:var(--green)">Loaded ' + nice(ld.loadedOn) + '</b>' : '') + '</div></div></div>' +
         '<div class="row" style="gap:6px">' + (I.rows.length ? '<button class="btn" data-dnote="' + esc(ld.id) + '" title="Printable delivery note for this truck">🖨 Delivery note</button>' : '') + (!A.canWrite ? '' : ld.status === 'loaded' ? '<button class="btn" data-unload="' + esc(ld.id) + '" title="Put these cartons back in the stock">Undo loading</button>' : ('<button class="btn" data-tedit="' + esc(ld.id) + '">Edit truck</button>' + (ld.auto ? '' : (open ? '<button class="btn" data-lclose="1">Done</button>' : '<button class="btn" data-lopen="' + ld.id + '">Add lots</button>')) + '<button class="btn primary" data-' + (ld.auto ? 'aload' : 'lload') + '="' + esc(ld.id) + '">Mark loaded</button><button class="btn ghost" data-tdel="' + esc(ld.id) + '" title="Delete this truck">Delete</button>')) + '</div></div>';
       if (S.tedit === ld.id && A.canWrite) h += '<div class="aform" style="margin-top:10px"><input id="tDest" list="destList" value="' + esc(ld.dest || '') + '" placeholder="Destination"><input id="tDn" value="' + esc(ld.dn || '') + '" placeholder="DN"><input id="tDate" type="date" value="' + (ld.date || '') + '" title="Loading date"><input id="tPal" type="number" min="1" value="' + (ld.pallets || 22) + '" title="Pallets in a full truck"><div class="row" style="gap:6px"><button class="btn primary" id="tSave" data-id="' + esc(ld.id) + '">Save</button><button class="btn ghost" id="tX">Cancel</button><span class="small muted">Changing the DN or destination moves every lot on this truck with it.</span></div></div>';
-      h += '<div class="ldbody">' + truck3d(I) + '<div class="fill"><div class="fb"><i style="width:' + pct + '%"></i></div><div><b>' + n1(I.pal) + ' of ' + I.cap + ' pallets</b> · ' + n(I.ctn) + ' cartons' + (I.samples ? ' <span class="small muted">+ ' + I.samples + ' sample carton' + (I.samples > 1 ? 's' : '') + ' (1 per product) when loaded</span>' : '') + ' · ' + (I.pal >= I.cap - .01 ? '<b style="color:var(--green)">Full</b>' : n1(I.cap - I.pal) + ' pallets of space left') + '</div></div></div>';
+      h += '<div class="ldbody">' + truck3d(I) + '<div class="fill"><div class="fb"><i style="width:' + pct + '%"></i></div><div><b>' + n1(I.pal) + ' of ' + I.cap + ' pallets</b> · ' + n(I.ctn) + ' cartons' + (ld.status !== 'loaded' && I.rows.length ? ' <span class="small muted">+ ' + n1(sampleTotal(sampleSpec(ld, ld.picks))) + ' sample carton' + (sampleTotal(sampleSpec(ld, ld.picks)) === 1 ? '' : 's') + ' when loaded</span>' : '') + ' · ' + (I.pal >= I.cap - .01 ? '<b style="color:var(--green)">Full</b>' : n1(I.cap - I.pal) + ' pallets of space left') + '</div></div></div>';
+      if (I.rows.length && ld.dn) h += samplesBox(ld, I);
       var canEd = A.canWrite && ld.status !== 'loaded';
       h += '<div class="tablewrap" style="margin-top:10px"><table class="rec"><thead><tr><th>Product</th><th>Lot</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th class="n">Pallets</th><th></th></tr></thead><tbody>' + (I.rows.length ? I.rows.map(function (r) {
         var key = ld.id + '|' + r.i, ed = S.pedit === key && canEd;
@@ -280,23 +281,52 @@
     h += S.tab === 'loads' ? vLoads('open') : S.tab === 'loaded' ? vLoads('loaded') : vStock();
     m.innerHTML = h; bind(); window.scrollTo(0, y);
   }
-  function withSamples(picks) {
-    var L = lines(), seen = {}, out = picks.map(function (p) { return { line: p.line, qty: p.qty }; });
-    picks.forEach(function (p) { var l = L.filter(function (x) { return x.id === p.line; })[0]; if (!l || seen[l.k]) return; var used = out.filter(function (q) { return q.line === l.id; }).reduce(function (t, q) { return t + q.qty; }, 0); var used2 = function (id) { return out.filter(function (q) { return q.line === id; }).reduce(function (t, q) { return t + q.qty; }, 0); };
-      var src = l.left - used >= 1 ? l : L.filter(function (x) { return x.k === l.k && x.left - (x.planned || 0) - used2(x.id) >= 1; }).sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; })[0];
-      if (src) { seen[l.k] = 1; out.push({ line: src.id, qty: 1, sample: true }); } });
+  /* Samples per truck (2 Dec 2026): F.tsamples[dn|dest] = { 'RW|300ml': 0.5, … }. Set on the truck; when nothing is set, 1 carton per product.
+     Each sample carton is taken from a lot of that product (a lot on the truck first, else the oldest with stock) and leaves the stock with the truck. */
+  function sampleSpec(ld, picks) {
+    var own = (F.tsamples || {})[tkey(ld && ld.dest, ld && ld.dn)]; if (own) return own;
+    var L = lines(), o = {}; (picks || []).forEach(function (p) { if (p.sample) return; var l = L.filter(function (x) { return x.id === p.line; })[0]; if (l) o[l.k] = 1; }); return o;
+  }
+  function sampleTotal(spec) { return Object.keys(spec || {}).reduce(function (t, k) { return t + (Number(spec[k]) || 0); }, 0); }
+  function withSamples(picks, ld) {
+    var L = lines(), out = picks.filter(function (p) { return !p.sample; }).map(function (p) { return { line: p.line, qty: p.qty }; }), spec = sampleSpec(ld, picks);
+    var used = function (id) { return out.filter(function (q) { return q.line === id; }).reduce(function (t, q) { return t + q.qty; }, 0); };
+    Object.keys(spec).forEach(function (k) { var q = Number(spec[k]) || 0; if (!(q > 0)) return;
+      var onTruck = out.map(function (p) { return L.filter(function (x) { return x.id === p.line; })[0]; }).filter(function (l) { return l && l.k === k && l.left - used(l.id) >= q; })[0];
+      var src = onTruck || L.filter(function (x) { return x.k === k && x.left - (x.planned || 0) - used(x.id) >= q; }).sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; })[0];
+      if (src) out.push({ line: src.id, qty: q, sample: true }); });
     return out;
+  }
+  /* the samples box on a truck: − / + by half a carton, and add another product */
+  function samplesBox(ld, I) {
+    var spec = sampleSpec(ld, ld.picks), own = !!(F.tsamples || {})[tkey(ld.dest, ld.dn)], ed = A.canWrite && ld.dn, key = esc(tkey(ld.dest, ld.dn));
+    var ks = Object.keys(spec), prods = {}; lines().forEach(function (l) { if (l.left > 0) prods[l.k] = 1; });
+    var h = '<div class="smpbox"><span class="smpt">Samples' + (own ? '' : ' <span class="small muted">(1 per product until you set them)</span>') + '</span>' +
+      ks.map(function (k) { var q = Number(spec[k]) || 0; return '<span class="smp"><span class="dot" style="background:' + (COL[k.split('|')[0]] || '#888') + '"></span>' + esc(shortName(k)) + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(k) + '" data-d="-0.5">−</button>' : '') + ' <b>' + n1(q) + '</b>' + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(k) + '" data-d="0.5">+</button>' : '') + '</span>'; }).join('') +
+      (ed ? '<select class="smpadd" data-smpadd="' + key + '"><option value="">+ Add a sample…</option>' + Object.keys(prods).filter(function (k) { return ks.indexOf(k) < 0; }).sort().map(function (k) { return '<option value="' + esc(k) + '">' + esc(shortName(k)) + '</option>'; }).join('') + '</select>' : '') +
+      '<span class="small muted">Total ' + n1(sampleTotal(spec)) + ' carton' + (sampleTotal(spec) === 1 ? '' : 's') + '</span></div>';
+    return h;
+  }
+  function setSample(key, k, q) {
+    F.tsamples = F.tsamples || {};
+    var ld = allLoads(lines()).filter(function (x) { return tkey(x.dest, x.dn) === key; })[0];
+    var cur = F.tsamples[key] || (ld ? Object.assign({}, sampleSpec(ld, ld.picks)) : {});
+    if (q > 0) cur[k] = Math.round(q * 2) / 2; else delete cur[k];
+    F.tsamples[key] = cur;
+    /* a truck already loaded: its sample cartons are taken again with the new amounts */
+    (F.loads || []).forEach(function (x) { if (x.status === 'loaded' && tkey(x.dest, x.dn) === key) x.picks = withSamples(x.picks, x); });
+    save();
   }
   /* ---------- Delivery note: one printable page per truck ---------- */
   function fullD(d) { if (!d) return ''; var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
   function deliveryNote(id) {
     var L = lines(), ld = allLoads(L).filter(function (x) { return x.id === id; })[0]; if (!ld) return;
-    var loaded = ld.status === 'loaded', picks = loaded ? ld.picks : withSamples((ld.picks || []).filter(function (p) { return !p.sample; }));
+    var loaded = ld.status === 'loaded', picks = loaded ? ld.picks : withSamples((ld.picks || []).filter(function (p) { return !p.sample; }), ld);
     var I = loadInfo(Object.assign({}, ld, { picks: picks }), L), base = location.href.replace(/[^\/]*$/, '');
     var byP = {}; I.rows.forEach(function (r) { var k = r.l.k; (byP[k] = byP[k] || { c: 0, s: 0, p: 0 }); if (r.p.sample) byP[k].s += r.p.qty; else { byP[k].c += r.p.qty; byP[k].p += r.pal; } });
     var real = I.rows.filter(function (r) { return !r.p.sample; }), smp = I.rows.filter(function (r) { return r.p.sample; });
     var ctn = real.reduce(function (t, r) { return t + r.p.qty; }, 0), sc = smp.reduce(function (t, r) { return t + r.p.qty; }, 0);
-    var row = function (r, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(itemName(r.l.k)) + '</td><td><b>' + esc(r.l.lot) + '</b></td><td>' + fullD(r.l.prod) + '</td><td>' + fullD(r.l.exp) + '</td><td class="n">' + n(r.p.qty) + '</td><td class="n">' + (r.p.sample ? '–' : n1(r.pal)) + '</td><td>' + (r.p.sample ? 'Sample' : '') + '</td></tr>'; };
+    var row = function (r, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(itemName(r.l.k)) + '</td><td><b>' + esc(r.l.lot) + '</b></td><td>' + fullD(r.l.prod) + '</td><td>' + fullD(r.l.exp) + '</td><td class="n">' + (r.p.sample ? n1(r.p.qty) : n(r.p.qty)) + '</td><td class="n">' + (r.p.sample ? '–' : n1(r.pal)) + '</td><td>' + (r.p.sample ? 'Sample' : '') + '</td></tr>'; };
     var html = '<!doctype html><html><head><meta charset="utf-8"><title>Delivery note ' + esc(ld.dn || '') + ' ' + esc(ld.dest || '') + '</title><style>' +
       '@page{size:A4;margin:14mm}body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:22px;margin:0;letter-spacing:.04em}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1f3a5f;padding-bottom:10px;margin-bottom:12px}.top img{height:58px}.co{text-align:right;font-size:11px;color:#444}' +
       '.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid #999;margin-bottom:12px}.meta div{padding:6px 8px;border-right:1px solid #ccc}.meta div:last-child{border-right:0}.meta small{display:block;color:#555;font-size:10px;text-transform:uppercase;letter-spacing:.05em}.meta b{font-size:14px}' +
@@ -306,7 +336,7 @@
       '<div class="top"><div><img src="' + base + 'img/atic-logo.jpg" alt="ATIC"></div><div class="co"><h1>DELIVERY NOTE</h1>Ataya Trading &amp; Industrial Co. (ATIC), Oman<br><span class="st">' + (loaded ? 'Loaded ' + fullD(ld.loadedOn) : 'Planned, not loaded yet') + '</span></div></div>' +
       '<div class="meta"><div><small>DN number</small><b>' + esc(ld.dn || '—') + '</b></div><div><small>Destination</small><b>' + esc(ld.dest || '—') + '</b></div><div><small>Loading date</small><b>' + fullD(loaded ? ld.loadedOn : ld.date) + '</b></div><div><small>Pallets</small><b>' + n1(I.pal) + ' / ' + I.cap + '</b></div></div>' +
       '<h2>Lots on this truck</h2><table><thead><tr><th>#</th><th>Product</th><th>Lot</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th class="n">Pallets</th><th>Note</th></tr></thead><tbody>' + real.map(row).join('') + smp.map(function (r, i) { return row(r, real.length + i); }).join('') +
-      '<tr class="tot"><td colspan="5">Total</td><td class="n">' + n(ctn + sc) + (sc ? '<br><span style="font-weight:normal;font-size:10px">' + n(ctn) + ' + ' + sc + ' sample</span>' : '') + '</td><td class="n">' + n1(I.pal) + '</td><td></td></tr></tbody></table>' +
+      '<tr class="tot"><td colspan="5">Total</td><td class="n">' + n1(ctn + sc) + (sc ? '<br><span style="font-weight:normal;font-size:10px">' + n(ctn) + ' + ' + n1(sc) + ' sample</span>' : '') + '</td><td class="n">' + n1(I.pal) + '</td><td></td></tr></tbody></table>' +
       '<h2>Summary by product</h2><table><thead><tr><th>Product</th><th class="n">Cartons per pallet</th><th class="n">Cartons</th><th class="n">Sample cartons</th><th class="n">Pallets</th></tr></thead><tbody>' + Object.keys(byP).map(function (k) { var b = byP[k]; return '<tr><td>' + esc(itemName(k)) + '</td><td class="n">' + cpp(k) + '</td><td class="n">' + n(b.c) + '</td><td class="n">' + (b.s || '–') + '</td><td class="n">' + n1(b.p) + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<div class="blank"><div>Truck / container number</div><div>Seal number</div><div>Driver name &amp; phone</div></div>' +
       '<div class="sig"><div>Prepared by (warehouse)</div><div>Driver signature</div><div>Received by</div></div>' +
@@ -368,11 +398,13 @@
       save();
     }; });
     $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
-    $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = allLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)\nOne sample carton per product is added to what leaves the stock.', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: withSamples(al.picks), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
+    $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = allLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)\nThe truck\'s sample cartons leave the stock with it.', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: withSamples(al.picks, al), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
     function truckOf(id) { return allLoads(lines()).filter(function (x) { return x.id === id; })[0]; }
     function allocsOn(t) { var out = []; Object.keys(F.alloc || {}).forEach(function (lid) { (F.alloc[lid] || []).forEach(function (x, i) { if (x.dn && tkey(x.dest, x.dn) === tkey(t.dest, t.dn)) out.push({ lid: lid, i: i, x: x }); }); }); return out; }
     function ensureAlloc() { lines().forEach(function (l) { if (l.alloc.length && !(F.alloc || {})[l.id]) { F.alloc = F.alloc || {}; F.alloc[l.id] = l.alloc.map(function (x) { return Object.assign({}, x); }); } }); }
     $$('[data-dnote]').forEach(function (b) { b.onclick = function () { deliveryNote(b.dataset.dnote); }; });
+    $$('[data-smp]').forEach(function (b) { b.onclick = function () { var key = b.dataset.smp, k = b.dataset.k, ld = allLoads(lines()).filter(function (x) { return tkey(x.dest, x.dn) === key; })[0], cur = (F.tsamples || {})[key] || sampleSpec(ld, ld && ld.picks); setSample(key, k, (Number(cur[k]) || 0) + Number(b.dataset.d)); }; });
+    $$('[data-smpadd]').forEach(function (el) { el.onchange = function () { if (el.value) setSample(el.dataset.smpadd, el.value, 0.5); }; });
     $$('[data-tedit]').forEach(function (b) { b.onclick = function () { S.tedit = b.dataset.tedit; render(); }; });
     if ($('#tX')) $('#tX').onclick = function () { S.tedit = null; render(); };
     if ($('#tSave')) $('#tSave').onclick = function () {
@@ -404,7 +436,7 @@
     if ($('#aTruck')) $('#aTruck').onchange = function () { var t = openTrucks(lines()).filter(function (x) { return tkey(x.dest, x.dn) === this.value; }, this)[0]; if (!t) return; $('#aDest').value = t.dest; $('#aDn').value = t.dn; if (t.date) $('#aDate').value = t.date; var I = loadInfo(t, lines()), l = lineOf(($('#aSave') || {}).dataset.id), sp = Math.floor((I.cap - I.pal) * cpp(l.k)); var q = $('#aQty'); if (sp > 0 && (!q.value || +q.value > sp)) q.value = Math.min(sp, Math.max(0, l.left - l.dq)); };
     $$('[data-fp]').forEach(function (b) { b.onclick = function () { S.fp = b.dataset.fp; render(); }; });
     if ($('#fd')) $('#fd').onchange = function () { S.fd = this.value; render(); };
-    $$('[data-lload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.lload), mg = allLoads(lines()).filter(function (x) { return x.id === ld.id; })[0], pk = (mg || ld).picks.filter(function (p) { return !p.sample; }); if (!pk.length) { A.toast('Add lots first'); return; } var d = prompt('Loaded on which day? (YYYY-MM-DD)\nOne sample carton per product is added to what leaves the stock.', TODAY); if (!d) return; ld.picks = withSamples(pk); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); S.load = null; save(); }; });
+    $$('[data-lload]').forEach(function (b) { b.onclick = function () { var ld = ldOf(b.dataset.lload), mg = allLoads(lines()).filter(function (x) { return x.id === ld.id; })[0], pk = (mg || ld).picks.filter(function (p) { return !p.sample; }); if (!pk.length) { A.toast('Add lots first'); return; } var d = prompt('Loaded on which day? (YYYY-MM-DD)\nThe truck\'s sample cartons leave the stock with it.', TODAY); if (!d) return; ld.picks = withSamples(pk, ld); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); S.load = null; save(); }; });
     $$('[data-ldel]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this load? The lots stay in the stock.')) return; F.loads = F.loads.filter(function (x) { return x.id !== b.dataset.ldel; }); save(); }; });
   }
 
@@ -503,8 +535,8 @@
         nC++; }); if (nC) done.push(nC + ' lots corrected');
       if (Object.keys(ch).some(function (k) { return ch[k] === 'add'; })) { var nA = 0; C.forEach(function (x) { if (x.sq || !x.fq || ch[x.k] !== 'add') return; x.f.rows.forEach(function (r, j) { var id = 'm' + Date.now().toString(36) + nA + j; F.lines = (F.lines || []).concat([{ id: id, name: r.name, product: r.product, brand: r.brand, size: r.size, section: r.section, qty: r.qty, prod: r.prod, exp: r.exp, lot: r.lot, dest: '', dn: '', loadDate: null, remark: 'From ' + R.name, src: 'manual', addedBy: who(), at: new Date().toISOString() }]); if (r.dest) (F.alloc = F.alloc || {})[id] = [{ dest: r.dest, qty: r.qty, dn: r.dn, loadDate: r.loadDate }]; }); nA++; }); done.push(nA + ' lots added'); }
       back.querySelectorAll('.cLd:checked').forEach(function (c) { var t = allLoads(lines()).filter(function (x) { return x.id === c.value; })[0]; if (!t) return; var d = (back.querySelector('.cLdD[data-id="' + c.value + '"]') || {}).value || R.date, pk = t.picks.filter(function (p) { return !p.sample; });
-        if (t.auto) F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dest: t.dest, dn: t.dn, date: t.date, pallets: t.pallets, picks: withSamples(pk), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]);
-        else { var ld = ldOf(t.id); if (ld) { ld.picks = withSamples(pk); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); } }
+        if (t.auto) F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dest: t.dest, dn: t.dn, date: t.date, pallets: t.pallets, picks: withSamples(pk, t), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]);
+        else { var ld = ldOf(t.id); if (ld) { ld.picks = withSamples(pk, ld); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); } }
         done.push('DN ' + t.dn + ' loaded'); });
       back.remove(); if (!done.length) return; F.checks = (F.checks || []).concat([{ file: R.name, date: R.date, at: new Date().toISOString(), by: who(), result: done.join(', ') }]).slice(-20); save(); A.toast(done.join(' · '));
     };
@@ -522,7 +554,7 @@
     R.rows.forEach(function (r, i) { if (!/^loaded/i.test(r.lstatus || '')) return; var id = out[i].id, k = (r.dest || '') + '|' + (r.dn || ''); (gone[k] = gone[k] || { dest: r.dest || '', dn: r.dn || '', date: r.loadDate || d, picks: [] }).picks.push({ line: id, qty: r.qty }); });
     Object.keys(gone).forEach(function (k) { var g = gone[k];
       F.loads = F.loads.filter(function (x) { return !(x.status === 'loaded' && String(x.dn || '') === String(g.dn) && g.dn && tkey(x.dest, x.dn) === tkey(g.dest, g.dn)); });
-      F.loads.push({ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dest: g.dest, dn: g.dn, date: g.date, pallets: ((F.trucks || {})[tkey(g.dest, g.dn)] || {}).pallets || 22, picks: g.picks, status: 'loaded', loadedOn: g.date, loadedBy: who(), at: new Date().toISOString(), fromFile: R.name }); });
+      F.loads.push({ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dest: g.dest, dn: g.dn, date: g.date, pallets: ((F.trucks || {})[tkey(g.dest, g.dn)] || {}).pallets || 22, picks: (F.tsamples || {})[tkey(g.dest, g.dn)] ? withSamples(g.picks, g) : g.picks, status: 'loaded', loadedOn: g.date, loadedBy: who(), at: new Date().toISOString(), fromFile: R.name }); });
     save();
   }
   function importStock(book) { checkDialog(parseFinished(book)); }
