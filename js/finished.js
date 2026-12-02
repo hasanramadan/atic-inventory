@@ -310,7 +310,7 @@
   function samplesBox(ld, I) {
     var spec = sampleSpec(ld, ld.picks), own = !!(F.tsamples || {})[tkey(ld.dest, ld.dn)], ed = A.canWrite && ld.dn, key = esc(tkey(ld.dest, ld.dn));
     var ks = Object.keys(spec), prods = {}; lines().forEach(function (l) { if (l.left > 0) prods[l.k] = 1; });
-    var h = '<div class="smpbox"><span class="smpt">Samples' + (own ? '' : ' <span class="small muted">(1 per product until you set them)</span>') + '</span>' +
+    var h = '<div class="smpbox"><span class="smpt">Samples' + (own || ld.status === 'loaded' ? '' : ' <span class="small muted">(1 per product until you set them)</span>') + '</span>' +
       ks.map(function (k) { var q = Number(spec[k]) || 0; return '<span class="smp"><span class="dot" style="background:' + (COL[k.split('|')[0]] || '#888') + '"></span>' + esc(shortName(k)) + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(k) + '" data-d="-0.5">−</button>' : '') + ' <b>' + n1(q) + '</b>' + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(k) + '" data-d="0.5">+</button>' : '') + '</span>'; }).join('') +
       (ed ? '<select class="smpadd" data-smpadd="' + key + '"><option value="">+ Add a sample…</option>' + Object.keys(prods).filter(function (k) { return ks.indexOf(k) < 0; }).sort().map(function (k) { return '<option value="' + esc(k) + '">' + esc(shortName(k)) + '</option>'; }).join('') + '</select>' : '') +
       '<span class="small muted">Total ' + n1(sampleTotal(spec)) + ' carton' + (sampleTotal(spec) === 1 ? '' : 's') + '</span></div>';
