@@ -411,7 +411,18 @@
   function rep(title, columns, rows) { return { title: title, subtitle: 'Exported ' + new Date().toLocaleString('en-GB'), sections: [{ title: title, columns: columns, rows: rows }] }; }
   /* ---------- the finished material file (Excel or CSV): read, compare with what the site has, take destinations and loadings ---------- */
   var PMAP = [[/pakistan/i, 'GM', 'Pakistan'], [/grenadine/i, 'GM', 'Yamama'], [/orange blossom|blossom/i, 'BW', 'Yamama'], [/rose/i, 'RW', 'Yamama'], [/vinegar/i, 'WV', 'Yamama'], [/fruit cordial|cordial/i, 'FC', 'Haley'], [/lemon/i, 'LS', 'Yamama']];
-  function fdt(v) { if (v instanceof Date) return v.toISOString().slice(0, 10); if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); var m = String(v || '').match(/(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null; }
+  /* a date cell is read on the local calendar (not UTC, which moved 12 Jan to 11 Jan) */
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /* a loading date typed as 1/12 on a computer that reads month first comes in as 12 Jan: when the date is far from the file's date
+     and the day and month swapped land close to it, the swapped one is meant */
+  function fixLd(iso, ref) {
+    if (!iso || !ref) return iso; var far = Math.abs(new Date(iso) - new Date(ref)) / 864e5 > 45; if (!far) return iso;
+    var y = iso.slice(0, 4), mo = +iso.slice(5, 7), da = +iso.slice(8, 10); if (da > 12) return iso;
+    var sw = y + '-' + ('0' + da).slice(-2) + '-' + ('0' + mo).slice(-2), ry = ref.slice(0, 4);
+    [sw, ry + sw.slice(4)].some(function (c) { if (Math.abs(new Date(c) - new Date(ref)) / 864e5 <= 45) { iso = c; return true; } return false; });
+    return iso;
+  }
+  function fdt(v) { if (v instanceof Date) return ymd(v); if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); var m = String(v || '').match(/(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null; }
   function fsz(v) { var t = String(v || '').toLowerCase().replace(/\s/g, ''); return { '750ml': '750ml', '300ml': '300ml', '1l': '1L', '3.785l': '3.785L', '710ml': '710ml', '500ml': '500ml', '1000ml': '1L' }[t] || t; }
   function secOf(v) { var m = String(v || '').match(/(\d)/); return m ? m[1] : ''; }
   function lotKey(l) { var parts = String(l.lot || '').trim().split('-'); return itemKey(l) + '#' + parts[0] + '#' + (parts[1] || secOf(l.section)); }
@@ -434,7 +445,10 @@
     book.sheets.forEach(function (x) { var at = -1; x.rows.forEach(function (r, i) { if (/loading items/i.test(String(r[0] || ''))) at = i; }); if (at < 0) return; var h2 = (x.rows[at + 1] || []).map(function (c) { return String(c || '').trim().toLowerCase(); }), c2 = function (re) { for (var k = 0; k < h2.length; k++) if (re.test(h2[k])) return k; return -1; };
       for (var i = at + 2; i < x.rows.length; i++) { var r = x.rows[i], first = String(r[0] || '').trim(); if (!first || /^(received|recieved)/i.test(first)) break; if (/no loading/i.test(first)) continue; var q = Number(r[c2(/^qty/)]); if (!(q > 0)) continue; loads.push({ item: first, size: fsz(r[c2(/^size/)]), qty: q, lot: String(r[c2(/^lot/)] || '').trim(), dest: String(r[c2(/^destin/)] || '').trim(), dn: String(r[c2(/^dn$/)] || '').trim(), date: fdt(r[c2(/^loading date/)]) }); } });
     var dm = (book.name + ' ' + book.sheets.map(function (x) { return x.name; }).join(' ')).match(/(\d{1,2})[._.](\d{1,2})[._.](\d{4})/);
-    return { name: book.name, sheet: sh.name, rows: out, loads: loads, date: dm ? dm[3] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[1]).slice(-2) : TODAY };
+    var fdate = dm ? dm[3] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[1]).slice(-2) : TODAY;
+    out.forEach(function (x) { if (x.loadDate) x.loadDate = fixLd(x.loadDate, fdate); });
+    (loads || []).forEach(function (x) { ['date', 'loadDate'].forEach(function (k) { if (x[k]) x[k] = fixLd(x[k], fdate); }); });
+    return { name: book.name, sheet: sh.name, rows: out, loads: loads, date: fdate };
   }
   function compareFile(R) {
     var L = lines().filter(function (l) { return l.left > 0; }), site = {}, file = {};
