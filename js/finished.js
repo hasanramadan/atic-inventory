@@ -290,9 +290,11 @@
   }
   /* Samples per truck (2 Dec 2026): F.tsamples[dn|dest] = { 'RW|300ml': 0.5, … }. Set on the truck; when nothing is set, 1 carton per product.
      Each sample carton is taken from a lot of that product (a lot on the truck first, else the oldest with stock) and leaves the stock with the truck. */
+  function pickK(p, L) { var l = L.filter(function (x) { return x.id === p.line; })[0]; return l ? l.k : p.k || null; }
   function sampleSpec(ld, picks) {
     var own = (F.tsamples || {})[tkey(ld && ld.dest, ld && ld.dn)]; if (own) return own;
-    var L = lines(), o = {}; (picks || []).forEach(function (p) { if (p.sample) return; var l = L.filter(function (x) { return x.id === p.line; })[0]; if (l) o[l.k] = 1; }); return o;
+    var L = lines(), o = {};
+    if (ld && ld.status === 'loaded') { (picks || []).forEach(function (p) { if (!p.sample) return; var k = pickK(p, L); if (k) o[k] = (o[k] || 0) + p.qty; }); return o; } (picks || []).forEach(function (p) { if (p.sample) return; var l = L.filter(function (x) { return x.id === p.line; })[0]; if (l) o[l.k] = 1; }); return o;
   }
   function sampleTotal(spec) { return Object.keys(spec || {}).reduce(function (t, k) { return t + (Number(spec[k]) || 0); }, 0); }
   function withSamples(picks, ld) {
@@ -320,8 +322,14 @@
     var cur = F.tsamples[key] || (ld ? Object.assign({}, sampleSpec(ld, ld.picks)) : {});
     if (q > 0) cur[k] = Math.round(q * 2) / 2; else delete cur[k];
     F.tsamples[key] = cur;
-    /* a truck already loaded: its sample cartons are taken again with the new amounts */
-    (F.loads || []).forEach(function (x) { if (x.status === 'loaded' && tkey(x.dest, x.dn) === key) x.picks = withSamples(x.picks, x); });
+    /* a truck already loaded: change its sample cartons in place (same lot), or take a new one from a lot of that product on the truck */
+    var L = lines();
+    (F.loads || []).forEach(function (x) { if (x.status !== 'loaded' || tkey(x.dest, x.dn) !== key) return;
+      var sp = x.picks.filter(function (p) { return p.sample && pickK(p, L) === k; });
+      if (q > 0 && sp.length) { sp[0].qty = Math.round(q * 2) / 2; sp.slice(1).forEach(function (p) { p.qty = 0; }); }
+      else if (q > 0) { var base = x.picks.filter(function (p) { return !p.sample && pickK(p, L) === k; })[0]; var live = L.filter(function (l) { return l.k === k && l.left >= q; }).sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; })[0];
+        if (base) x.picks.push(Object.assign({}, base, { qty: Math.round(q * 2) / 2, sample: true, fromLot: undefined })); else if (live) x.picks.push({ line: live.id, qty: Math.round(q * 2) / 2, sample: true }); }
+      x.picks = x.picks.filter(function (p) { return !(p.sample && pickK(p, L) === k && !(q > 0)) && p.qty > 0; }); });
     save();
   }
   /* ---------- Delivery note: one printable page per truck ---------- */
