@@ -1743,7 +1743,7 @@ window.vRecHist = function (fc) {
   var per = {}; /* product|sec -> list of {day, parts:[{name,b}]} */
   Object.keys(AD).sort().forEach(function (d) {
     Object.keys(AD[d]).forEach(function (k) { var q = k.split('|'), b = Number(AD[d][k]) || 0; if (!b || prods.indexOf(q[0]) < 0) return;
-      var parts = E.batchesByRecipe(m, d, q[0], q[1], b).map(function (x) { return { name: nm(q[0], x.variant), b: x.batches }; });
+      var parts = []; E.batchesByRecipe(m, d, q[0], q[1], b).forEach(function (x) { var n0 = nm(q[0], x.variant), l = parts[parts.length - 1]; if (l && l.name === n0) l.b += x.batches; else parts.push({ name: n0, b: x.batches }); });
       (per[k] = per[k] || []).push({ d: d, parts: parts }); });
   });
   var h = '<div class="panel"><h2 style="margin:0 0 4px">Recipe history</h2><p class="small muted" style="margin:0 0 4px">Which recipe each section used, from when to when, and how many batches. Built from the Line Planner actuals and the recipe recorded for each day. The recipe in use now is set in Recipes.</p></div>';
