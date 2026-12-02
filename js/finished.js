@@ -135,7 +135,7 @@
 
   /* ---------- Loads: what goes in, for whom, from which lots ---------- */
   function loadInfo(ld, L) {
-    var rows = (ld.picks || []).map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0] || { lot: '?', k: '?|?' }; return { i: i, p: p, l: l, pal: p.qty / cpp(l.k) }; });
+    var rows = (ld.picks || []).map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0] || (p.lot ? { id: p.line, lot: p.lot, k: p.k || '?|?', prod: p.prod || null, exp: p.exp || null, left: 0 } : { lot: '?', k: '?|?' }); return { i: i, p: p, l: l, pal: p.qty / cpp(l.k) }; });
     var pal = rows.reduce(function (t, r) { return t + r.pal; }, 0), ctn = rows.reduce(function (t, r) { return t + r.p.qty; }, 0);
     var prods = {}; rows.forEach(function (r) { if (!r.p.sample) prods[r.l.k] = 1; });
     var hasS = rows.some(function (r) { return r.p.sample; });
@@ -556,7 +556,9 @@
     var d = prompt('New starting count from ' + R.name + ': ' + out.length + ' lots. Count date (YYYY-MM-DD):', R.date); if (!d) return;
     if (!confirm('Replace the stock with this count of ' + d + '? Lots packed after that day are added from the Line actuals. Loads marked loaded before it stay in the history.')) return;
     F.history = (F.history || []).concat([{ asOf: F.asOf, lines: F.lines, alloc: F.alloc, savedAt: new Date().toISOString() }]).slice(-6);
-    F.asOf = d; F.source = R.name; F.lines = out; F.alloc = alloc; F.assign = {}; F.loads = (F.loads || []).filter(function (x) { return x.status !== 'loaded' || (x.loadedOn || '') > d; });
+    /* loaded trucks are history: they stay, with each lot's details frozen on the truck, so a new count never removes them (2 Dec 2026) */
+    var L0 = lines(); (F.loads || []).forEach(function (x) { if (x.status !== 'loaded') return; (x.picks || []).forEach(function (p) { if (p.lot) return; var l = L0.filter(function (y) { return y.id === p.line; })[0]; if (l) { p.lot = l.lot; p.k = l.k; p.prod = l.prod || null; p.exp = l.exp || null; } }); });
+    F.asOf = d; F.source = R.name; F.lines = out; F.alloc = alloc; F.assign = {};
     /* rows the file marks LOADED have left the factory: they become a loaded truck (per destination + DN), so they leave the stock
        and stay in Loaded trucks, instead of showing as stock again (2 Dec 2026, DN 769) */
     var gone = {};
