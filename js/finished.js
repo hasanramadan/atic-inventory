@@ -325,7 +325,12 @@
       var sp = x.picks.filter(function (p) { return p.sample && p.line === id; });
       if (sp.length) { sp[0].qty = q; sp.slice(1).forEach(function (p) { p.qty = 0; }); } else if (q > 0) x.picks.push({ line: id, qty: q, sample: true });
       x.picks = x.picks.filter(function (p) { return !(p.sample && !(p.qty > 0)); }); });
-    if (!done) { F.tsamples = F.tsamples || {}; var cur = F.tsamples[key] || {}; Object.keys(cur).forEach(function (k) { if (k.indexOf('|') >= 0) delete cur[k]; }); if (q > 0) cur[id] = q; else delete cur[id]; F.tsamples[key] = cur; }
+    if (!done) { F.tsamples = F.tsamples || {}; var cur = F.tsamples[key] || {}; Object.keys(cur).forEach(function (k) { if (k.indexOf('|') >= 0) delete cur[k]; });
+      /* a sample from a lot already on this truck is one of the truck's own cartons: that lot's cartons on the truck go down by the same amount (1,540 + 1 sample = 1,541) */
+      var old = Number(cur[id]) || 0, delta = q - old;
+      if (delta) { (F.alloc = F.alloc || {}); var al = F.alloc[id] || (function () { var l = lines().filter(function (x) { return x.id === id; })[0]; return l && l.alloc.length ? (F.alloc[id] = l.alloc.map(function (x) { return Object.assign({}, x); })) : null; })();
+        var a = al && al.filter(function (x) { return x.dn && tkey(x.dest, x.dn) === key; })[0]; if (a) a.qty = Math.max(0, Math.round((a.qty - delta) * 2) / 2); }
+      if (q > 0) cur[id] = q; else delete cur[id]; F.tsamples[key] = cur; }
     save();
   }
   /* ---------- Delivery note: one printable page per truck ---------- */
