@@ -596,6 +596,9 @@ function bindSession(){
       const row=inp.closest('.test');const tmp=document.createElement('div');tmp.innerHTML=testRow(s,t);
       row.querySelector('.outs').replaceWith(tmp.querySelector('.outs'));
       const outs=resOuts(t,r);if(t.inputs.length===1&&t.outputs.length===1)inp.classList.toggle('bad',outs[0].state==='bad');
+      /* a value that is not one number (e.g. 1.161.09, two values typed together) is not counted as tested: show it in red (3 Dec 2026) */
+      const v=r.in[inp.dataset.key],nan=v!==''&&!/^-?(\d+\.?\d*|\.\d+)$/.test(v);if(nan)inp.classList.add('bad');inp.title=nan?'Not one number: check the value':'';
+      if(nan&&!inp._warned){inp._warned=1;toast('"'+v+'" is not one number. Check it: the sample will not count as tested.')}if(!nan)inp._warned=0;
       liveSave(s)});
     inp.addEventListener('focus',()=>{live(inp.dataset.in,inp.dataset.key);const sb=inp.closest('[data-sid]');liveSave((sb&&S.samples[sb.dataset.sid])||s,300)});
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const all=[...document.querySelectorAll('[data-in]')];const i=all.indexOf(inp);if(all[i+1])all[i+1].focus();else inp.blur()}});
