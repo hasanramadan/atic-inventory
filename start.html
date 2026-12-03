@@ -61,7 +61,7 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=fg1"></script>
+<script src="js/shell.js?v=rep1"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script>
 (async function () {
@@ -69,10 +69,13 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
   var p = A.profile, all = ATIC.areasOf(p), inLab = /[?&]in=lab\b/.test(location.search), inInv = /[?&]in=inv\b/.test(location.search);
   var hasLab = all.indexOf('lab') >= 0, hasRes = all.indexOf('research') >= 0;
   /* Research sits inside the Lab: outside, the Lab door opens a second choice (Lab testing & results / Research) */
-  var outside = all.filter(function (k) { return !(k === 'research' && hasLab); });
-  var areas = inInv ? (all.indexOf('inventory') >= 0 ? ['rawmat', 'packaging'] : []) : inLab ? ['labtests', 'research'].filter(function (k) { return k === 'labtests' ? hasLab : hasRes; }) : outside;
+  var hasRep = all.indexOf('reports') >= 0, inOps = /[?&]in=ops\b/.test(location.search);
+  var outside = all.filter(function (k) { return !(k === 'research' && hasLab) && k !== 'reports'; });
+  /* Reports (3 Dec 2026): people with Reports first choose Production (all the areas) or Reports */
+  if (hasRep && !inLab && !inInv && !inOps) { if (!outside.length) { location.replace('reports.html'); return; } }
+  var areas = inInv ? (all.indexOf('inventory') >= 0 ? ['rawmat', 'packaging'] : []) : inLab ? ['labtests', 'research'].filter(function (k) { return k === 'labtests' ? hasLab : hasRes; }) : (hasRep && !inOps) ? ['ops', 'reports'] : outside;
   if (inInv && !areas.length) { location.replace(ATIC.areaHome(p)); return; }
-  if (!inLab && !inInv && outside.length < 2) { location.replace(outside[0] === 'lab' && hasRes ? 'start.html?in=lab' : ATIC.areaHome(p)); return; }
+  if (!(hasRep && !inOps) && !inLab && !inInv && outside.length < 2) { location.replace(outside[0] === 'lab' && hasRes ? 'start.html?in=lab' : ATIC.areaHome(p)); return; }
   if (inLab && areas.length < 2) { location.replace(areas[0] === 'research' ? 'research.html' : 'lab.html'); return; }
   var SCENE = {
     production: '<div class="belt"><div class="rail"></div>' + [0, 1, 2, 3].map(function (i) { return '<div class="b" style="animation-delay:-' + i + 's"></div>'; }).join('') + '</div>',
@@ -82,6 +85,8 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
     preparation: '<div class="tank"><svg viewBox="0 0 170 170"><ellipse cx="85" cy="38" rx="55" ry="14" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.6)" stroke-width="3"/><path d="M30 38v96c0 8 25 16 55 16s55-8 55-16V38" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.6)" stroke-width="3"/><path class="wave" d="M33 88c18 8 34-6 52 0s34 8 52 0v44c0 7-24 14-52 14s-52-7-52-14z" fill="#c2385a" opacity=".85"/><line x1="85" y1="10" x2="85" y2="105" stroke="#d4a017" stroke-width="4"/><g class="mix"><rect x="60" y="102" width="50" height="6" rx="3" fill="#d4a017"/></g></svg></div>'
   };
   var INFO = {
+    ops: { c: '#2f9e6c', h: 'Production', p: 'All the areas: production, lab, preparation, inventory and finished goods.', tag: 'Open', href: 'start.html?in=ops' },
+    reports: { c: '#d4a017', h: 'Reports', p: 'Sales and production reports, private: only for you and who the creator chooses.', tag: 'Private', href: 'reports.html' },
     production: { c: '#2f9e6c', h: 'Production', p: 'Today, the factory plan, forecasting (Line Planner, Supply Planner, results) and the team.', tag: 'Open', href: ATIC.firstPage(p) || 'materials.html' },
     lab: { c: '#4fb3e8', h: 'Lab', p: 'Lab testing and results, and Research.', tag: 'Open', href: hasRes ? 'start.html?in=lab' : 'lab.html' },
     labtests: { c: '#4fb3e8', h: 'Lab testing & results', p: 'Quality control: product chemistry and micro, water, swabs, raw materials, with limits, sign-off and a live view for the lab manager.', tag: 'Open', href: 'lab.html' },
@@ -95,7 +100,7 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
   document.getElementById('hello').textContent = 'Welcome, ' + String(p.full_name || p.username).split(' ')[0];
   document.getElementById('who').textContent = (p.full_name || p.username) + (p.is_owner ? ' · Creator' : '');
   document.getElementById('out').onclick = ATIC.signOut;
-  SCENE.labtests = SCENE.lab; SCENE.inventory = '<div class="tank"><svg viewBox="0 0 170 170"><g stroke="rgba(255,255,255,.7)" stroke-width="3" fill="none"><path d="M18 150V30M152 150V30"/><path d="M18 62h134M18 104h134M18 146h134"/></g>' +
+  SCENE.labtests = SCENE.lab; SCENE.ops = SCENE.production; SCENE.reports = '<div class="tank"><svg viewBox="0 0 170 170"><rect x="28" y="22" width="114" height="130" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.65)" stroke-width="3"/>' + [[44, 70], [70, 50], [96, 86], [122, 36]].map(function (b, i) { return '<rect class="wave" style="animation-delay:' + (i * .3) + 's" x="' + (b[0] - 8) + '" y="' + (132 - b[1]) + '" width="18" height="' + b[1] + '" rx="3" fill="' + (i === 3 ? '#d4a017' : '#5b8de8') + '"/>'; }).join('') + '<path d="M40 44h60" stroke="rgba(255,255,255,.65)" stroke-width="4" stroke-linecap="round"/></svg></div>'; SCENE.inventory = '<div class="tank"><svg viewBox="0 0 170 170"><g stroke="rgba(255,255,255,.7)" stroke-width="3" fill="none"><path d="M18 150V30M152 150V30"/><path d="M18 62h134M18 104h134M18 146h134"/></g>' +
     /* top shelf: cartons */ [0, 1, 2].map(function (i) { return '<g class="ishelf" style="animation-delay:' + (i * .25) + 's"><rect x="' + (26 + i * 42) + '" y="38" width="34" height="24" rx="3" fill="#e8955b"/><path d="M' + (26 + i * 42) + ' 46h34" stroke="#b9682f" stroke-width="2"/><rect x="' + (38 + i * 42) + '" y="38" width="10" height="8" fill="#f6c89f"/></g>'; }).join('') +
     /* middle shelf: sacks and a drum */ '<g class="ishelf" style="animation-delay:.8s"><path d="M28 104c0-16 6-26 16-26s16 10 16 26z" fill="#d9c08a"/><path d="M36 80c3-5 13-5 16 0" stroke="#8a6a35" stroke-width="2.5" fill="none"/></g><g class="ishelf" style="animation-delay:1s"><path d="M66 104c0-16 6-26 16-26s16 10 16 26z" fill="#ead6a6"/><path d="M74 80c3-5 13-5 16 0" stroke="#8a6a35" stroke-width="2.5" fill="none"/></g><g class="ishelf" style="animation-delay:1.2s"><rect x="108" y="74" width="34" height="30" rx="4" fill="#2f9e6c"/><path d="M108 84h34M108 94h34" stroke="#1d6b48" stroke-width="2"/></g>' +
     /* forklift bringing a pallet on the floor */ '<g class="fork"><rect x="0" y="120" width="30" height="18" rx="3" fill="#d4a017"/><rect x="6" y="108" width="14" height="13" rx="2" fill="none" stroke="#d4a017" stroke-width="3"/><path d="M30 112v28h18" stroke="#d4a017" stroke-width="3" fill="none"/><rect x="32" y="118" width="18" height="16" rx="2" fill="#e8955b"/><circle cx="8" cy="141" r="5" fill="#0d2a20" stroke="#d4a017" stroke-width="2"/><circle cx="24" cy="141" r="5" fill="#0d2a20" stroke="#d4a017" stroke-width="2"/></g></svg></div>';
@@ -105,8 +110,9 @@ body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1d5a43 0%,#0d
     /* scale pan with grains falling */ '<path d="M96 70h52" stroke="#d4a017" stroke-width="4" stroke-linecap="round"/><path d="M122 70v-22M110 48h24" stroke="#d4a017" stroke-width="3"/>' + [0, 1, 2, 3].map(function (i) { return '<circle class="drop" cx="' + (112 + i * 7) + '" cy="40" r="2.6" fill="#f3e6c4" style="animation-delay:' + (i * .35) + 's"/>'; }).join('') +
     '<line x1="8" y1="148" x2="162" y2="148" stroke="rgba(255,255,255,.45)" stroke-width="2"/></svg></div>';
   SCENE.finished = '<div class="tank"><svg viewBox="0 0 170 170"><rect x="22" y="70" width="126" height="56" rx="6" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.65)" stroke-width="3"/>' + [0, 1, 2, 3].map(function (i) { return '<rect x="' + (30 + i * 29) + '" y="78" width="24" height="40" rx="3" fill="#5b8de8" opacity="' + (i < 3 ? .85 : .35) + '"/>'; }).join('') + '<circle cx="45" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><circle cx="125" cy="136" r="9" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><g class="wave"><path d="M60 40h50l-25 22z" fill="#d4a017"/></g></svg></div>';
+  if (inOps && hasRep) { var bo = document.createElement('a'); bo.href = 'start.html'; bo.className = 'backbtn'; bo.innerHTML = '<span>←</span> Back'; document.body.appendChild(bo); document.head.insertAdjacentHTML('beforeend', '<style>.backbtn{position:fixed;left:24px;top:84px;z-index:5;display:inline-flex;gap:8px;align-items:center;padding:9px 16px 9px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;text-decoration:none;font:600 14px Sora,sans-serif;backdrop-filter:blur(6px)}.backbtn span{font-size:17px}</style>'); }
   if (inLab || inInv) { var sm = document.querySelector('.st-top small'); if (sm) sm.textContent = inInv ? 'Inventory: choose' : 'Lab: choose'; if (outside.length > 1) { var bk = document.createElement('a'); bk.href = 'start.html'; bk.textContent = '← All areas'; bk.style.cssText = 'color:inherit;opacity:.8;margin-right:14px;text-decoration:none'; var me = document.querySelector('.st-top .me'); me.insertBefore(bk, me.firstChild); } }
-  if (inLab || inInv) { var bb = document.createElement('a'); bb.href = 'start.html'; bb.className = 'backbtn'; bb.innerHTML = '<span>←</span> Back'; document.body.appendChild(bb);
+  if (inLab || inInv) { var bb = document.createElement('a'); bb.href = hasRep ? 'start.html?in=ops' : 'start.html'; bb.className = 'backbtn'; bb.innerHTML = '<span>←</span> Back'; document.body.appendChild(bb);
     document.head.insertAdjacentHTML('beforeend', '<style>.backbtn{position:fixed;left:24px;top:84px;z-index:5;display:inline-flex;gap:8px;align-items:center;padding:9px 16px 9px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;text-decoration:none;font:600 14px Sora,sans-serif;backdrop-filter:blur(6px);transition:background .2s,transform .2s}.backbtn:hover{background:rgba(255,255,255,.2);transform:translateX(-2px)}.backbtn span{font-size:17px}</style>'); }
   if (ATIC.allowed(p, 'admin')) { var ad = document.createElement('a'); ad.href = 'admin.html'; ad.textContent = 'Admin'; ad.style.cssText = 'color:inherit;opacity:.8;margin-left:10px;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px'; document.querySelector('.st-top .me').appendChild(ad); }
   var stage = document.getElementById('stage');

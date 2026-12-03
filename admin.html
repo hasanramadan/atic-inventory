@@ -29,7 +29,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=fg1"></script>
+<script src="js/shell.js?v=rep1"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=rv2" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -46,7 +46,7 @@ function pagesOf(u) { // [{key, on}] in the person's order
 }
 function label(k) { return A.PAGES.filter(function (p) { return p.key === k; })[0].label; }
 /* areas: Production / Lab / Preparation. Only the owner changes them (needs the 2026-11 setup script in Supabase). */
-var AREA_DESC = { production: 'This website', lab: 'Quality control (lab)', preparation: 'Raw materials to prepare', research: 'Research (under testing)', packaging: 'Packaging materials (coming soon)' };
+var AREA_DESC = { production: 'This website', lab: 'Quality control (lab)', preparation: 'Raw materials to prepare', research: 'Research (under testing)', packaging: 'Packaging materials (coming soon)', inventory: 'Raw + packaging', finished: 'Finished goods', reports: 'Private reports (only you + who you tick)' };
 function areasHTML(u) {
   var on = A.areasOf(u), owner = !!A.profile.is_owner, setUp = A.profile.areas !== undefined;
   if (u.is_owner) return '<div class="small muted">The creator opens every area and is hidden from everyone else.</div>';

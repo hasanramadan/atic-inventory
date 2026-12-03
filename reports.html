@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png"><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ATIC Reports</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/app.css?v=202611291800">
+<style>
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.rcard{position:relative;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;cursor:pointer;box-shadow:0 16px 34px -26px rgba(20,40,70,.45);transition:transform .2s,box-shadow .2s}
+.rcard:hover{transform:translateY(-2px);box-shadow:0 22px 44px -26px rgba(20,40,70,.5)}
+.rcard .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#eef3fb;margin-bottom:12px}
+.rcard h3{margin:0 0 4px;font-size:18px}.rcard p{margin:0;color:var(--muted);font-size:13px}
+.rcard .meta{margin-top:12px;font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.rcard .cat{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:999px;background:#fff3d6;color:#6b4e00}
+.rcard .del{position:absolute;top:12px;right:12px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px}
+.viewer{position:fixed;inset:0;z-index:50;background:#f4f6f9;display:flex;flex-direction:column}
+.viewer .bar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#14284b;color:#fff}
+.viewer .bar b{flex:1;font:600 15px Sora,sans-serif}
+.viewer .bar button{font:inherit;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:9px;padding:6px 12px;cursor:pointer}
+.viewer iframe{flex:1;border:0;width:100%;background:#fff}
+.up{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:16px;margin-bottom:18px;display:grid;grid-template-columns:1fr 1fr 160px auto;gap:10px;align-items:end}
+.up label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.up input,.up select{padding:8px;border:1px solid var(--line);border-radius:9px;font:inherit}
+@media(max-width:800px){.up{grid-template-columns:1fr}}
+</style>
+</head><body>
+<div class="app"><aside class="rail" id="rail"></aside>
+<main id="main"><div class="boot"><div><i></i>Loading…</div></div></main></div>
+<div class="toast" id="toast" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=202611291100"></script>
+<script src="js/shell.js?v=rep1"></script>
+<script>
+/* Reports (3 Dec 2026): private reports for the creator and the people he gives the Reports area to.
+   Each report is a self-contained HTML page kept in the database (never in this public code), shown in a sandboxed frame. */
+(async function () {
+  var A = await ATIC.boot({ page: 'reports', area: 'reports' }); if (!A) return;
+  var sb = A.sb, esc = A.esc, me = A.profile, owner = !!me.is_owner, main = document.getElementById('main'), R = { items: [] };
+  function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.hidden = false; setTimeout(function () { e.hidden = true; }, 2600); }
+  async function load() { var r = await sb.from('app_docs').select('data').eq('name', 'reports').maybeSingle(); R = (r.data && r.data.data) || { items: [] }; R.items = R.items || []; }
+  async function save() { var r = await sb.from('app_docs').upsert({ name: 'reports', data: R }); if (r.error) { toast('Could not save: ' + r.error.message); return false; } return true; }
+  var ICON = { Sales: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="#2a6fdb" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>', Production: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 20V9l5 3V9l5 3V5h8v15z" fill="none" stroke="#2f9e6c" stroke-width="2"/></svg>' };
+  function nice(d) { var p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + p[0] : ''; }
+  function render() {
+    var h = '<div class="top"><div><h1>Reports</h1><p class="sub" style="margin:4px 0 0">Private: only the creator and the people he chooses can open this page.</p></div></div>';
+    if (owner) h += '<div class="up"><label>Report name<input id="rT" placeholder="e.g. Sales report 2026"></label><label>Short description<input id="rD" placeholder="What it shows"></label><label>Type<select id="rC"><option>Sales</option><option>Production</option></select></label><label>HTML file<input id="rF" type="file" accept=".html,.htm"></label></div>';
+    var items = R.items.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    h += items.length ? '<div class="rgrid">' + items.map(function (x) { return '<div class="rcard" data-id="' + x.id + '"><div class="ic">' + (ICON[x.cat] || ICON.Sales) + '</div><span class="cat">' + esc(x.cat || 'Sales') + '</span><h3 style="margin-top:8px">' + esc(x.title) + '</h3><p>' + esc(x.desc || '') + '</p><div class="meta"><span>Updated ' + nice(x.date) + '</span>' + (x.by ? '<span>by ' + esc(x.by) + '</span>' : '') + '</div>' + (owner ? '<button class="del" data-del="' + x.id + '">Remove</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="panel"><p class="muted">No reports yet.</p></div>';
+    main.innerHTML = h;
+    main.querySelectorAll('.rcard').forEach(function (c) { c.onclick = function (e) { if (e.target.dataset.del) return; open(c.dataset.id); }; });
+    main.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = async function () { var x = R.items.filter(function (i) { return i.id === b.dataset.del; })[0]; if (!x || !confirm('Remove "' + x.title + '" from Reports?')) return; R.items = R.items.filter(function (i) { return i !== x; }); if (await save()) { toast('Removed'); render(); } }; });
+    var f = document.getElementById('rF'); if (f) f.onchange = function () {
+      var file = f.files[0], t = document.getElementById('rT').value.trim(); if (!file) return; if (!t) { toast('Give the report a name first'); f.value = ''; return; }
+      var rd = new FileReader(); rd.onload = async function () {
+        /* same name = a new version of that report */
+        var old = R.items.filter(function (i) { return i.title.toLowerCase() === t.toLowerCase(); })[0], x = old || { id: 'r' + Date.now().toString(36) };
+        x.title = t; x.desc = document.getElementById('rD').value.trim() || (old && old.desc) || ''; x.cat = document.getElementById('rC').value; x.html = rd.result; x.date = new Date().toISOString(); x.by = me.full_name || me.username;
+        if (!old) R.items.push(x); if (await save()) { toast(old ? 'Report updated' : 'Report added'); render(); } };
+      rd.readAsText(file); };
+  }
+  function open(id) {
+    var x = R.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    var v = document.createElement('div'); v.className = 'viewer';
+    v.innerHTML = '<div class="bar"><button id="vB">← Reports</button><b>' + esc(x.title) + '</b><button id="vP">Print / PDF</button></div><iframe sandbox="allow-scripts allow-modals" title="' + esc(x.title) + '"></iframe>';
+    document.body.appendChild(v); var fr = v.querySelector('iframe'); fr.srcdoc = x.html;
+    v.querySelector('#vB').onclick = function () { v.remove(); history.replaceState(null, '', 'reports.html'); };
+    v.querySelector('#vP').onclick = function () { var w = window.open('', '_blank'); if (!w) return; w.document.open(); w.document.write(x.html); w.document.close(); setTimeout(function () { w.print(); }, 800); };
+    history.replaceState(null, '', 'reports.html#' + id);
+  }
+  await load(); render();
+  var h0 = location.hash.slice(1); if (h0) open(h0);
+})();
+</script>
+</body></html>
