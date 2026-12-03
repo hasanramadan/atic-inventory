@@ -15,7 +15,9 @@
   var ROLE = { admin: 'Admin', editor: 'Can edit', viewer: 'View only' };
   /* areas: Production (this site), Lab and Preparation. The owner has all of them. */
   var AREAS = [{ key: 'production', label: 'Production', href: null }, { key: 'lab', label: 'Lab', href: 'lab.html' }, { key: 'preparation', label: 'Preparation', href: 'prep.html' }, { key: 'research', label: 'Research (in the Lab)', href: 'research.html' }, { key: 'inventory', label: 'Inventory', href: 'start.html?in=inv' }, { key: 'finished', label: 'Finished goods', href: 'finished.html' }, { key: 'reports', label: 'Reports', href: 'reports.html' }];
-  function areasOf(p) { if (!p) return []; if (p.is_owner) return AREAS.map(function (a) { return a.key; }); var a = ((p.areas && p.areas.length) ? p.areas : ['production']).slice(); /* Research and Packaging: open to everyone with Production (approved by the owner, 23 Nov 2026) */ if (a.indexOf('packaging') >= 0) a.push('inventory'); /* Packaging became Inventory (raw + packaging), 30 Nov 2026 */ if (a.indexOf('production') >= 0) a.push('research', 'inventory', 'finished'); if (a.indexOf('lab') >= 0) a.push('research'); /* Research sits inside the Lab (29 Nov 2026) */ return AREAS.map(function (x) { return x.key; }).filter(function (k) { return a.indexOf(k) >= 0; }); }
+  /* Reports: private, the creator plus the people he ticks in Admin (list kept in app_docs 'reports_access', 3 Dec 2026) */
+  var REP = []; try { REP = JSON.parse(localStorage.getItem('aticRepAccess') || '[]'); } catch (e) {}
+  function areasOf(p) { if (!p) return []; if (p.is_owner) return AREAS.map(function (a) { return a.key; }); var a = ((p.areas && p.areas.length) ? p.areas : ['production']).slice().filter(function (k) { return k !== 'reports'; }); if (REP.indexOf(p.id) >= 0) a.push('reports'); /* Research and Packaging: open to everyone with Production (approved by the owner, 23 Nov 2026) */ if (a.indexOf('packaging') >= 0) a.push('inventory'); /* Packaging became Inventory (raw + packaging), 30 Nov 2026 */ if (a.indexOf('production') >= 0) a.push('research', 'inventory', 'finished'); if (a.indexOf('lab') >= 0) a.push('research'); /* Research sits inside the Lab (29 Nov 2026) */ return AREAS.map(function (x) { return x.key; }).filter(function (k) { return a.indexOf(k) >= 0; }); }
   function areaHome(p) { var a = areasOf(p).filter(function (k) { return k !== 'research' || areasOf(p).indexOf('lab') < 0; }); if (a.length > 1) return 'start.html'; if (a[0] === 'lab') return areasOf(p).indexOf('research') >= 0 ? 'start.html?in=lab' : 'lab.html'; if (a[0] === 'preparation') return 'prep.html'; if (a[0] === 'research') return 'research.html'; if (a[0] === 'inventory') return 'start.html?in=inv'; if (a[0] === 'finished') return 'finished.html'; if (a[0] === 'reports') return 'reports.html'; return firstPageOf(p); }
   var ICON_MSG = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:7px"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 6v2h2V9H7zm4 0v2h2V9h-2zm4 0v2h2V9h-2z"/></svg>';
   var CFG = window.ATIC_CONFIG || {};
@@ -51,7 +53,7 @@
   function firstPageOf(profile) { var p = ordered(profile)[0]; return p ? p.href : null; }
   function firstPage(profile) { return firstPageOf(profile); }
 
-  var A = { sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
+  var A = { repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
 
   function toast(t) {
     var el = $('#toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.id = 'toast'; document.body.appendChild(el); }
@@ -152,6 +154,7 @@
     A.profile = pr.data; A.session = s.data.session;
     try { localStorage.setItem('aticProfileCache', JSON.stringify(pr.data)); } catch (e) {}
     A.canWrite = pr.data.role === 'admin' || pr.data.role === 'editor';
+    try { var ra = await sb.from('app_docs').select('data').eq('name', 'reports_access').maybeSingle(); REP = (ra.data && ra.data.data && ra.data.data.ids) || []; localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {}
     if (A.area !== 'start' && areasOf(A.profile).indexOf(A.area) < 0) { location.replace(areaHome(A.profile)); return null; }
     if (A.area === 'start') return A;
     drawRail();

@@ -29,7 +29,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=rep1"></script>
+<script src="js/shell.js?v=rep2"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=rv2" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -51,8 +51,8 @@ function areasHTML(u) {
   var on = A.areasOf(u), owner = !!A.profile.is_owner, setUp = A.profile.areas !== undefined;
   if (u.is_owner) return '<div class="small muted">The creator opens every area and is hidden from everyone else.</div>';
   return '<div><div class="small muted" style="margin-bottom:6px">Areas' + (on.length > 1 ? ' · sees the start screen' : '') + (owner ? '' : ' · only the creator can change them') + '</div><div class="acts">' +
-    A.AREAS.map(function (a) { return '<label class="dd" style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px"><input type="checkbox" data-area="' + u.id + '|' + a.key + '"' + (on.indexOf(a.key) >= 0 ? ' checked' : '') + (owner && setUp ? '' : ' disabled') + '><b>' + a.label + '</b><span class="small muted">' + AREA_DESC[a.key] + '</span></label>'; }).join('') +
-    (owner && setUp ? '<button class="btn" data-areasave="' + u.id + '">Save areas</button>' : '') + '</div>' + (!setUp ? '<div class="small" style="color:var(--amber);margin-top:4px">Run the setup script in Supabase to switch areas on.</div>' : '') + '</div>';
+    A.AREAS.filter(function (a) { return a.key !== 'reports'; }).map(function (a) { return '<label class="dd" style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px"><input type="checkbox" data-area="' + u.id + '|' + a.key + '"' + (on.indexOf(a.key) >= 0 ? ' checked' : '') + (owner && setUp ? '' : ' disabled') + '><b>' + a.label + '</b><span class="small muted">' + AREA_DESC[a.key] + '</span></label>'; }).join('') +
+    (owner && setUp ? '<button class="btn" data-areasave="' + u.id + '">Save areas</button>' : '') + (owner ? '<label class="dd" style="display:inline-flex;gap:6px;align-items:center;border:1px solid #e7c25a;background:#fffaf0;border-radius:999px;padding:5px 12px"><input type="checkbox" data-rep="' + u.id + '"' + (A.repAccess().indexOf(u.id) >= 0 ? ' checked' : '') + '><b>Reports</b><span class="small muted">private reports (saves at once)</span></label>' : '') + '</div>' + (!setUp ? '<div class="small" style="color:var(--amber);margin-top:4px">Run the setup script in Supabase to switch areas on.</div>' : '') + '</div>';
 }
 function render() {
   var h = '<div class="top"><div><h1>Admin</h1><p class="sub" style="margin:4px 0 0">Create accounts, choose who can edit, which areas (Production, Lab, Preparation) and which pages each person sees.</p></div></div>';
@@ -70,6 +70,11 @@ function render() {
   $('#main').innerHTML = h; wire();
 }
 function wire() {
+  document.querySelectorAll('[data-rep]').forEach(function (c) { c.onchange = async function () {
+    var ids = A.repAccess().filter(function (x) { return x !== c.dataset.rep; }); if (c.checked) ids.push(c.dataset.rep);
+    var r = await A.sb.from('app_docs').upsert({ name: 'reports_access', data: { ids: ids } }); if (r.error) { A.toast(r.error.message); c.checked = !c.checked; return; }
+    A.setRepAccess(ids); A.toast(c.checked ? 'Reports opened for this account' : 'Reports closed for this account');
+  }; });
   document.querySelectorAll('[data-areasave]').forEach(function (b) { b.onclick = async function () {
     var id = b.dataset.areasave, areas = [].filter.call(document.querySelectorAll('[data-area^="' + id + '|"]'), function (c) { return c.checked; }).map(function (c) { return c.dataset.area.split('|')[1]; });
     if (!areas.length) { A.toast('Leave at least one area.'); return; }
