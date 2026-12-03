@@ -169,7 +169,7 @@
 
   /* ---------- shared data ---------- */
   A.docs = {
-    loadAll: async function () { var r = await sb.from('app_docs').select('*'); if (r.error) throw r.error; var o = { data: {}, meta: {} }; r.data.forEach(function (d) { o.data[d.name] = d.data; o.meta[d.name] = d; }); return o; },
+    loadAll: async function () { var r = await sb.from('app_docs').select('*').not('name', 'in', '(reports,reports_access)'); /* reports stay out of the factory pages: private and heavy */ if (r.error) throw r.error; var o = { data: {}, meta: {} }; r.data.forEach(function (d) { o.data[d.name] = d.data; o.meta[d.name] = d; }); return o; },
     save: async function (name, data) { var r = await sb.from('app_docs').upsert({ name: name, data: data }).select().single(); if (r.error) throw r.error; return r.data; },
     subscribe: function (cb) { return sb.channel('docs-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'app_docs' }, function () { cb(); }).subscribe(); }
   };
