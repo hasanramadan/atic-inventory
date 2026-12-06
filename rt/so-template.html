@@ -66,6 +66,7 @@ svg [data-dr]{cursor:pointer}svg [data-dr]:hover{opacity:.8}
 .lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);margin-right:14px}.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .bar{display:inline-block;height:6px;border-radius:3px;background:var(--b25);vertical-align:middle;margin-left:6px}
 .usd{background:#fff8ec;border:1px solid #f1dfb8;border-radius:12px;padding:9px 14px;font-size:12.5px;color:#6b5215;margin-bottom:12px}
+.pie{display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:center}.pie svg{width:100%;max-width:190px}.leg{font-size:12.5px}.leg div{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}.leg div:hover{background:#f1f5fb}.leg i{width:11px;height:11px;border-radius:3px;flex:none}.leg span{flex:1}.leg b{font-weight:600}.leg em{font-style:normal;color:#5b6476;min-width:44px;text-align:right}.pie path{cursor:pointer}.pie path:hover{opacity:.85}
 .hint{background:#eef4fe;border:1px solid #d6e4fb;border-radius:12px;padding:9px 14px;font-size:12.5px;color:#1f3d6e;margin-bottom:12px}
 .note{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:18px}
 #md{position:fixed;inset:0;background:rgba(12,22,40,.55);display:none;z-index:50;align-items:flex-start;justify-content:center;padding:26px 12px;overflow:auto}
@@ -77,7 +78,7 @@ svg [data-dr]{cursor:pointer}svg [data-dr]:hover{opacity:.8}
 .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px;margin:12px 0 14px}
 .kv div{font-size:12px;color:var(--ink3)}.kv b{display:block;font-size:14px;color:var(--ink)}
 .pr-only{display:none}
-@media(max-width:860px){.cards{grid-template-columns:repeat(2,1fr)}.card .v{font-size:19px}.row2{grid-template-columns:1fr}.hero h1{font-size:22px}.kv{grid-template-columns:repeat(2,1fr)}.ctl select{min-width:0;flex:1 1 140px}.wrap{padding:0 12px 40px}.hero{margin:0 -12px 14px;padding:20px 16px 14px}.box{padding:14px}.chips button{padding:6px 11px}}
+@media(max-width:860px){.pie{grid-template-columns:1fr}.pie svg{margin:0 auto}.cards{grid-template-columns:repeat(2,1fr)}.card .v{font-size:19px}.row2{grid-template-columns:1fr}.hero h1{font-size:22px}.kv{grid-template-columns:repeat(2,1fr)}.ctl select{min-width:0;flex:1 1 140px}.wrap{padding:0 12px 40px}.hero{margin:0 -12px 14px;padding:20px 16px 14px}.box{padding:14px}.chips button{padding:6px 11px}}
 @media print{
  body{background:#fff;font-size:11px}.ctl,.np,#md,.jump,.card:after{display:none!important}.pr-only{display:block}
  .hero{background:#fff;color:var(--navy);border-bottom:2px solid var(--navy);border-radius:0;margin:0 0 10px;padding:0 0 8px}.hero:after{display:none}
@@ -96,6 +97,7 @@ svg [data-dr]{cursor:pointer}svg [data-dr]:hover{opacity:.8}
  <div class="ctl">
   <div class="chips" id="vw"></div>
   <div class="chips" id="cu"></div>
+  <div class="chips" id="ps"></div>
   <select id="cl"></select>
   <select id="mo"></select>
   <button class="pdf" id="pdf">Export client PDF</button>
@@ -139,9 +141,10 @@ for(const d of DOCS){
 }
 function q0(v){return +v||0}
 const YEARS=[...new Set(DOCS.map(d=>d.d.slice(0,4)))].sort().reverse();
-const S={v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:''};
+const S={v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'paid'};
+const PAIDOK=d=>!SALES||S.ps==='all'||['paid','in_payment','partial'].includes(d.ps);
 // ---------- filters ----------
-const docOK=(d,y)=>d.cu===S.cu&&(S.c<0||d.c===S.c)&&(y==null||d.d.slice(0,4)===y);
+const docOK=(d,y)=>PAIDOK(d)&&d.cu===S.cu&&(S.c<0||d.c===S.c)&&(y==null||d.d.slice(0,4)===y);
 function sameMonths(){ // months present in the older year -> same months compared
  const ys=[...YEARS].sort();const a=ys[0],b=ys[ys.length-1];
  const ma=new Set(DOCS.filter(d=>d.cu===S.cu&&d.d.startsWith(a)).map(d=>d.d.slice(5,7)));
@@ -164,7 +167,7 @@ function docTot(docs){let u=0,t=0,T=0,res=0,ch=0;docs.forEach(d=>{u+=d.u;t+=d.t;
 // ---------- drill-down encoding ----------
 const dr=o=>' data-dr="'+esc(JSON.stringify(o))+'"';
 function drLines(f){
- return LN.filter(l=>l.cu===S.cu&&(S.c<0||l.c===S.c)&&(f.y==null||l.y===f.y)&&(f.m==null||l.m===f.m)&&(f.mm==null||l.m.slice(5)===f.mm)&&(f.ys==null||f.ys.includes(l.y))&&(f.mms==null||f.mms.includes(l.m.slice(5)))&&(f.c==null||l.c===f.c)&&(f.p==null||l.p===f.p)&&(f.k!=='open'||l.oq>0)&&(f.k!=='disc'||l.disc>0.0005)&&(f.k!=='unpaid'||l.doc.ps!=='paid'));
+ return LN.filter(l=>PAIDOK(l.doc)&&l.cu===S.cu&&(f.fam==null||D.P[l.p][1]===f.fam)&&(S.c<0||l.c===S.c)&&(f.y==null||l.y===f.y)&&(f.m==null||l.m===f.m)&&(f.mm==null||l.m.slice(5)===f.mm)&&(f.ys==null||f.ys.includes(l.y))&&(f.mms==null||f.mms.includes(l.m.slice(5)))&&(f.c==null||l.c===f.c)&&(f.p==null||l.p===f.p)&&(f.k!=='open'||l.oq>0)&&(f.k!=='disc'||l.disc>0.0005)&&(f.k!=='unpaid'||l.doc.ps!=='paid'));
 }
 function baseF(){ // current page scope as a drill filter
  if(S.v==='cmp'){const {a,b,mm}=sameMonths();return S.m==='all'?{ys:[a,b],mms:mm}:{ys:[a,b],mm:S.m}}
@@ -174,19 +177,21 @@ function baseF(){ // current page scope as a drill filter
 function ctl(){
  $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'');
  const hasUSD=DOCS.some(d=>d.cu===1);
+ $('#ps').style.display=SALES?'':'none';if(SALES)$('#ps').innerHTML=[['paid','Paid + partly paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  $('#cu').innerHTML=hasUSD?CUR.map((c,i)=>'<button data-cu="'+i+'" class="'+(S.cu===i?'on':'')+'">'+c+'</button>').join(''):'';$('#cu').style.display=hasUSD?'':'none';
- const cls=[...new Set(DOCS.filter(d=>d.cu===S.cu).map(d=>d.c))].sort((a,b)=>D.CL[a][0].localeCompare(D.CL[b][0]));
+ const cls=[...new Set(DOCS.filter(d=>PAIDOK(d)&&d.cu===S.cu).map(d=>d.c))].sort((a,b)=>D.CL[a][0].localeCompare(D.CL[b][0]));
  if(S.c>=0&&!cls.includes(S.c))S.c=-1;
  $('#cl').innerHTML='<option value="-1">All clients</option>'+cls.map(c=>'<option value="'+c+'"'+(S.c===c?' selected':'')+'>'+esc(D.CL[c][0])+'</option>').join('');
  let ms;if(S.v==='cmp'){ms=sameMonths().mm;$('#mo').innerHTML='<option value="all">All same months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+MN[+m-1]+'</option>').join('')}
  else{ms=[...new Set(DOCS.filter(d=>d.cu===S.cu&&d.d.startsWith(S.v)).map(d=>d.d.slice(0,7)))].sort();if(S.m!=='all'&&!ms.includes(S.m))S.m='all';$('#mo').innerHTML='<option value="all">All months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+mlab(m)+'</option>').join('')}
  $('#pdf').disabled=S.c<0;$('#pdf').title=S.c<0?'Choose one client first':'PDF with only this client';
  const {a,b,mm}=sameMonths();
- $('#sub').textContent=(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu];
+ $('#sub').textContent=(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+(SALES?(S.ps==='paid'?' · paid and partly paid invoices':' · all invoices'):'');
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-v],[data-cu],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
+ const b=e.target.closest('[data-v],[data-cu],[data-ps],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
  if(b.dataset.v){if(S.v==='cmp'||b.dataset.v==='cmp')S.m='all';S.v=b.dataset.v;draw()}
+ else if(b.dataset.ps){S.ps=b.dataset.ps;draw()}
  else if(b.dataset.cu!=null){S.cu=+b.dataset.cu;draw()}
  else if(b.dataset.pm){S.pm=b.dataset.pm;draw()}
  else if(b.dataset.st){S.st=b.dataset.st;draw()}
@@ -224,6 +229,20 @@ function hbars2(rows,fmt,W){ // rows:[{lab,a,b,dra,drb}]
   [[r.a,'#9cc0f2',r.dra,0],[r.b,'#2a6fdb',r.drb,14]].forEach(([v,col,d,dy])=>{const w=(W-lw-80)*v/mx;s+='<rect'+(d?dr(d):'')+' x="'+lw+'" y="'+(y+2+dy)+'" width="'+Math.max(w,v?1:0)+'" height="12" rx="3" fill="'+col+'"><title>'+esc(r.lab)+': '+fmt(v)+'</title></rect><text x="'+(lw+w+5)+'" y="'+(y+12+dy)+'" font-size="10.5" fill="#5b6476">'+(v?fmt(v):'')+'</text>'})});
  return s+'</svg>';
 }
+const FCOL={'Grenadine Molasses':'#b3261e','Lemon Substitute':'#d99a00','Rose Water':'#d4699a','Orange Blossom Water':'#e8692a','White Vinegar':'#1f9d6b','Cordial Syrup':'#6a4ce2','Pomegranate Molasses':'#7a1f3d','Hummus':'#8a6d3b'};
+const PAL=['#14284b','#2a6fdb','#5fa0f0','#9cc0f2','#1f9d6b','#d99a00','#e8692a','#b3261e','#6a4ce2','#8b93a3'];
+function donut(items,label,fmt){ // items:[{l,v,c,dr}]
+ items=items.filter(x=>x.v>0);const tot=items.reduce((t,x)=>t+x.v,0);if(!tot)return '<div class="d">No data</div>';
+ const R=92,r=56,cx=100,cy=100;let a=-Math.PI/2,s='<svg viewBox="0 0 200 200">';const p=(t,rr)=>[cx+rr*Math.cos(t),cy+rr*Math.sin(t)];
+ items.forEach(x=>{const f=x.v/tot;let b=a+f*Math.PI*2;if(f>=.9999)b=a+Math.PI*2-1e-4;const lg=f>.5?1:0;const [x1,y1]=p(a,R),[x2,y2]=p(b,R),[x3,y3]=p(b,r),[x4,y4]=p(a,r);
+  s+='<path'+(x.dr?dr(x.dr):'')+' d="M'+x1+','+y1+'A'+R+','+R+' 0 '+lg+' 1 '+x2+','+y2+'L'+x3+','+y3+'A'+r+','+r+' 0 '+lg+' 0 '+x4+','+y4+'Z" fill="'+x.c+'" stroke="#fff" stroke-width="2"><title>'+esc(x.l)+': '+fmt(x.v)+' ('+(f*100).toFixed(1)+'%)</title></path>';
+  if(f>.06){const [lx,ly]=p((a+b)/2,(R+r)/2);s+='<text x="'+lx+'" y="'+(ly+4)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">'+Math.round(f*100)+'%</text>'}a=b});
+ s+='<text x="'+cx+'" y="'+(cy-3)+'" text-anchor="middle" font-size="11.5" fill="#566074">'+esc(label)+'</text><text x="'+cx+'" y="'+(cy+16)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#14284b">'+kf(tot)+'</text></svg>';
+ return '<div class="pie">'+s+'<div class="leg">'+items.map(x=>'<div'+(x.dr?dr(x.dr):'')+'><i style="background:'+x.c+'"></i><span>'+esc(x.l)+'</span><b>'+fmt(x.v)+'</b><em>'+(x.v/tot*100).toFixed(1)+'%</em></div>').join('')+'</div></div>';
+}
+function famPie(lines,key,label,F){const o={};lines.forEach(l=>{const f=D.P[l.p][1];o[f]=(o[f]||0)+l[key]});return donut(Object.keys(o).sort((a,b)=>o[b]-o[a]).map(f=>({l:f,v:o[f],c:FCOL[f]||'#8b93a3',dr:{...F,fam:f}})),label,key==='q'?f0:kf)}
+function cliPie(lines,label,F){const o={};lines.forEach(l=>{o[l.c]=(o[l.c]||0)+l.net});const ks=Object.keys(o).map(Number).sort((a,b)=>o[b]-o[a]);const top=ks.slice(0,7),rest=ks.slice(7).reduce((t,k)=>t+o[k],0);
+ return donut(top.map((k,j)=>({l:D.CL[k][0],v:o[k],c:PAL[j],dr:{...F,c:k}})).concat(rest>0?[{l:'Others ('+(ks.length-7)+' clients)',v:rest,c:'#c9ced8'}]:[]),label,kf)}
 const kf=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(2)+'M':Math.abs(v)>=1e4?(v/1e3).toFixed(0)+'k':Math.abs(v)>=1e3?(v/1e3).toFixed(1)+'k':f0(v);
 // ---------- pieces ----------
 const cell=(v,fn,f,cls)=>'<td'+(cls?' class="'+cls+'"':'')+(f&&Math.abs(v)>0.0005?dr(f):'')+'>'+z(v,fn)+'</td>';
@@ -240,6 +259,7 @@ function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
  h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
+ if(SALES){const all=DOCS.filter(d=>d.cu===S.cu&&(S.c<0||d.c===S.c)&&d.d.startsWith(S.v)&&(S.m==='all'||d.d.slice(0,7)===S.m)),np=all.filter(d=>!['paid','in_payment','partial'].includes(d.ps));h+='<div class="hint">'+(S.ps==='paid'?'Sales here = invoices that are <b>paid</b> or <b>partly paid</b>. '+np.length+' invoices not paid at all ('+f0(np.reduce((t,d)=>t+d.u,0))+' '+c+' excl. VAT) are left out. Tap <b>All invoiced</b> at the top to include them.':'Showing <b>all invoices</b>, paid or not. Tap <b>Paid + partly paid</b> at the top for actual sales only.')+'</div>'}
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
   h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',DT.ch?'products '+f0(T.net)+' + charges '+f0(DT.ch):'products only',F,'#2a6fdb');
@@ -262,6 +282,7 @@ function drawYear(){
   h+=card('Not delivered value',f0(T.ov)+' <small>'+c+'</small>','at order prices',{...F,k:'open'},'#c0392b');
  }
  h+='</div>';
+ h+='<div class="row2">'+(S.c<0?'<div class="box"><h2>Share by client ('+c+')</h2><div class="d">'+(SALES?'Net sales':'Order value')+', excl. VAT. Tap a slice for the '+(SALES?'invoices':'orders')+'.</div>'+cliPie(lines,SALES?'Net sales':'Order value',F)+'</div>':'<div class="box"><h2>What they buy ('+c+')</h2><div class="d">Money by product, excl. VAT. Tap a slice.</div>'+famPie(lines,'net','Net',F)+'</div>')+'<div class="box"><h2>What they buy (cartons)</h2><div class="d">Cartons by product. Tap a slice for the '+(SALES?'invoices':'orders')+'.</div>'+famPie(lines,'q','Cartons',F)+'</div></div>';
  // month by month
  const BM=by(lines,l=>l.m),ms=Object.keys(BM).sort();
  const mdocs={};docs.forEach(d=>{const m=d.d.slice(0,7);(mdocs[m]=mdocs[m]||[]).push(d)});
@@ -336,6 +357,8 @@ function drawCmp(){
  if(SALES){h+=S.cu===0?cc('Est. gross profit '+b,TA.net-TA.cost,TB.net-TB.cost,f0,fa,fb,'#d99a00'):'';const ra=docTot(da).res,rb=docTot(db).res;h+=cc('Not paid yet ('+c+')',ra,rb,f0,{...fa,k:'unpaid'},{...fb,k:'unpaid'},'#c0392b')}
  else{h+=cc('Cartons delivered '+b,TA.dq,TB.dq,f0,fa,fb,'#1f9d6b');h+=cc('Not delivered '+b,TA.oq,TB.oq,f0,{...fa,k:'open'},{...fb,k:'open'},'#e8692a')}
  h+='</div>';
+ h+='<div class="row2"><div class="box"><h2>What they buy (cartons), '+a+'</h2><div class="d">Same months.</div>'+famPie(A_,'q','Cartons '+a,fa)+'</div><div class="box"><h2>What they buy (cartons), '+b+'</h2><div class="d">Same months.</div>'+famPie(B_,'q','Cartons '+b,fb)+'</div></div>';
+ if(S.c<0)h+='<div class="row2"><div class="box"><h2>Share by client, '+a+' ('+c+')</h2>'+cliPie(A_,a,fa)+'</div><div class="box"><h2>Share by client, '+b+' ('+c+')</h2>'+cliPie(B_,b,fb)+'</div></div>';
  const MA=by(A_,l=>l.m.slice(5)),MB=by(B_,l=>l.m.slice(5)),ms=S.m==='all'?mm:[S.m];
  h+='<div class="sec" id="c-month">Month by month</div><div class="row2"><div class="box"><h2>'+(SALES?'Net sales':'Order value')+', same months ('+c+')</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span></div>'+bars(ms.map(m=>({lab:MN[+m-1],a:(MA[m]||Z()).net,b:(MB[m]||Z()).net,dra:{y:a,mm:m},drb:{y:b,mm:m}})),kf,{w:620,h:260})+'</div><div class="box"><h2>Cartons, same months</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span></div>'+bars(ms.map(m=>({lab:MN[+m-1],a:(MA[m]||Z()).q,b:(MB[m]||Z()).q,dra:{y:a,mm:m},drb:{y:b,mm:m}})),kf,{w:620,h:260})+'</div></div>';
  const side=(title,desc,keys,lab,XA,XB,fk,clickName)=>{let t='<div class="box"><h2>'+title+'</h2><div class="d">'+desc+'</div><div class="tw"><table><thead><tr><th rowspan="2">'+lab+'</th><th class="g" colspan="3">Cartons</th><th class="g" colspan="3">'+(SALES?'Net sales':'Order value')+' ('+c+')</th><th class="g" colspan="2">Discount ('+c+')</th><th class="g" colspan="2">Disc / ctn</th><th class="g" colspan="2">Avg price / ctn</th></tr><tr><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>'+a+'</th><th>'+b+'</th><th>'+a+'</th><th>'+b+'</th></tr></thead><tbody>';
@@ -400,7 +423,7 @@ function mdBack(){STACK.pop();const p=STACK[STACK.length-1];if(p)showMd(p,false)
 function mdTop(title){return '<div class="top"><div>'+(STACK.length?'<button class="bk" data-back>← Back</button> ':'')+'</div><button class="x">Close</button></div><h2>'+title+'</h2>'}
 function openDrill(f){
  const ls=drLines(f);const c=CUR[S.cu];
- const parts=[];if(f.c!=null)parts.push(D.CL[f.c][0]);else if(S.c>=0)parts.push(D.CL[S.c][0]);if(f.p!=null)parts.push(pn(f.p)+' '+psz(f.p));if(f.m)parts.push(mlab(f.m));else if(f.mm)parts.push(MN[+f.mm-1]+(f.y?' '+f.y:''));else if(f.y)parts.push(f.y);else if(f.ys)parts.push(f.ys.join(' + '));if(f.k==='disc')parts.push('discounted lines');if(f.k==='open')parts.push('not delivered');if(f.k==='unpaid')parts.push('not paid');
+ const parts=[];if(f.c!=null)parts.push(D.CL[f.c][0]);else if(S.c>=0)parts.push(D.CL[S.c][0]);if(f.p!=null)parts.push(pn(f.p)+' '+psz(f.p));if(f.m)parts.push(mlab(f.m));else if(f.mm)parts.push(MN[+f.mm-1]+(f.y?' '+f.y:''));else if(f.y)parts.push(f.y);else if(f.ys)parts.push(f.ys.join(' + '));if(f.k==='disc')parts.push('discounted lines');if(f.k==='open')parts.push('not delivered');if(f.k==='unpaid')parts.push('not paid');if(f.fam)parts.push(f.fam);
  const dn=[...new Set(ls.map(l=>l.doc.n))];
  let h=mdTop((SALES?'Invoices':'Orders')+': '+esc(parts.join(' · ')));
  const T=tot(ls);
@@ -447,7 +470,7 @@ function draw(){
  $('#app').innerHTML=h;
  const qi=$('#q');if(qi)qi.oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);document.getElementById('s-docs').scrollIntoView()};
 }
-$('#note').innerHTML='Source: Odoo, '+(SALES?'posted customer invoices (invoices reversed by a credit note are left out; credit notes not included yet)':'confirmed sales orders with their deliveries and invoices')+', as of '+esc(D.asOf)+'. Money excludes VAT unless stated; OMR and USD are kept separate. Discount = line discounts plus special-discount lines on the same document, shown in money, per carton and as % of gross. Cartons = boxes. '+(SALES?'Profit is an estimate from the product cost in Odoo.':'Delivered / not delivered values are at the order prices.');
+$('#note').innerHTML='Source: Odoo, '+(SALES?'posted customer invoices; by default only invoices paid or partly paid count as sales (invoices reversed by a credit note are left out; credit notes not included yet)':'confirmed sales orders with their deliveries and invoices')+', as of '+esc(D.asOf)+'. Money excludes VAT unless stated; OMR and USD are kept separate. Discount = line discounts plus special-discount lines on the same document, shown in money, per carton and as % of gross. Cartons = boxes. '+(SALES?'Profit is an estimate from the product cost in Odoo.':'Delivered / not delivered values are at the order prices.');
 draw();
 </script>
 </body>
