@@ -145,7 +145,15 @@ let seeding=false;
 let migW=false;
 let migA=false;
 async function migratePair(){if(!S.cfg||!S.cfg.mAcid1||S.cfg.mPair1||!(window.LAB_ME||{}).id)return;const c=JSON.parse(JSON.stringify(S.cfg));const g=(c.products||[]).find(x=>x.id==='GM');if(g)g.microPair=true;c.mPair1=1;S.cfg.mPair1=1;try{await S.db.doc('config/main').set(c)}catch(e){S.cfg.mPair1=0}}
-async function migrateAcid(){migratePair();if(migA||!S.cfg||S.cfg.mAcid1||!(window.LAB_ME||{}).id)return;migA=true;const c=JSON.parse(JSON.stringify(S.cfg));
+/* 6 Dec 2026: GM is now made with citric acid monohydrate (210.14 g/mol) instead of anhydrous (192.12).
+   Acidity is shown both ways: as monohydrate (= anhydrous x 1.094) and as anhydrous. The monohydrate limit is the
+   anhydrous limit x 1.094, so pass / fail is the same for every record, old or new. */
+let migMo=false;async function migrateMono(){if(migMo||!S.cfg||S.cfg.mMono1||!(window.LAB_ME||{}).id)return;migMo=true;const c=JSON.parse(JSON.stringify(S.cfg));
+  const p=(c.products||[]).find(x=>x.id==='GM');const t=p&&(p.tests||[]).find(x=>x.id==='t03');
+  if(t&&!(t.outputs||[]).some(o=>o.key==='acidm')){const an=(t.outputs||[]).find(o=>o.key==='acid');const fx=an&&an.formula?an.formula.replace('192.12','210.14'):'C*V/30*210.14';const sc=v=>v===''||v==null?'':Math.round(Number(v)*210.14/192.12*100)/100;
+    if(an)an.label='Acidity (as anhydrous)';t.outputs.unshift({key:'acidm',label:'Acidity (as monohydrate)',formula:fx,unit:'%',min:an?sc(an.min):'',max:an?sc(an.max):'',dp:2});}
+  c.mMono1=1;try{await S.db.doc('config/main').set(c)}catch(e){migMo=false}}
+async function migrateAcid(){migratePair();migrateMono();if(migA||!S.cfg||S.cfg.mAcid1||!(window.LAB_ME||{}).id)return;migA=true;const c=JSON.parse(JSON.stringify(S.cfg));
   [['GM','t03',5],['GCN','t53','']].forEach(([pid,tid,mn])=>{const p=(c.products||[]).find(x=>x.id===pid);const t=p&&(p.tests||[]).find(x=>x.id===tid);if(!t)return;delete t.pick;
     t.outputs=[{key:'acid',label:'Acidity',formula:'C*V/30*192.12',unit:'%',min:mn,max:'',dp:2}]});
   c.mAcid1=1;try{await S.db.doc('config/main').set(c)}catch(e){migA=false}}
