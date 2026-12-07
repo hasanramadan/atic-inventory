@@ -130,6 +130,10 @@ const short=i=>pn(i).replace('Grenadine Molasses','GM').replace('Orange Blossom 
 const mlab=k=>MN[+k.slice(5,7)-1]+' '+k.slice(0,4);
 const mshort=k=>MN[+k.slice(5,7)-1]+' '+k.slice(2,4);
 const DOCS=SALES?D.INV:D.ORD;
+// USD documents converted to OMR so everything is one currency: 1 OMR = 2.6 USD
+const USDR=2.6;
+DOCS.forEach(d=>{if(d.cu!==1)return;const k=v=>Math.round((+v||0)/USDR*1000)/1000;['u','t','T','res','de'].forEach(f=>{if(d[f]!=null)d[f]=k(d[f])});d.ch=(d.ch||[]).map(x=>[x[0],k(x[1])]);
+ d.L=d.L.map(l=>{l=l.slice();if(SALES){l[2]=k(l[2]);l[4]=k(l[4])}else{l[4]=k(l[4]);l[6]=k(l[6])}return l});d.cu=0;d.usd=true});
 const DOCI={};DOCS.forEach(d=>DOCI[d.n]=d);
 // ---------- flatten to lines (special discount spread over product lines by net) ----------
 const LN=[];
@@ -182,7 +186,7 @@ function baseF(){ // current page scope as a drill filter
 // ---------- view controls ----------
 function ctl(){
  $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'');
- const hasUSD=DOCS.some(d=>d.cu===1);
+ const hasUSD=false;
  $('#ps').innerHTML=SALES?[['paidp','Paid + partly paid'],['paid','Paid'],['partial','Partly paid'],['not','Not paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join(''):[['all','All orders'],['done','Delivered'],['part','Partly delivered'],['not','Not delivered']].map(x=>'<button data-ds="'+x[0]+'" class="'+(S.ds===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  $('#cu').innerHTML=hasUSD?CUR.map((c,i)=>'<button data-cu="'+i+'" class="'+(S.cu===i?'on':'')+'">'+c+'</button>').join(''):'';$('#cu').style.display=hasUSD?'':'none';
  const cls=[...new Set(DOCS.filter(d=>PAIDOK(d)&&d.cu===S.cu).map(d=>d.c))].sort((a,b)=>D.CL[a][0].localeCompare(D.CL[b][0]));
@@ -500,7 +504,7 @@ function docHTML(d){
  }
  return h;
 }
-function openDoc(n){const d=DOCI[n];if(!d)return;showMd(mdTop((SALES?'Invoice ':'Order ')+esc(d.n)+' · '+esc(D.CL[d.c][0]))+docHTML(d))}
+function openDoc(n){const d=DOCI[n];if(!d)return;showMd(mdTop((SALES?'Invoice ':'Order ')+esc(d.n)+' · '+esc(D.CL[d.c][0])+(d.usd?' <span class="tag pt">USD, shown in OMR at 2.6</span>':''))+docHTML(d))}
 // ---------- draw ----------
 function fold(){ // tables fold away behind a tap; charts stay open
  document.querySelectorAll('#app .box').forEach(b=>{if(!b.querySelector('.tw'))return;const t=b.querySelector('h2'),title=t?t.textContent:'Table',dsc=b.querySelector('.d');
@@ -516,7 +520,7 @@ function draw(){
  $('#app').innerHTML=h;fold();
  const qi=$('#q');if(qi)qi.oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);document.getElementById('s-docs').scrollIntoView()};
 }
-$('#note').innerHTML='Source: Odoo, '+(SALES?'posted customer invoices; by default only invoices paid or partly paid count as sales (invoices reversed by a credit note are left out; credit notes not included yet)':'confirmed sales orders with their deliveries and invoices')+', as of '+esc(D.asOf)+'. Money excludes VAT unless stated; OMR and USD are kept separate. Discount = line discounts plus special-discount lines on the same document, shown in money, per carton and as % of gross. Cartons = boxes. '+(SALES?'Profit is an estimate from the product cost in Odoo.':'Delivered / not delivered values are at the order prices.');
+$('#note').innerHTML='USD invoices and orders are converted to OMR at 1 OMR = 2.6 USD, so all clients are in one total. Source: Odoo, '+(SALES?'posted customer invoices; by default only invoices paid or partly paid count as sales (invoices reversed by a credit note are left out; credit notes not included yet)':'confirmed sales orders with their deliveries and invoices')+', as of '+esc(D.asOf)+'. Money excludes VAT unless stated. Discount = line discounts plus special-discount lines on the same document, shown in money, per carton and as % of gross. Cartons = boxes. '+(SALES?'Profit is an estimate from the product cost in Odoo.':'Delivered / not delivered values are at the order prices.');
 draw();
 </script>
 </body>
