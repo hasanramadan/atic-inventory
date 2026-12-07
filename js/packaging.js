@@ -65,7 +65,7 @@
       return { i: i, cnt: cnt, got: got, ad: ad, use: use, now: now, perDay: perDay, dU: dU, left: left, lead: lead, onOrder: oo[i.id] || 0, st: st, enough: enough };
     });
   }
-  var STC = { chase: '<span class="chip order">On order, chase it</span>', chaseS: '<span class="chip soon">On order, check date</span>', red: '<span class="chip order">Order now</span>', amber: '<span class="chip soon">Order soon</span>', ok: '<span class="chip ok">OK</span>', idle: '<span class="chip idle">Not used lately</span>', notnow: '<span class="chip idle">Not running now</span>', nocount: '<span class="chip idle">Not counted</span>' };
+  var STC = { chase: '<span class="chip order">On order, ask for delivery</span>', chaseS: '<span class="chip soon">On order</span>', red: '<span class="chip order">Order now</span>', amber: '<span class="chip soon">Order soon</span>', ok: '<span class="chip ok">OK</span>', idle: '<span class="chip idle">Not used lately</span>', notnow: '<span class="chip idle">Not running now</span>', nocount: '<span class="chip idle">Not counted</span>' };
 
   function vStock(C) {
     var R = stockRows(C), red = R.filter(function (x) { return x.st === 'red' || x.st === 'chase'; }), amb = R.filter(function (x) { return x.st === 'amber' || x.st === 'chaseS'; });
