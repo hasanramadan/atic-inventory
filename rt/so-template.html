@@ -53,7 +53,7 @@ td[data-dr],td[data-doc],td[data-cl]{cursor:pointer}
 td[data-dr]:hover{background:#e8f1fe;color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue)}
 td.ids{color:var(--blue);font-weight:600}
 tr.t td{font-weight:700;border-top:2px solid var(--line);background:#fafbfd}
-.mx td,.mx th{font-size:12px;padding:6px 7px}.tw td small.q{display:block;font-size:10.5px;color:#7a8394;font-weight:400}.z{color:#cdd2da}
+.bsl{font-size:12px;opacity:.8;margin-right:6px;align-self:center}.mx td,.mx th{font-size:12px;padding:6px 7px}.tw td small.q{display:block;font-size:10.5px;color:#7a8394;font-weight:400}.z{color:#cdd2da}
 .dsc{color:#a5281b}.pc{color:var(--ink3);font-size:11.5px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .seg button{font:inherit;font-size:12px;border:0;background:#fff;padding:5px 11px;cursor:pointer;color:var(--ink2)}.seg button.on{background:var(--navy);color:#fff}
@@ -98,6 +98,7 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
  <div class="sub" id="sub"></div>
  <div class="ctl">
   <div class="chips" id="vw"></div>
+  <div class="chips" id="bs"></div>
   <div class="chips" id="cu"></div>
   <div class="chips" id="ps"></div>
   <select id="cl"></select>
@@ -136,6 +137,9 @@ const USDR=2.6;
 DOCS.forEach(d=>{if(d.cu!==1)return;const k=v=>Math.round((+v||0)/USDR*1000)/1000;['u','t','T','res','de'].forEach(f=>{if(d[f]!=null)d[f]=k(d[f])});d.ch=(d.ch||[]).map(x=>[x[0],k(x[1])]);
  d.L=d.L.map(l=>{l=l.slice();if(SALES){l[2]=k(l[2]);l[4]=k(l[4])}else{l[4]=k(l[4]);l[6]=k(l[6])}return l});d.cu=0;d.usd=true});
 const DOCI={};DOCS.forEach(d=>DOCI[d.n]=d);
+// each invoice keeps its own date (di) and the date of its sales order (od), so the page can count either way
+const ORDI={};D.ORD.forEach(o=>ORDI[o.n]=o);
+DOCS.forEach(d=>{d.di=d.d;let od=null;if(SALES)String(d.o||'').split(/[,\s]+/).forEach(n=>{if(!od&&ORDI[n])od=ORDI[n].d});d.od=od||d.d});
 // ---------- flatten to lines (special discount spread over product lines by net) ----------
 const LN=[];
 for(const d of DOCS){
@@ -144,12 +148,13 @@ for(const d of DOCS){
   let o;
   if(SALES){const [p,q,pu,dp,net]=l;const ex=d.de*net/tot;o={p,q,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex}}
   else{const [p,q,dq,iq,pu,dp,net]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit}}
-  o.dc=o.pu>0?o.disc/o.pu:0;o.doc=d;o.y=d.d.slice(0,4);o.m=d.d.slice(0,7);o.c=d.c;o.cu=d.cu;o.cost=q0(o.q)*(D.COST[o.p]||0);LN.push(o);
+  o.dc=o.pu>0?o.disc/o.pu:0;o.doc=d;o.y=d.d.slice(0,4);o.m=d.d.slice(0,7);o.mi=o.m;o.mo=d.od.slice(0,7);o.c=d.c;o.cu=d.cu;o.cost=q0(o.q)*(D.COST[o.p]||0);LN.push(o);
  }
 }
 function q0(v){return +v||0}
-const YEARS=[...new Set(DOCS.map(d=>d.d.slice(0,4)))].sort().reverse();
-const S={v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'all',ds:'all',open:{}};
+const YEARS=[...new Set(DOCS.map(d=>d.di.slice(0,4)).concat(DOCS.map(d=>d.od.slice(0,4))))].sort().reverse();
+function setBasis(b){S.bs=b;DOCS.forEach(d=>d.d=b==='ord'?d.od:d.di);LN.forEach(l=>{l.m=b==='ord'?l.mo:l.mi;l.y=l.m.slice(0,4)})}
+const S={bs:'inv',v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'all',ds:'all',open:{}};
 const PSET={paidp:['paid','in_payment','partial'],paid:['paid','in_payment'],partial:['partial'],not:['not_paid'],all:null};
 const psOK=(d,k)=>{const s=PSET[k];return !s||s.includes(d.ps)};
 const dsOK=(d,k)=>k==='all'||dstat(d)===k;
@@ -187,6 +192,7 @@ function baseF(){ // current page scope as a drill filter
 // ---------- view controls ----------
 function ctl(){
  $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'')+'<button data-v="client" class="cp '+(S.v==='client'?'on':'')+'">Client page</button>';
+ $('#bs').style.display=SALES&&S.v!=='client'?'':'none';$('#bs').innerHTML='<span class="bsl">Count by</span>'+[['inv','Invoice date'],['ord','Order date']].map(x=>'<button data-bs="'+x[0]+'" class="'+(S.bs===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  const hasUSD=false;$('#mo').style.display=S.v==='client'?'none':'';
  $('#ps').style.display='none';$('#ps').innerHTML=false?[['paidp','Paid + partly paid'],['paid','Paid'],['partial','Partly paid'],['not','Not paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join(''):[['all','All orders'],['done','Delivered'],['part','Partly delivered'],['not','Not delivered']].map(x=>'<button data-ds="'+x[0]+'" class="'+(S.ds===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  $('#cu').innerHTML=hasUSD?CUR.map((c,i)=>'<button data-cu="'+i+'" class="'+(S.cu===i?'on':'')+'">'+c+'</button>').join(''):'';$('#cu').style.display=hasUSD?'':'none';
@@ -197,11 +203,12 @@ function ctl(){
  else{ms=[...new Set(DOCS.filter(d=>d.cu===S.cu&&d.d.startsWith(S.v)).map(d=>d.d.slice(0,7)))].sort();if(S.m!=='all'&&!ms.includes(S.m))S.m='all';$('#mo').innerHTML='<option value="all">All months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+mlab(m)+'</option>').join('')}
  $('#pdf').disabled=S.c<0;$('#pdf').title=S.c<0?'Choose one client first':'PDF of the client page (no discounts, no other clients)';
  const {a,b,mm}=sameMonths();
- $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
+ $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+(SALES?(S.bs==='ord'?' · by order date':' · by invoice date'):'')+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
- if(b.dataset.v){if(S.v==='cmp'||b.dataset.v==='cmp')S.m='all';S.v=b.dataset.v;draw()}
+ const b=e.target.closest('[data-bs],[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
+ if(b.dataset.bs){setBasis(b.dataset.bs);S.m='all';draw()}
+ else if(b.dataset.v){if(S.v==='cmp'||b.dataset.v==='cmp')S.m='all';if(b.dataset.v==='client')setBasis('inv');S.v=b.dataset.v;draw()}
  else if(b.dataset.ps){S.ps=b.dataset.ps;draw()}
  else if(b.dataset.ds){S.ds=b.dataset.ds;draw()}
  else if(b.dataset.cu!=null){S.cu=+b.dataset.cu;draw()}
@@ -300,7 +307,7 @@ function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
  h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-open">Not delivered</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
- if(SALES)h+='<div class="hint">Sales = every <b>posted invoice</b> in Odoo (المفوتر). Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
+ if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر). Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
   h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',DT.ch?'products '+f0(T.net)+' + charges '+f0(DT.ch):'products only',F,'#2a6fdb');
@@ -470,7 +477,7 @@ function drawClient(){
  h+='<div class="box"><h2>Cartons by product</h2><div class="tw"><table><thead><tr><th>Product</th>'+ys.map(y=>'<th>'+y+' (ctn)</th>').join('')+'</tr></thead><tbody>'+pks.map(p=>'<tr><td>'+esc(pn(p))+' '+psz(p)+'</td>'+ys.map(y=>'<td>'+z((BPY[p+'|'+y]||{q:0}).q,f0)+'</td>').join('')+'</tr>').join('')+'<tr class="t"><td>Total</td>'+ys.map(y=>'<td>'+f0(IL.filter(l=>l.y===y).reduce((t,l)=>t+l.q,0))+'</td>').join('')+'</tr></tbody></table></div></div>';
  // invoices
  h+='<div class="sec">Your invoices</div><div class="box"><div class="tw"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Order</th><th>Cartons</th><th>Total incl. VAT (OMR)</th></tr></thead><tbody>';
- let iq=0,iT=0;I.forEach(i=>{const q=LN.filter(l=>l.doc===i).reduce((t,l)=>t+l.q,0);iq+=q;iT+=i.T;h+='<tr><td>'+esc(i.n)+'</td><td class="l">'+i.d+'</td><td class="l">'+esc(i.o)+'</td><td>'+fq(q)+'</td><td>'+f3(i.T)+'</td></tr>'});
+ let iq=0,iT=0;I.forEach(i=>{const q=LN.filter(l=>l.doc===i).reduce((t,l)=>t+l.q,0);iq+=q;iT+=i.T;h+='<tr><td>'+esc(i.n)+'</td><td class="l">'+(i.di||i.d)+'</td><td class="l">'+esc(i.o)+'</td><td>'+fq(q)+'</td><td>'+f3(i.T)+'</td></tr>'});
  h+='<tr class="t"><td colspan="3">'+I.length+' invoices</td><td>'+f0(iq)+'</td><td>'+f3(iT)+'</td></tr></tbody></table></div></div>';
  return h;
 }
@@ -493,8 +500,8 @@ function docRows(list,withTot){
  else h+='<th>Order</th><th class="l">Date</th><th class="l">Client</th><th>Ordered</th><th>Delivered</th><th>Not delivered</th><th>Discount</th><th>Free ctn</th><th>Net value</th><th class="l">Delivery</th><th class="l">Invoices</th>';
  h+='</tr></thead><tbody>';const T={q:0,disc:0,u:0,t:0,T:0,res:0,dq:0};
  for(const d of list){const ls=LN.filter(l=>l.doc===d);const q=ls.reduce((a,l)=>a+l.q,0),disc=ls.reduce((a,l)=>a+l.disc,0),dcs=ls.reduce((a,l)=>a+l.dc,0);T.q+=q;T.disc+=disc;T.u+=d.u;T.t+=d.t;T.T+=d.T;T.res+=(d.res||0);
-  if(SALES)h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(d.o)+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td>'+z(d.t,f3)+'</td><td>'+f3(d.T)+'</td></tr>';
-  else{const dq=ls.reduce((a,l)=>a+l.dq,0);T.dq+=dq;h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td>'+fq(dq)+'</td><td>'+z(q-dq,fq)+'</td><td class="dsc">'+z(disc,f0)+'</td><td class="dsc">'+z(dcs,f1)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td class="l">'+tag(DST,dstat(d))+'</td><td class="l">'+(d.inv.length?d.inv.map(esc).join(', '):tag(IST,d.is_))+'</td></tr>'}}
+  if(SALES)h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+(d.di||d.d)+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(d.o)+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td>'+z(d.t,f3)+'</td><td>'+f3(d.T)+'</td></tr>';
+  else{const dq=ls.reduce((a,l)=>a+l.dq,0);T.dq+=dq;h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+(d.di||d.d)+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td>'+fq(dq)+'</td><td>'+z(q-dq,fq)+'</td><td class="dsc">'+z(disc,f0)+'</td><td class="dsc">'+z(dcs,f1)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td class="l">'+tag(DST,dstat(d))+'</td><td class="l">'+(d.inv.length?d.inv.map(esc).join(', '):tag(IST,d.is_))+'</td></tr>'}}
  if(withTot){if(SALES)h+='<tr class="t"><td>'+list.length+' invoices</td><td></td><td></td><td></td><td>'+fq(T.q)+'</td><td>'+f3(T.u)+'</td><td>'+f3(T.t)+'</td><td>'+f3(T.T)+'</td></tr>';
   else h+='<tr class="t"><td>'+list.length+' orders</td><td></td><td></td><td>'+fq(T.q)+'</td><td>'+fq(T.dq)+'</td><td>'+fq(T.q-T.dq)+'</td><td>'+f0(T.disc)+'</td><td>'+f3(T.q?T.disc/T.q:0)+'</td><td>'+f3(T.u)+'</td><td></td><td></td></tr>'}
  return h+'</tbody></table></div>';
@@ -525,14 +532,14 @@ function openDrill(f){
  h+='<div class="kv"><div>'+(SALES?'Invoices':'Orders')+'<b>'+dn.length+'</b></div><div>'+(f.k==='open'?'Cartons not delivered':'Cartons')+'<b>'+f0(f.k==='open'?T.oq:T.q)+'</b></div><div>'+(f.k==='open'?'Not delivered value':'Net ('+c+')')+'<b>'+f3(f.k==='open'?T.ov:T.net)+'</b></div></div>';
  h+='<div class="tw" style="max-height:none"><table><thead><tr><th>'+(SALES?'Invoice':'Order')+'</th><th class="l">Date</th><th class="l">Client</th><th class="l">Product</th><th class="l">Size</th>'+(SALES?'<th>Cartons</th>':'<th>Ordered</th><th>Delivered</th><th>Not delivered</th>')+'<th>Net (OMR)</th>'+(SALES?'':'<th class="l">Delivery</th>')+'</tr></thead><tbody>';
  ls.sort((x,y)=>y.doc.d.localeCompare(x.doc.d)||y.doc.n.localeCompare(x.doc.n)||x.p-y.p).forEach(l=>{const d=l.doc;
-  h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td>'+(SALES?'<td>'+fq(l.q)+'</td>':'<td>'+fq(l.q)+'</td><td>'+fq(l.dq)+'</td><td>'+z(l.oq,fq)+'</td>')+'<td><b>'+f3(l.net)+'</b></td>'+(SALES?'':'<td class="l">'+tag(DST,dstat(d))+'</td>')+'</tr>'});
+  h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+(d.di||d.d)+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td>'+(SALES?'<td>'+fq(l.q)+'</td>':'<td>'+fq(l.q)+'</td><td>'+fq(l.dq)+'</td><td>'+z(l.oq,fq)+'</td>')+'<td><b>'+f3(l.net)+'</b></td>'+(SALES?'':'<td class="l">'+tag(DST,dstat(d))+'</td>')+'</tr>'});
  h+='<tr class="t"><td colspan="5">Total</td>'+(SALES?'<td>'+fq(T.q)+'</td>':'<td>'+fq(T.q)+'</td><td>'+fq(T.dq)+'</td><td>'+fq(T.oq)+'</td>')+'<td>'+f3(T.net)+'</td>'+(SALES?'':'<td></td>')+'</tr></tbody></table></div><div class="note">Product lines only (charges such as freight are on the documents themselves). Tap a number to open the whole '+(SALES?'invoice':'order')+'.</div>';
  showMd(h);
 }
 function docHTML(d){
  const c=CUR[d.cu];const ls=LN.filter(l=>l.doc===d);let h='';
  if(SALES){
-  h+='<div class="kv"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Invoice date<b>'+d.d+'</b></div><div>Due date<b>'+(d.due||'–')+'</b></div><div>Payment terms<b>'+esc(d.term||'–')+'</b></div>';
+  h+='<div class="kv"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Invoice date<b>'+(d.di||d.d)+'</b></div><div>Due date<b>'+(d.due||'–')+'</b></div><div>Payment terms<b>'+esc(d.term||'–')+'</b></div>';
   h+='<div>Sales order<b>'+(d.o?d.o.split(', ').map(o=>D.ORD?esc(o):esc(o)).join(', '):'–')+'</b></div><div>Reference / PO<b>'+esc(d.ref||'–')+'</b></div><div>Status<b>'+tag(PST,d.ps)+'</b></div><div>Not paid<b>'+f3(d.res)+' '+c+'</b></div></div>';
   h+='<div class="tw" style="max-height:none"><table><thead><tr><th>Product</th><th class="l">Size</th><th>Cartons</th><th>Unit price</th><th>Disc %</th><th>Discount</th><th>Free ctn</th><th>Net / ctn</th><th>Net</th></tr></thead><tbody>';
   ls.forEach(l=>h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+f3(l.pu)+'</td><td class="dsc">'+z(l.gross?l.disc/l.gross*100:0,f2)+'</td><td class="dsc">'+z(l.disc,f3)+'</td><td class="dsc">'+z(l.dc,f1)+'</td><td>'+f3(l.q?l.net/l.q:0)+'</td><td><b>'+f3(l.net)+'</b></td></tr>');
