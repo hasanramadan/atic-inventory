@@ -68,6 +68,7 @@ svg [data-dr]{cursor:pointer}svg [data-dr]:hover{opacity:.8}
 .usd{background:#fff8ec;border:1px solid #f1dfb8;border-radius:12px;padding:9px 14px;font-size:12.5px;color:#6b5215;margin-bottom:12px}
 .pie{display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:center}.pie svg{width:100%;max-width:190px}.leg{font-size:12.5px}.leg div{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}.leg div:hover{background:#f1f5fb}.leg i{width:11px;height:11px;border-radius:3px;flex:none}.leg span{flex:1}.leg b{font-weight:600}.leg em{font-style:normal;color:#5b6476;min-width:44px;text-align:right}.pie path{cursor:pointer}.pie path:hover{opacity:.85}
 details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;color:var(--navy);font-size:15px}details.fold>summary::-webkit-details-marker{display:none}.fh{font-size:12px;font-weight:600;color:#2a6fdb;background:#eef4fe;border-radius:8px;padding:5px 11px;white-space:nowrap}details.fold[open]>summary{margin-bottom:10px}.fsub{font-weight:400;font-size:12px;color:var(--ink3);margin-left:8px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pk{font:inherit;border:1px solid #d6dce8;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}.pk:hover{background:#eef4fe}.cl-head{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px}.cl-n{font-size:22px;font-weight:800;color:var(--navy)}.ok-box{background:#e3f5ec;color:#16774f;font-weight:600}.cp{background:#ffd86b!important;color:#3b2b00!important}
 .hint{background:#eef4fe;border:1px solid #d6e4fb;border-radius:12px;padding:9px 14px;font-size:12.5px;color:#1f3d6e;margin-bottom:12px}
 .note{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:18px}
 #md{position:fixed;inset:0;background:rgba(12,22,40,.55);display:none;z-index:50;align-items:flex-start;justify-content:center;padding:26px 12px;overflow:auto}
@@ -101,7 +102,7 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
   <div class="chips" id="ps"></div>
   <select id="cl"></select>
   <select id="mo"></select>
-  <button class="pdf" id="pdf">Export client PDF</button>
+  <button class="pdf" id="pdf">Client PDF</button>
  </div>
 </div>
 <div id="app"></div>
@@ -148,7 +149,7 @@ for(const d of DOCS){
 }
 function q0(v){return +v||0}
 const YEARS=[...new Set(DOCS.map(d=>d.d.slice(0,4)))].sort().reverse();
-const S={v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'paidp',ds:'all',open:{}};
+const S={v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'all',ds:'all',open:{}};
 const PSET={paidp:['paid','in_payment','partial'],paid:['paid','in_payment'],partial:['partial'],not:['not_paid'],all:null};
 const psOK=(d,k)=>{const s=PSET[k];return !s||s.includes(d.ps)};
 const dsOK=(d,k)=>k==='all'||dstat(d)===k;
@@ -185,21 +186,21 @@ function baseF(){ // current page scope as a drill filter
 }
 // ---------- view controls ----------
 function ctl(){
- $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'');
- const hasUSD=false;
- $('#ps').innerHTML=SALES?[['paidp','Paid + partly paid'],['paid','Paid'],['partial','Partly paid'],['not','Not paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join(''):[['all','All orders'],['done','Delivered'],['part','Partly delivered'],['not','Not delivered']].map(x=>'<button data-ds="'+x[0]+'" class="'+(S.ds===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
+ $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'')+'<button data-v="client" class="cp '+(S.v==='client'?'on':'')+'">Client page</button>';
+ const hasUSD=false;$('#mo').style.display=S.v==='client'?'none':'';
+ $('#ps').style.display='none';$('#ps').innerHTML=false?[['paidp','Paid + partly paid'],['paid','Paid'],['partial','Partly paid'],['not','Not paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join(''):[['all','All orders'],['done','Delivered'],['part','Partly delivered'],['not','Not delivered']].map(x=>'<button data-ds="'+x[0]+'" class="'+(S.ds===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  $('#cu').innerHTML=hasUSD?CUR.map((c,i)=>'<button data-cu="'+i+'" class="'+(S.cu===i?'on':'')+'">'+c+'</button>').join(''):'';$('#cu').style.display=hasUSD?'':'none';
  const cls=[...new Set(DOCS.filter(d=>PAIDOK(d)&&d.cu===S.cu).map(d=>d.c))].sort((a,b)=>D.CL[a][0].localeCompare(D.CL[b][0]));
  if(S.c>=0&&!cls.includes(S.c))S.c=-1;
  $('#cl').innerHTML='<option value="-1">All clients</option>'+cls.map(c=>'<option value="'+c+'"'+(S.c===c?' selected':'')+'>'+esc(D.CL[c][0])+'</option>').join('');
- let ms;if(S.v==='cmp'){ms=sameMonths().mm;$('#mo').innerHTML='<option value="all">All same months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+MN[+m-1]+'</option>').join('')}
+ let ms;if(S.v==='client'){$('#mo').innerHTML=''}else if(S.v==='cmp'){ms=sameMonths().mm;$('#mo').innerHTML='<option value="all">All same months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+MN[+m-1]+'</option>').join('')}
  else{ms=[...new Set(DOCS.filter(d=>d.cu===S.cu&&d.d.startsWith(S.v)).map(d=>d.d.slice(0,7)))].sort();if(S.m!=='all'&&!ms.includes(S.m))S.m='all';$('#mo').innerHTML='<option value="all">All months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+mlab(m)+'</option>').join('')}
- $('#pdf').disabled=S.c<0;$('#pdf').title=S.c<0?'Choose one client first':'PDF with only this client';
+ $('#pdf').disabled=S.c<0;$('#pdf').title=S.c<0?'Choose one client first':'PDF of the client page (no discounts, no profit, no other clients)';
  const {a,b,mm}=sameMonths();
- $('#sub').textContent=(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
+ $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-v],[data-cu],[data-ps],[data-ds],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
+ const b=e.target.closest('[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
  if(b.dataset.v){if(S.v==='cmp'||b.dataset.v==='cmp')S.m='all';S.v=b.dataset.v;draw()}
  else if(b.dataset.ps){S.ps=b.dataset.ps;draw()}
  else if(b.dataset.ds){S.ds=b.dataset.ds;draw()}
@@ -207,6 +208,7 @@ document.addEventListener('click',e=>{
  else if(b.dataset.pm){S.pm=b.dataset.pm;draw()}
  else if(b.dataset.st){S.st=b.dataset.st;draw()}
  else if(b.dataset.cl!=null){S.c=+b.dataset.cl;closeMd();draw();scrollTo(0,0)}
+ else if(b.dataset.ord){openOrd(b.dataset.ord)}
  else if(b.dataset.mo){S.m=b.dataset.mo;draw();scrollTo(0,0)}
  else if(b.dataset.go){const t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:'smooth'})}
  else if(b.dataset.doc){openDoc(b.dataset.doc)}
@@ -215,7 +217,7 @@ document.addEventListener('click',e=>{
 });
 $('#cl').onchange=e=>{S.c=+e.target.value;draw()};
 $('#mo').onchange=e=>{S.m=e.target.value;draw()};
-$('#pdf').onclick=()=>{if(S.c<0)return;const t=document.title;document.title=D.CL[S.c][0]+' - '+(SALES?'Sales':'Orders')+' - '+(S.v==='cmp'?'comparison':S.v);window.print();setTimeout(()=>document.title=t,600)};
+$('#pdf').onclick=()=>{if(S.c<0)return;const t=document.title,pv=S.v;S.v='client';draw();document.title=D.CL[S.c][0]+' - ATIC client statement';setTimeout(()=>{window.print();setTimeout(()=>{document.title=t;S.v=pv;draw()},800)},300)};
 $('#md').onclick=e=>{if(e.target.id==='md'||e.target.classList.contains('x'))closeMd()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMd()});
 // ---------- charts ----------
@@ -269,8 +271,8 @@ const cell=(v,fn,f,cls)=>'<td'+(cls?' class="'+cls+'"':'')+(f&&Math.abs(v)>0.000
 function card(l,v,s,f,col,extra){return '<div class="card"'+(f?dr(f):'')+'><div class="l">'+(col?'<i style="background:'+col+'"></i>':'')+l+'</div><div class="v">'+v+'</div>'+(extra||'')+'<div class="s">'+(s||'')+'</div></div>'}
 function segPM(){return '<div class="seg np"><button data-pm="net" class="'+(S.pm==='net'?'on':'')+'">Money</button><button data-pm="q" class="'+(S.pm==='q'?'on':'')+'">Cartons</button></div>'}
 function metricCols(){ // header + cell renderer for a standard metric row
- const u=' ('+CUR[S.cu]+')';if(SALES)return {h:'<th>Invoices</th><th>Cartons (ctn)</th><th>Gross'+u+'</th><th>Discount'+u+'</th><th>Free ctn</th><th>Disc %</th><th>Net'+u+'</th><th>Est. profit'+u+'</th>',
-  r:(o,f)=>'<td'+dr(f)+'>'+o.docs.size+'</td>'+cell(o.q,f0,f)+cell(o.gross,f0,f)+cell(o.disc,f0,{...f,k:'disc'},'dsc')+cell(o.dc,f1,{...f,k:'disc'},'dsc')+'<td class="pc">'+(o.gross?(o.disc/o.gross*100).toFixed(1)+'%':'–')+'</td><td'+dr(f)+'><b>'+f0(o.net)+'</b></td>'+(S.cu===0?cell(o.net-o.cost,f0,f):'<td class="z">–</td>')};
+ const u=' ('+CUR[S.cu]+')';if(SALES)return {h:'<th>Invoices</th><th>Cartons (ctn)</th><th>Net sales'+u+'</th><th>Est. profit'+u+'</th>',
+  r:(o,f)=>'<td'+dr(f)+'>'+o.docs.size+'</td>'+cell(o.q,f0,f)+'<td'+dr(f)+'><b>'+f0(o.net)+'</b></td>'+(S.cu===0?cell(o.net-o.cost,f0,f):'<td class="z">–</td>')};
  return {h:'<th>Orders</th><th>Ordered (ctn)</th><th>Delivered (ctn)</th><th>Not delivered (ctn)</th><th>Gross'+u+'</th><th>Discount'+u+'</th><th>Free ctn</th><th>Disc %</th><th>Net value'+u+'</th><th>Delivered value'+u+'</th><th>Not delivered value'+u+'</th>',
   r:(o,f)=>'<td'+dr(f)+'>'+o.docs.size+'</td>'+cell(o.q,f0,f)+cell(o.dq,f0,f)+cell(o.oq,f0,{...f,k:'open'})+cell(o.gross,f0,f)+cell(o.disc,f0,{...f,k:'disc'},'dsc')+cell(o.dc,f1,{...f,k:'disc'},'dsc')+'<td class="pc">'+(o.gross?(o.disc/o.gross*100).toFixed(1)+'%':'–')+'</td><td'+dr(f)+'><b>'+f0(o.net)+'</b></td>'+cell(o.dv,f0,f)+cell(o.ov,f0,{...f,k:'open'})};
 }
@@ -278,18 +280,15 @@ function metricCols(){ // header + cell renderer for a standard metric row
 function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
- h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-stat">'+(SALES?'Paid / not paid':'Delivered / not')+'</a><a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
- if(SALES){const all=DOCS.filter(d=>d.cu===S.cu&&(S.c<0||d.c===S.c)&&d.d.startsWith(S.v)&&(S.m==='all'||d.d.slice(0,7)===S.m)),np=all.filter(d=>d.ps==='not_paid');h+='<div class="hint">'+({paidp:'Sales here = invoices that are <b>paid</b> or <b>partly paid</b>. '+np.length+' invoices not paid at all ('+f0(np.reduce((t,d)=>t+d.u,0))+' '+c+' excl. VAT) are left out. Tap <b>All invoiced</b> at the top to include them.',all:'Showing <b>all invoices</b>, paid or not. Tap <b>Paid + partly paid</b> at the top for actual sales only.',paid:'Showing only fully <b>paid</b> invoices.',partial:'Showing only <b>partly paid</b> invoices.',not:'Showing only <b>not paid</b> invoices.'}[S.ps])+'</div>'}
+ h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
+ if(SALES)h+='<div class="hint">Sales = every <b>posted invoice</b> in Odoo (المفوتر), paid or not. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
   h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',DT.ch?'products '+f0(T.net)+' + charges '+f0(DT.ch):'products only',F,'#2a6fdb');
   h+=card('Cartons invoiced',f0(T.q)+' <small>ctn</small>',Object.keys(by(lines,l=>l.p)).length+' product sizes',F,'#1f9d6b');
-  h+=card('Discounts given',f0(T.disc)+' <small>'+c+'</small>','= <b>'+f1(T.dc)+' ctn</b> free · '+(T.gross?(T.disc/T.gross*100).toFixed(1):0)+'% of gross',{...F,k:'disc'},'#c0392b');
-  h+=S.cu===0?card('Gross profit (estimate)',f0(T.net-T.cost)+' <small>'+c+'</small>',T.net?((T.net-T.cost)/T.net*100).toFixed(1)+'% margin, at Odoo product cost':'',F,'#d99a00'):card('Invoices',f0(DT.n),'',F);
+  h+=S.cu===0?card('Est. profit',f0(T.net-T.cost)+' <small>'+c+'</small>','net sales − cartons × Odoo cost of each product',F,'#d99a00'):card('Invoices',f0(DT.n),'',F);
   h+=card('Invoices',f0(DT.n),'tap to list them',F,'#5b6476');
   h+=card('Total incl. VAT',f0(DT.T)+' <small>'+c+'</small>','VAT '+f0(DT.t)+' '+c,F,'#14284b');
-  h+=card('Paid',f0(DT.T-DT.res)+' <small>'+c+'</small>',docs.filter(d=>d.ps==='paid').length+' invoices fully paid',F,'#1f9d6b');
-  h+=card('Not paid yet',f0(DT.res)+' <small>'+c+'</small>',docs.filter(d=>d.ps!=='paid').length+' invoices open',{...F,k:'unpaid'},'#c0392b');
  }else{
   const st=docs.map(dstat);
   h+=card('Orders',f0(docs.length),st.filter(s=>s==='done').length+' delivered · '+st.filter(s=>s==='part').length+' partly · '+st.filter(s=>s==='not').length+' not',F,'#5b6476');
@@ -304,7 +303,7 @@ function drawYear(){
  h+='</div>';
  h+='<div class="row2">'+(S.c<0?'<div class="box"><h2>Share by client ('+c+')</h2><div class="d">'+(SALES?'Net sales':'Order value')+', excl. VAT. Tap a slice for the '+(SALES?'invoices':'orders')+'.</div>'+cliPie(lines,SALES?'Net sales':'Order value',F)+'</div>':'<div class="box"><h2>What they buy ('+c+')</h2><div class="d">Money by product, excl. VAT. Tap a slice.</div>'+famPie(lines,'net','Net',F)+'</div>')+'<div class="box"><h2>What they buy (cartons)</h2><div class="d">Cartons by product. Tap a slice for the '+(SALES?'invoices':'orders')+'.</div>'+famPie(lines,'q','Cartons',F)+'</div></div>';
  // paid / delivered status (always over every document in scope, whatever the filter above)
- {const scope=DOCS.filter(d=>d.cu===S.cu&&(S.c<0||d.c===S.c)&&d.d.startsWith(S.v)&&(S.m==='all'||d.d.slice(0,7)===S.m)),FS={y:S.v,...(S.m!=='all'?{m:S.m}:{})};
+ if(!SALES){const scope=DOCS.filter(d=>d.cu===S.cu&&(S.c<0||d.c===S.c)&&d.d.startsWith(S.v)&&(S.m==='all'||d.d.slice(0,7)===S.m)),FS={y:S.v,...(S.m!=='all'?{m:S.m}:{})};
   h+='<div class="sec" id="s-stat">'+(SALES?'Paid / partly paid / not paid':'Delivered / not delivered')+'</div><div class="row2">';
   if(SALES){const g={paid:[],partial:[],not:[]};scope.forEach(d=>(d.ps==='partial'?g.partial:d.ps==='not_paid'?g.not:g.paid).push(d));
    const sum=a=>a.reduce((t,d)=>t+d.u,0),SC=[['paid','Paid','#1f9d6b'],['partial','Partly paid','#d99a00'],['not','Not paid','#c0392b']];
@@ -342,7 +341,7 @@ function drawYear(){
  // product x size
  const BP=by(lines,l=>l.p),pk=Object.keys(BP).map(Number).sort((a,b)=>a-b);
  h+='<div class="sec" id="s-prod">Product × size</div><div class="row2"><div class="box"><h2>What they buy (cartons)</h2><div class="d">Each product size. Tap a bar for the documents.</div>'+hbars(pk.slice().sort((a,b)=>BP[b].q-BP[a].q).map(p=>({lab:short(p)+' '+psz(p),v:BP[p].q,dr:{...F,p}})),CT,'#1f9d6b')+'</div><div class="box"><h2>'+(SALES?'Net sales':'Order value')+' by product size ('+c+')</h2><div class="d">Excl. VAT.</div>'+hbars(pk.slice().sort((a,b)=>BP[b].net-BP[a].net).map(p=>({lab:short(p)+' '+psz(p),v:BP[p].net,dr:{...F,p}})),OM)+'</div></div>';
- h+='<div class="box"><h2>Every product and size</h2><div class="d">Cartons, discount in money and in free cartons, side by side. '+(SALES&&S.cu===0?'Profit uses the product cost in Odoo (estimate).':'')+'</div><div class="tw"><table><thead><tr><th>Product</th><th class="l">Size</th>'+MC.h+'</tr></thead><tbody>';
+ h+='<div class="box"><h2>Every product and size</h2><div class="d">Cartons, net sales and estimated profit. '+(SALES&&S.cu===0?'Profit uses the product cost in Odoo (estimate).':'')+'</div><div class="tw"><table><thead><tr><th>Product</th><th class="l">Size</th>'+MC.h+'</tr></thead><tbody>';
  pk.forEach(p=>{const f={...F,p};h+='<tr><td'+dr(f)+'>'+esc(pn(p))+'</td><td class="l">'+psz(p)+'</td>'+MC.r(BP[p],f)+'</tr>'});
  h+='<tr class="t"><td>Total</td><td></td>'+MC.r(T,F)+'</tr></tbody></table></div></div>';
  const PM=by(lines,l=>l.p+'|'+l.m);const key=S.pm;
@@ -355,24 +354,24 @@ function drawYear(){
   h+='</tbody></table></div></div>'}
  // discounts: money and the same discount in free cartons (discount ÷ list price per carton)
  const DL=lines.filter(l=>l.disc>0.0005);
- h+='<div class="sec" id="s-disc">Discounts</div>';
+ h+='<div class="sec" id="s-disc">Discounts (internal only)</div>';
  if(!DL.length)h+='<div class="box">No discounts in this selection.</div>';
  else{
   const DT_=tot(DL),DC=by(DL,l=>l.c),DP=by(DL,l=>l.p),DM=by(DL,l=>l.m),AC=by(lines,l=>l.c),AP=by(lines,l=>l.p),AM=by(lines,l=>l.m);
-  h+='<div class="cards">'+card('Discount given',f0(T.disc)+' <small>'+c+'</small>',(T.gross?(T.disc/T.gross*100).toFixed(1):0)+'% of the list price',{...F,k:'disc'},'#c0392b')+card('Given as free cartons',f1(T.dc)+' <small>ctn</small>','the discount money ÷ list price per carton',{...F,k:'disc'},'#e8692a')+'</div>';
+  if(false)h+='<div class="cards">'+card('Discount given',f0(T.disc)+' <small>'+c+'</small>',(T.gross?(T.disc/T.gross*100).toFixed(1):0)+'% of the list price',{...F,k:'disc'},'#c0392b')+card('Given as free cartons',f1(T.dc)+' <small>ctn</small>','the discount money ÷ list price per carton',{...F,k:'disc'},'#e8692a')+'</div>';
   const pks=Object.keys(DP).map(Number).sort((a,b)=>DP[b].dc-DP[a].dc);
-  h+='<div class="row2"><div class="box"><h2>Free cartons by product size</h2><div class="d">How many cartons the discount is worth. Tap a bar.</div>'+hbars(pks.map(p=>({lab:short(p)+' '+psz(p),v:DP[p].dc,dr:{...F,p,k:'disc'}})),CT1,'#e8692a')+'</div><div class="box"><h2>Discount money by product size ('+c+')</h2><div class="d">Same discounts in money. Tap a bar.</div>'+hbars(pks.map(p=>({lab:short(p)+' '+psz(p),v:DP[p].disc,dr:{...F,p,k:'disc'}})),OM,'#c0392b')+'</div></div>';
-  if(S.c<0){const cks=Object.keys(DC).map(Number).sort((a,b)=>DC[b].disc-DC[a].disc);
+  if(false)h+='<div class="row2"><div class="box"><h2>Free cartons by product size</h2><div class="d">How many cartons the discount is worth. Tap a bar.</div>'+hbars(pks.map(p=>({lab:short(p)+' '+psz(p),v:DP[p].dc,dr:{...F,p,k:'disc'}})),CT1,'#e8692a')+'</div><div class="box"><h2>Discount money by product size ('+c+')</h2><div class="d">Same discounts in money. Tap a bar.</div>'+hbars(pks.map(p=>({lab:short(p)+' '+psz(p),v:DP[p].disc,dr:{...F,p,k:'disc'}})),OM,'#c0392b')+'</div></div>';
+  if(false){const cks=Object.keys(DC).map(Number).sort((a,b)=>DC[b].disc-DC[a].disc);
    h+='<div class="row2"><div class="box"><h2>Who got the discounts ('+c+')</h2><div class="d">Share of the discount money. Tap a slice.</div>'+donut(cks.slice(0,7).map((k,j)=>({l:D.CL[k][0],v:DC[k].disc,c:PAL[j],dr:{...F,c:k,k:'disc'}})).concat(cks.length>7?[{l:'Others',v:cks.slice(7).reduce((t,k)=>t+DC[k].disc,0),c:'#c9ced8'}]:[]),'Discount',OM)+'</div><div class="box"><h2>Free cartons by client</h2><div class="d">Tap a bar for the discounted lines.</div>'+hbars(cks.slice().sort((a,b)=>DC[b].dc-DC[a].dc).map(k=>({lab:D.CL[k][0],v:DC[k].dc,dr:{...F,c:k,k:'disc'}})),CT1,'#e8692a')+'</div></div>'}
-  h+='<div class="box"><h2>Discount by month ('+c+')</h2><div class="d">Money in each bar; the free cartons are under the month. Tap a bar.</div>'+bars(Object.keys(DM).sort().map(m=>({lab:mshort(m)+' · '+f1(DM[m].dc)+' ctn',v:DM[m].disc,col:'#e8692a',dr:{y:S.v,m,k:'disc'}})),OM,{w:1240,h:240})+'</div>';
+  if(false)h+='<div class="box"><h2>Discount by month ('+c+')</h2><div class="d">Money in each bar; the free cartons are under the month. Tap a bar.</div>'+bars(Object.keys(DM).sort().map(m=>({lab:mshort(m)+' · '+f1(DM[m].dc)+' ctn',v:DM[m].disc,col:'#e8692a',dr:{y:S.v,m,k:'disc'}})),OM,{w:1240,h:240})+'</div>';
   const dtab=(title,keys,lab,DX,AX,fk)=>{let t='<div class="box"><h2>'+title+'</h2><div class="d">Cartons sold, the discount in money and in free cartons, side by side.</div><div class="tw"><table><thead><tr><th>'+lab+'</th><th>Cartons '+(SALES?'invoiced':'ordered')+'</th><th>Discount ('+c+')</th><th>Free cartons</th><th>% of list price</th><th>Net after discount</th></tr></thead><tbody>';
    keys.forEach(k=>{const d=DX[k],a=AX[k]||Z(),f={...F,...fk(k),k:'disc'};t+='<tr><td'+dr(f)+'>'+lab_(lab,k)+'</td>'+cell(a.q,f0,{...F,...fk(k)})+cell(d.disc,f0,f,'dsc')+cell(d.dc,f1,f,'dsc')+'<td class="pc">'+(a.gross?(d.disc/a.gross*100).toFixed(1)+'%':'–')+'</td>'+cell(a.net,f0,{...F,...fk(k)})+'</tr>'});
    return t+'<tr class="t"><td>Total</td><td>'+f0(T.q)+'</td><td>'+f0(T.disc)+'</td><td>'+f1(T.dc)+'</td><td>'+(T.gross?(T.disc/T.gross*100).toFixed(1)+'%':'–')+'</td><td>'+f0(T.net)+'</td></tr></tbody></table></div></div>'};
   const lab_=(lab,k)=>lab==='Client'?esc(D.CL[k][0]):lab==='Product size'?esc(pn(k))+' '+psz(k):mlab(k);
   h+=dtab('Discount table: by product size',Object.keys(DP).map(Number).sort((a,b)=>a-b),'Product size',DP,AP,k=>({p:k}));
-  if(S.c<0)h+=dtab('Discount table: by client',Object.keys(DC).map(Number).sort((a,b)=>DC[b].disc-DC[a].disc),'Client',DC,AC,k=>({c:k}));
-  h+=dtab('Discount table: by month',Object.keys(DM).sort(),'Month',DM,AM,k=>({m:k}));
-  if(S.c<0){const DCP=by(DL,l=>l.c+'|'+l.p),ACP=by(lines,l=>l.c+'|'+l.p);const ks=Object.keys(DCP).sort((a,b)=>DCP[b].disc-DCP[a].disc);
+  if(false)h+=dtab('Discount table: by client',Object.keys(DC).map(Number).sort((a,b)=>DC[b].disc-DC[a].disc),'Client',DC,AC,k=>({c:k}));
+  if(false)h+=dtab('Discount table: by month',Object.keys(DM).sort(),'Month',DM,AM,k=>({m:k}));
+  if(false){const DCP=by(DL,l=>l.c+'|'+l.p),ACP=by(lines,l=>l.c+'|'+l.p);const ks=Object.keys(DCP).sort((a,b)=>DCP[b].disc-DCP[a].disc);
    h+='<div class="box"><h2>Discount detail: client × product × size</h2><div class="d">Every client and product size that got a discount.</div><div class="tw"><table><thead><tr><th>Client</th><th class="l">Product</th><th class="l">Size</th><th>Cartons</th><th>Discount ('+c+')</th><th>Free cartons</th><th>'+(SALES?'Invoices':'Orders')+'</th></tr></thead><tbody>';
    ks.forEach(k=>{const [cc,pp]=k.split('|').map(Number),d=DCP[k],f={...F,c:cc,p:pp,k:'disc'};h+='<tr><td class="ids" data-cl="'+cc+'">'+esc(D.CL[cc][0])+'</td><td class="l"'+dr(f)+'>'+esc(pn(pp))+'</td><td class="l">'+psz(pp)+'</td>'+cell((ACP[k]||Z()).q,f0,{...F,c:cc,p:pp})+cell(d.disc,f0,f,'dsc')+cell(d.dc,f1,f,'dsc')+'<td'+dr(f)+'>'+d.docs.size+'</td></tr>'});
    h+='</tbody></table></div></div>'}
@@ -389,13 +388,13 @@ function drawCmp(){
  const da=DOCS.filter(d=>docOK(d,a)&&(S.m==='all'?mm.includes(d.d.slice(5,7)):d.d.slice(5,7)===S.m)),db=DOCS.filter(d=>docOK(d,b)&&(S.m==='all'?mm.includes(d.d.slice(5,7)):d.d.slice(5,7)===S.m));
  const last=b+'-'+mm[mm.length-1];const partial=DOCS.some(d=>d.d.slice(0,7)===last)&&new Date().toISOString().slice(0,7)===last;
  h+='<div class="hint">Odoo starts in Sep '+a+', so '+a+' and '+b+' are compared on the same months only: '+mm.map(m=>MN[+m-1]).join(', ')+'.'+(partial?' '+MN[+mm[mm.length-1]-1]+' '+b+' is still running.':'')+' Light blue = '+a+', dark blue = '+b+'. Tap any number or bar to see the documents.</div>';
- h+='<div class="jump np"><a data-go="c-sum">Summary</a><a data-go="c-month">Month by month</a><a data-go="c-prod">Product × size</a>'+(S.c<0?'<a data-go="c-cli">Clients</a>':'')+'<a data-go="c-disc">Discounts</a></div>';
+ h+='<div class="jump np"><a data-go="c-sum">Summary</a><a data-go="c-month">Month by month</a><a data-go="c-prod">Product × size</a>'+(S.c<0?'<a data-go="c-cli">Clients</a>':'')+'</div>';
  const cc=(l,va,vb,fn,fA,fB,col)=>'<div class="card"'+dr(fB)+'><div class="l"><i style="background:'+(col||'#2a6fdb')+'"></i>'+l+'</div><div class="v">'+fn(vb)+'</div><div class="cmp"><span>'+a+': <b'+dr(fA)+'>'+fn(va)+'</b></span><span>'+pct(va,vb)+'</span></div></div>';
  h+='<div class="sec" id="c-sum">Summary</div><div class="cards">';
  h+=cc((SALES?'Net sales':'Order value')+' '+b+' ('+c+')',TA.net,TB.net,f0,fa,fb);
  h+=cc('Cartons '+b,TA.q,TB.q,f0,fa,fb,'#1f9d6b');
- h+=cc('Discount '+b+' ('+c+')',TA.disc,TB.disc,f0,{...fa,k:'disc'},{...fb,k:'disc'},'#c0392b');
- h+=cc('Discount as free cartons '+b,TA.dc,TB.dc,fd1,{...fa,k:'disc'},{...fb,k:'disc'},'#e8692a');
+ if(false)h+=cc('Discount '+b+' ('+c+')',TA.disc,TB.disc,f0,{...fa,k:'disc'},{...fb,k:'disc'},'#c0392b');
+ if(false)h+=cc('Discount as free cartons '+b,TA.dc,TB.dc,fd1,{...fa,k:'disc'},{...fb,k:'disc'},'#e8692a');
   h+=cc((SALES?'Invoices':'Orders')+' '+b,da.length,db.length,f0,fa,fb,'#5b6476');
  if(SALES){h+=S.cu===0?cc('Est. gross profit '+b,TA.net-TA.cost,TB.net-TB.cost,f0,fa,fb,'#d99a00'):'';const ra=docTot(da).res,rb=docTot(db).res;h+=cc('Not paid yet ('+c+')',ra,rb,f0,{...fa,k:'unpaid'},{...fb,k:'unpaid'},'#c0392b')}
  else{h+=cc('Cartons delivered '+b,TA.dq,TB.dq,f0,fa,fb,'#1f9d6b');h+=cc('Not delivered '+b,TA.oq,TB.oq,f0,{...fa,k:'open'},{...fb,k:'open'},'#e8692a')}
@@ -404,55 +403,98 @@ function drawCmp(){
  if(S.c<0)h+='<div class="row2"><div class="box"><h2>Share by client, '+a+' ('+c+')</h2>'+cliPie(A_,a,fa)+'</div><div class="box"><h2>Share by client, '+b+' ('+c+')</h2>'+cliPie(B_,b,fb)+'</div></div>';
  const MA=by(A_,l=>l.m.slice(5)),MB=by(B_,l=>l.m.slice(5)),ms=S.m==='all'?mm:[S.m];
  h+='<div class="sec" id="c-month">Month by month</div><div class="row2"><div class="box"><h2>'+(SALES?'Net sales':'Order value')+', same months ('+c+')</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span></div>'+bars(ms.map(m=>({lab:MN[+m-1],a:(MA[m]||Z()).net,b:(MB[m]||Z()).net,dra:{y:a,mm:m},drb:{y:b,mm:m}})),OM,{w:620,h:260})+'</div><div class="box"><h2>Cartons, same months</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span></div>'+bars(ms.map(m=>({lab:MN[+m-1],a:(MA[m]||Z()).q,b:(MB[m]||Z()).q,dra:{y:a,mm:m},drb:{y:b,mm:m}})),CT,{w:620,h:260})+'</div></div>';
- const side=(title,desc,keys,lab,XA,XB,fk,clickName)=>{let t='<div class="box"><h2>'+title+'</h2><div class="d">'+desc+'</div><div class="tw"><table><thead><tr><th rowspan="2">'+lab+'</th><th class="g" colspan="3">Cartons (ctn)</th><th class="g" colspan="3">'+(SALES?'Net sales':'Order value')+' ('+c+')</th><th class="g" colspan="2">Discount ('+c+')</th><th class="g" colspan="2">Free cartons (ctn)</th></tr><tr><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>'+a+'</th><th>'+b+'</th></tr></thead><tbody>';
+ const side=(title,desc,keys,lab,XA,XB,fk,clickName)=>{let t='<div class="box"><h2>'+title+'</h2><div class="d">'+desc+'</div><div class="tw"><table><thead><tr><th rowspan="2">'+lab+'</th><th class="g" colspan="3">Cartons (ctn)</th><th class="g" colspan="3">'+(SALES?'Net sales':'Order value')+' ('+c+')</th></tr><tr><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>Change</th></tr></thead><tbody>';
   let SA=Z(),SB=Z();
   keys.forEach(k=>{const x=XA[k]||Z(),y=XB[k]||Z(),f1={...fa,...fk(k)},f2={...fb,...fk(k)};SA.q+=x.q;SB.q+=y.q;SA.net+=x.net;SB.net+=y.net;SA.disc+=x.disc;SB.disc+=y.disc;SA.dc+=x.dc;SB.dc+=y.dc;
-   t+='<tr><td'+(clickName?' class="ids" data-cl="'+k+'"':'')+'>'+clickName_(lab,k)+'</td>'+cell(x.q,f0,f1)+cell(y.q,f0,f2)+'<td>'+pct(x.q,y.q)+'</td>'+cell(x.net,f0,f1)+cell(y.net,f0,f2)+'<td>'+pct(x.net,y.net)+'</td>'+cell(x.disc,f0,{...f1,k:'disc'},'dsc')+cell(y.disc,f0,{...f2,k:'disc'},'dsc')+cell(x.dc,fd1,{...f1,k:'disc'},'dsc')+cell(y.dc,fd1,{...f2,k:'disc'},'dsc')+'</tr>'});
-  t+='<tr class="t"><td>Total</td><td>'+f0(SA.q)+'</td><td>'+f0(SB.q)+'</td><td>'+pct(SA.q,SB.q)+'</td><td>'+f0(SA.net)+'</td><td>'+f0(SB.net)+'</td><td>'+pct(SA.net,SB.net)+'</td><td>'+f0(SA.disc)+'</td><td>'+f0(SB.disc)+'</td><td>'+fd1(SA.dc)+'</td><td>'+fd1(SB.dc)+'</td></tr>';
+   t+='<tr><td'+(clickName?' class="ids" data-cl="'+k+'"':'')+'>'+clickName_(lab,k)+'</td>'+cell(x.q,f0,f1)+cell(y.q,f0,f2)+'<td>'+pct(x.q,y.q)+'</td>'+cell(x.net,f0,f1)+cell(y.net,f0,f2)+'<td>'+pct(x.net,y.net)+'</td>'+'</tr>'});
+  t+='<tr class="t"><td>Total</td><td>'+f0(SA.q)+'</td><td>'+f0(SB.q)+'</td><td>'+pct(SA.q,SB.q)+'</td><td>'+f0(SA.net)+'</td><td>'+f0(SB.net)+'</td><td>'+pct(SA.net,SB.net)+'</td></tr>';
   return t+'</tbody></table></div></div>'};
  const clickName_=(lab,k)=>lab==='Client'?esc(D.CL[k][0]):lab==='Product size'?esc(pn(k))+' '+psz(k):MN[+k-1];
  h+=side('Month by month, side by side','Every number opens the documents for that month and year.',ms,'Month',MA,MB,k=>({mm:k,mms:undefined}));
  const PA=by(A_,l=>l.p),PB=by(B_,l=>l.p),pk=[...new Set([...Object.keys(PA),...Object.keys(PB)])].map(Number).sort((x,y)=>x-y);
  h+='<div class="sec" id="c-prod">Product × size</div><div class="box"><h2>Cartons by product size, '+a+' vs '+b+'</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span> Same months.</div>'+hbars2(pk.map(p=>({lab:short(p)+' '+psz(p),a:(PA[p]||Z()).q,b:(PB[p]||Z()).q,dra:{...fa,p},drb:{...fb,p}})),CT)+'</div>';
- h+=side('Products side by side','Cartons, money and discount for each product size.',pk,'Product size',PA,PB,k=>({p:k}));
+ h+=side('Products side by side','Cartons and net sales for each product size.',pk,'Product size',PA,PB,k=>({p:k}));
  if(S.c<0){const CA=by(A_,l=>l.c),CB=by(B_,l=>l.c),ck=[...new Set([...Object.keys(CA),...Object.keys(CB)])].map(Number).sort((x,y)=>((CB[y]||Z()).net+(CA[y]||Z()).net)-((CB[x]||Z()).net+(CA[x]||Z()).net));
   h+='<div class="sec" id="c-cli">Clients</div><div class="box"><h2>'+(SALES?'Net sales':'Order value')+' by client, '+a+' vs '+b+' ('+c+')</h2><div class="d"><span class="lg"><i style="background:#9cc0f2"></i>'+a+'</span><span class="lg"><i style="background:#2a6fdb"></i>'+b+'</span></div>'+hbars2(ck.map(k=>({lab:D.CL[k][0],a:(CA[k]||Z()).net,b:(CB[k]||Z()).net,dra:{...fa,c:k},drb:{...fb,c:k}})),OM)+'</div>';
   h+=side('Clients side by side','Tap a client name to open that client only.',ck,'Client',CA,CB,k=>({c:k}),true)}
  const DA=by(A_.filter(l=>l.disc>0.0005),l=>S.c<0?l.c:l.p),DB=by(B_.filter(l=>l.disc>0.0005),l=>S.c<0?l.c:l.p),AA=by(A_,l=>S.c<0?l.c:l.p),AB=by(B_,l=>S.c<0?l.c:l.p);
- const dk=[...new Set([...Object.keys(DA),...Object.keys(DB)])].map(Number);
- h+='<div class="sec" id="c-disc">Discounts</div><div class="box"><h2>Discounts side by side, by '+(S.c<0?'client':'product size')+'</h2><div class="d">Discount money, the same discount in free cartons, and % of gross, '+a+' vs '+b+'.</div>';
- if(!dk.length)h+='<div class="d">No discounts in these months.</div>';
- else{h+='<div class="tw"><table><thead><tr><th rowspan="2">'+(S.c<0?'Client':'Product size')+'</th><th class="g" colspan="3">Discount ('+c+')</th><th class="g" colspan="2">Free cartons</th><th class="g" colspan="2">% of gross</th></tr><tr><th>'+a+'</th><th>'+b+'</th><th>Change</th><th>'+a+'</th><th>'+b+'</th><th>'+a+'</th><th>'+b+'</th></tr></thead><tbody>';
-  dk.forEach(k=>{const x=DA[k]||Z(),y=DB[k]||Z(),ax=AA[k]||Z(),ay=AB[k]||Z(),fk=S.c<0?{c:k}:{p:k},f1={...fa,...fk,k:'disc'},f2={...fb,...fk,k:'disc'};
-   h+='<tr><td>'+(S.c<0?esc(D.CL[k][0]):esc(pn(k))+' '+psz(k))+'</td>'+cell(x.disc,f0,f1,'dsc')+cell(y.disc,f0,f2,'dsc')+'<td>'+pct(x.disc,y.disc)+'</td>'+cell(x.dc,fd1,f1,'dsc')+cell(y.dc,fd1,f2,'dsc')+'<td class="pc">'+(ax.gross?(x.disc/ax.gross*100).toFixed(1)+'%':'–')+'</td><td class="pc">'+(ay.gross?(y.disc/ay.gross*100).toFixed(1)+'%':'–')+'</td></tr>'});
-  h+='</tbody></table></div>'}
- h+='</div>';
  return h;
 }
+// ---------- client page: what we show a client (no discounts, no profit, no other clients) ----------
+function ordQ(o){let q=0,dq=0;o.L.forEach(l=>{q+=l[1];dq+=l[2]});return {q,dq,rest:Math.max(0,q-dq)}}
+function drawClient(){
+ if(S.c<0){
+  const cls=[...new Set(D.INV.map(d=>d.c).concat(D.ORD.map(o=>o.c)))].sort((a,b)=>D.CL[a][0].localeCompare(D.CL[b][0]));
+  return '<div class="box"><h2>Client page</h2><div class="d">Choose a client. The page shows only that client: orders, deliveries, what is still to come, what they bought and their invoices. No discounts, no profit, no other clients, so it is safe to show or send as a PDF.</div><div class="pick">'+cls.map(k=>'<button class="pk" data-cl="'+k+'">'+esc(D.CL[k][0])+'</button>').join('')+'</div></div>';
+ }
+ const k=S.c,nm=D.CL[k][0],Y=YEARS[0];
+ const O=D.ORD.filter(o=>o.c===k).sort((a,b)=>b.d.localeCompare(a.d)||b.n.localeCompare(a.n));
+ const I=D.INV.filter(i=>i.c===k).sort((a,b)=>b.d.localeCompare(a.d)||b.n.localeCompare(a.n));
+ const IL=LN.filter(l=>l.c===k);
+ const open=O.filter(o=>dstat(o)!=='done'&&ordQ(o).rest>0);
+ const restTot=open.reduce((t,o)=>t+ordQ(o).rest,0);
+ const DLV=[];O.forEach(o=>(o.dl||[]).forEach(d=>DLV.push({n:d[0],d:d[1]||'',o:o.n,q:d[2]})));DLV.sort((a,b)=>b.d.localeCompare(a.d));
+ const qY=IL.filter(l=>l.y===Y).reduce((t,l)=>t+l.q,0),qAll=IL.reduce((t,l)=>t+l.q,0);
+ let h='<div class="cl-head"><div><div class="cl-n">'+esc(nm)+'</div><div class="d">Statement prepared by ATIC Oman · '+esc(D.asOf)+'</div></div></div>';
+ h+='<div class="cards">'+card('Cartons bought in '+Y,f0(qY)+' <small>ctn</small>','invoiced to you',null,'#2a6fdb')+card('Cartons bought, all time',f0(qAll)+' <small>ctn</small>',I.length+' invoices',null,'#14284b')+card('Open orders',f0(open.length),O.length+' orders in total',null,'#d99a00')+card('Still to deliver',f0(restTot)+' <small>ctn</small>',restTot?'ordered, not delivered yet':'everything delivered',null,restTot?'#e8692a':'#1f9d6b')+card('Last delivery',DLV.length?DLV[0].d:'–',DLV.length?DLV[0].n:'',null,'#5b6476')+'</div>';
+ // still to deliver
+ h+='<div class="sec">Still to deliver</div>';
+ if(!open.length)h+='<div class="box ok-box">Everything you ordered has been delivered.</div>';
+ else{const BP={};open.forEach(o=>o.L.forEach(l=>{const r=Math.max(0,l[1]-l[2]);if(r>0)BP[l[0]]=(BP[l[0]]||0)+r}));const pk=Object.keys(BP).map(Number).sort((a,b)=>BP[b]-BP[a]);
+  h+='<div class="row2"><div class="box"><h2>Still to deliver, by product</h2><div class="d">Cartons ordered and not delivered yet.</div>'+hbars(pk.map(p=>({lab:short(p)+' '+psz(p),v:BP[p]})),CT,'#e8692a')+'</div>';
+  h+='<div class="box"><h2>Open orders</h2><div class="tw"><table><thead><tr><th>Order</th><th class="l">Date</th><th class="l">Your ref.</th><th class="l">Product</th><th>Ordered (ctn)</th><th>Delivered (ctn)</th><th>Still to deliver (ctn)</th></tr></thead><tbody>';
+  open.forEach(o=>o.L.forEach(l=>{const r=Math.max(0,l[1]-l[2]);if(r<=0)return;h+='<tr><td class="ids" data-ord="'+esc(o.n)+'">'+esc(o.n)+'</td><td class="l">'+o.d+'</td><td class="l">'+esc(o.ref)+'</td><td class="l">'+esc(pn(l[0]))+' '+psz(l[0])+'</td><td>'+fq(l[1])+'</td><td>'+fq(l[2])+'</td><td><b>'+fq(r)+'</b></td></tr>'}));
+  h+='<tr class="t"><td colspan="6">Total still to deliver</td><td>'+f0(restTot)+'</td></tr></tbody></table></div></div></div>'}
+ // orders
+ h+='<div class="sec">Your orders</div><div class="box"><div class="d">Every order. Tap a number to see what was ordered and each delivery.</div><div class="tw"><table><thead><tr><th>Order</th><th class="l">Date</th><th class="l">Your ref.</th><th>Ordered (ctn)</th><th>Delivered (ctn)</th><th>Still to deliver (ctn)</th><th class="l">Delivery</th><th class="l">Invoices</th></tr></thead><tbody>';
+ O.forEach(o=>{const q=ordQ(o);h+='<tr><td class="ids" data-ord="'+esc(o.n)+'">'+esc(o.n)+'</td><td class="l">'+o.d+'</td><td class="l">'+esc(o.ref)+'</td><td>'+fq(q.q)+'</td><td>'+fq(q.dq)+'</td><td>'+z(q.rest,fq)+'</td><td class="l">'+tag(DST,dstat(o))+'</td><td class="l">'+(o.inv.length?o.inv.map(esc).join(', '):'–')+'</td></tr>'});
+ h+='</tbody></table></div></div>';
+ // deliveries
+ h+='<div class="sec">Deliveries (trucks)</div><div class="box"><div class="d">Every delivery that left our warehouse for you.</div><div class="tw"><table><thead><tr><th>Delivery</th><th class="l">Date</th><th class="l">Order</th><th class="l">Products</th><th>Cartons</th></tr></thead><tbody>';
+ let tq=0;DLV.forEach(d=>{const q=d.q.reduce((t,x)=>t+x[1],0);tq+=q;h+='<tr><td>'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l ids" data-ord="'+esc(d.o)+'">'+esc(d.o)+'</td><td class="l">'+d.q.map(x=>esc(short(x[0]))+' '+psz(x[0])+': '+fq(x[1])).join(' · ')+'</td><td><b>'+fq(q)+'</b></td></tr>'});
+ h+='<tr class="t"><td colspan="4">'+DLV.length+' deliveries</td><td>'+f0(tq)+'</td></tr></tbody></table></div></div>';
+ // what they bought
+ const BY=by(IL,l=>l.m),ms=Object.keys(BY).sort().slice(-12);
+ h+='<div class="sec">What you bought (invoiced)</div><div class="box"><h2>Cartons by month</h2>'+bars(ms.map(m=>({lab:mshort(m),v:BY[m].q,col:'#2a6fdb'})),CT,{w:1240,h:230})+'</div>';
+ const ys=[...new Set(IL.map(l=>l.y))].sort(),BPY=by(IL,l=>l.p+'|'+l.y),pks=[...new Set(IL.map(l=>l.p))].sort((a,b)=>a-b);
+ h+='<div class="box"><h2>Cartons by product</h2><div class="tw"><table><thead><tr><th>Product</th>'+ys.map(y=>'<th>'+y+' (ctn)</th>').join('')+'</tr></thead><tbody>'+pks.map(p=>'<tr><td>'+esc(pn(p))+' '+psz(p)+'</td>'+ys.map(y=>'<td>'+z((BPY[p+'|'+y]||{q:0}).q,f0)+'</td>').join('')+'</tr>').join('')+'<tr class="t"><td>Total</td>'+ys.map(y=>'<td>'+f0(IL.filter(l=>l.y===y).reduce((t,l)=>t+l.q,0))+'</td>').join('')+'</tr></tbody></table></div></div>';
+ // invoices
+ h+='<div class="sec">Your invoices</div><div class="box"><div class="tw"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Order</th><th>Cartons</th><th>Total incl. VAT (OMR)</th></tr></thead><tbody>';
+ let iq=0,iT=0;I.forEach(i=>{const q=LN.filter(l=>l.doc===i).reduce((t,l)=>t+l.q,0);iq+=q;iT+=i.T;h+='<tr><td>'+esc(i.n)+'</td><td class="l">'+i.d+'</td><td class="l">'+esc(i.o)+'</td><td>'+fq(q)+'</td><td>'+f3(i.T)+'</td></tr>'});
+ h+='<tr class="t"><td colspan="3">'+I.length+' invoices</td><td>'+f0(iq)+'</td><td>'+f3(iT)+'</td></tr></tbody></table></div></div>';
+ return h;
+}
+function openOrd(n){const o=D.ORD.find(x=>x.n===n);if(!o)return;const q=ordQ(o);
+ let h=mdTop('Order '+esc(o.n)+' · '+esc(D.CL[o.c][0]));
+ h+='<div class="kv"><div>Date<b>'+o.d+'</b></div><div>Your ref.<b>'+esc(o.ref||'–')+'</b></div><div>Delivery<b>'+tag(DST,dstat(o))+'</b></div><div>Ordered<b>'+fq(q.q)+' ctn</b></div><div>Delivered<b>'+fq(q.dq)+' ctn</b></div><div>Still to deliver<b>'+fq(q.rest)+' ctn</b></div></div>';
+ h+='<h3>Products</h3><table><thead><tr><th>Product</th><th class="l">Size</th><th>Ordered</th><th>Delivered</th><th>Still to deliver</th></tr></thead><tbody>'+o.L.map(l=>'<tr><td>'+esc(pn(l[0]))+'</td><td class="l">'+psz(l[0])+'</td><td>'+fq(l[1])+'</td><td>'+fq(l[2])+'</td><td>'+z(Math.max(0,l[1]-l[2]),fq)+'</td></tr>').join('')+'</tbody></table>';
+ h+='<h3>Deliveries</h3>'+((o.dl||[]).length?'<table><thead><tr><th>Delivery</th><th class="l">Date</th><th class="l">Products</th></tr></thead><tbody>'+o.dl.map(d=>'<tr><td>'+esc(d[0])+'</td><td class="l">'+(d[1]||'')+'</td><td class="l">'+d[2].map(x=>esc(short(x[0]))+' '+psz(x[0])+': '+fq(x[1])).join(' · ')+'</td></tr>').join('')+'</tbody></table>':'<div class="d">No delivery yet.</div>');
+ h+='<h3>Invoices</h3><div>'+(o.inv.length?o.inv.map(i=>'<span class="ids" data-doc="'+esc(i)+'">'+esc(i)+'</span>').join(', '):'Not invoiced yet')+'</div>';
+ showMd(h)}
 // ---------- documents list ----------
-function dstat(o){const q=o.L.reduce((a,l)=>a+l[1],0),dq=o.L.reduce((a,l)=>a+l[2],0);if(!q)return 'none';if(dq>=q-1e-6)return 'done';if(dq<=0)return 'not';return 'part'}
+function dstat(o){if(o.ds){return {full:'done',partial:'part',started:'part',pending:'not'}[o.ds]||'none'}const q=o.L.reduce((a,l)=>a+l[1],0),dq=o.L.reduce((a,l)=>a+l[2],0);if(!q)return 'none';if(dq>=q-1e-6)return 'done';if(dq<=0)return 'not';return 'part'}
 const DST={done:['Delivered','ok'],part:['Partly delivered','pt'],not:['Not delivered','no'],none:['No products','gr']};
 const PST={paid:['Paid','ok'],not_paid:['Not paid','no'],partial:['Partly paid','pt'],in_payment:['In payment','pt']};
 const IST={invoiced:['Invoiced','ok'],'to invoice':['To invoice','pt'],no:['Nothing to invoice','gr'],upselling:['Upselling','gr']};
 const tag=(m,k)=>{const t=m[k]||[k,'gr'];return '<span class="tag '+t[1]+'">'+esc(t[0])+'</span>'};
 function docRows(list,withTot){
  let h='<div class="tw"><table><thead><tr>';
- if(SALES)h+='<th>Invoice</th><th class="l">Date</th><th class="l">Client</th><th class="l">Order</th><th>Cartons</th><th>Discount</th><th>Free ctn</th><th>Net</th><th>VAT</th><th>Total</th><th class="l">Due</th><th class="l">Status</th><th>Not paid</th>';
+ if(SALES)h+='<th>Invoice</th><th class="l">Date</th><th class="l">Client</th><th class="l">Order</th><th>Cartons (ctn)</th><th>Net (OMR)</th><th>VAT</th><th>Total</th>';
  else h+='<th>Order</th><th class="l">Date</th><th class="l">Client</th><th>Ordered</th><th>Delivered</th><th>Not delivered</th><th>Discount</th><th>Free ctn</th><th>Net value</th><th class="l">Delivery</th><th class="l">Invoices</th>';
  h+='</tr></thead><tbody>';const T={q:0,disc:0,u:0,t:0,T:0,res:0,dq:0};
  for(const d of list){const ls=LN.filter(l=>l.doc===d);const q=ls.reduce((a,l)=>a+l.q,0),disc=ls.reduce((a,l)=>a+l.disc,0),dcs=ls.reduce((a,l)=>a+l.dc,0);T.q+=q;T.disc+=disc;T.u+=d.u;T.t+=d.t;T.T+=d.T;T.res+=(d.res||0);
-  if(SALES)h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(d.o)+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td class="dsc">'+z(disc,f0)+'</td><td class="dsc">'+z(dcs,f1)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td>'+z(d.t,f3)+'</td><td>'+f3(d.T)+'</td><td class="l">'+(d.due||'')+'</td><td class="l">'+tag(PST,d.ps)+'</td><td>'+z(d.res,f3)+'</td></tr>';
+  if(SALES)h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(d.o)+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td>'+z(d.t,f3)+'</td><td>'+f3(d.T)+'</td></tr>';
   else{const dq=ls.reduce((a,l)=>a+l.dq,0);T.dq+=dq;h+='<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+d.d+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td data-doc="'+esc(d.n)+'">'+fq(q)+'</td><td>'+fq(dq)+'</td><td>'+z(q-dq,fq)+'</td><td class="dsc">'+z(disc,f0)+'</td><td class="dsc">'+z(dcs,f1)+'</td><td data-doc="'+esc(d.n)+'"><b>'+f3(d.u)+'</b></td><td class="l">'+tag(DST,dstat(d))+'</td><td class="l">'+(d.inv.length?d.inv.map(esc).join(', '):tag(IST,d.is_))+'</td></tr>'}}
- if(withTot){if(SALES)h+='<tr class="t"><td>'+list.length+' invoices</td><td></td><td></td><td></td><td>'+fq(T.q)+'</td><td>'+f0(T.disc)+'</td><td>'+f3(T.q?T.disc/T.q:0)+'</td><td>'+f3(T.u)+'</td><td>'+f3(T.t)+'</td><td>'+f3(T.T)+'</td><td></td><td></td><td>'+f3(T.res)+'</td></tr>';
+ if(withTot){if(SALES)h+='<tr class="t"><td>'+list.length+' invoices</td><td></td><td></td><td></td><td>'+fq(T.q)+'</td><td>'+f3(T.u)+'</td><td>'+f3(T.t)+'</td><td>'+f3(T.T)+'</td></tr>';
   else h+='<tr class="t"><td>'+list.length+' orders</td><td></td><td></td><td>'+fq(T.q)+'</td><td>'+fq(T.dq)+'</td><td>'+fq(T.q-T.dq)+'</td><td>'+f0(T.disc)+'</td><td>'+f3(T.q?T.disc/T.q:0)+'</td><td>'+f3(T.u)+'</td><td></td><td></td></tr>'}
  return h+'</tbody></table></div>';
 }
 function docList(docs){
  let h='<div class="sec" id="s-docs">'+(SALES?'Invoices':'Orders')+'</div><div class="box"><div class="bh"><div><h2>'+(SALES?'Every invoice':'Every order by ID')+'</h2><div class="d">Tap a number to open the whole '+(SALES?'invoice':'order')+'.</div></div><div class="np" style="display:flex;gap:8px;flex-wrap:wrap"><div class="seg">';
- const sts=SALES?[['all','All'],['paid','Paid'],['open','Not paid'],['partial','Partly paid']]:[['all','All'],['done','Delivered'],['part','Partly'],['not','Not delivered']];
- h+=sts.map(s=>'<button data-st="'+s[0]+'" class="'+(S.st===s[0]?'on':'')+'">'+s[1]+'</button>').join('')+'</div><input class="srch" id="q" placeholder="Search number / client / PO / product" value="'+esc(S.q)+'"></div></div>';
+ const sts=SALES?[]:[['all','All'],['done','Delivered'],['part','Partly'],['not','Not delivered']];
+ h+=(sts.length?'':'<span></span>')+sts.map(s=>'<button data-st="'+s[0]+'" class="'+(S.st===s[0]?'on':'')+'">'+s[1]+'</button>').join('')+'</div><input class="srch" id="q" placeholder="Search number / client / PO / product" value="'+esc(S.q)+'"></div></div>';
  let L=docs.slice().sort((x,y)=>y.d.localeCompare(x.d)||y.n.localeCompare(x.n));
- if(SALES){if(S.st==='paid')L=L.filter(d=>d.ps==='paid');else if(S.st==='open')L=L.filter(d=>d.ps!=='paid');else if(S.st==='partial')L=L.filter(d=>d.ps==='partial')}else if(S.st!=='all')L=L.filter(d=>dstat(d)===S.st);
+ if(!SALES&&S.st!=='all')L=L.filter(d=>dstat(d)===S.st);
  if(S.q){const q=S.q.toLowerCase();L=L.filter(d=>(d.n+' '+D.CL[d.c][0]+' '+D.CL[d.c][1]+' '+(d.o||'')+' '+(d.ref||'')+' '+(d.inv||[]).join(' ')+' '+d.L.map(l=>pn(l[0])+' '+psz(l[0])).join(' ')).toLowerCase().includes(q))}
  h+=docRows(L,true)+'</div>';
  if(S.c>=0)h+='<div class="pr-only"><div class="sec">'+(SALES?'Invoice':'Order')+' details</div>'+L.slice().reverse().map(d=>'<div class="box">'+docHTML(d)+'</div>').join('')+'</div>';
@@ -507,6 +549,7 @@ function docHTML(d){
 function openDoc(n){const d=DOCI[n];if(!d)return;showMd(mdTop((SALES?'Invoice ':'Order ')+esc(d.n)+' · '+esc(D.CL[d.c][0])+(d.usd?' <span class="tag pt">USD, shown in OMR at 2.6</span>':''))+docHTML(d))}
 // ---------- draw ----------
 function fold(){ // tables fold away behind a tap; charts stay open
+ if(S.v==='client')return;
  document.querySelectorAll('#app .box').forEach(b=>{if(!b.querySelector('.tw'))return;const t=b.querySelector('h2'),title=t?t.textContent:'Table',dsc=b.querySelector('.d');
   const d=document.createElement('details');d.className='box fold';d.open=!!S.open[title];const sm=document.createElement('summary');
   const lbl=()=>sm.innerHTML='<span>'+esc(title)+(dsc&&!d.open?'<span class="fsub">'+esc(dsc.textContent.slice(0,90))+'</span>':'')+'</span><span class="fh">'+(d.open?'Hide table ▲':'Show table ▼')+'</span>';
@@ -516,11 +559,11 @@ addEventListener('beforeprint',()=>document.querySelectorAll('details.fold').for
 function draw(){
  ctl();let h='';
  if(S.cu===1)h+='<div class="usd">USD documents only (no conversion to OMR).</div>';
- h+=S.v==='cmp'?drawCmp():drawYear();
+ h+=S.v==='client'?drawClient():S.v==='cmp'?drawCmp():drawYear();
  $('#app').innerHTML=h;fold();
  const qi=$('#q');if(qi)qi.oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);document.getElementById('s-docs').scrollIntoView()};
 }
-$('#note').innerHTML='USD invoices and orders are converted to OMR at 1 OMR = 2.6 USD, so all clients are in one total. Source: Odoo, '+(SALES?'posted customer invoices; by default only invoices paid or partly paid count as sales (invoices reversed by a credit note are left out; credit notes not included yet)':'confirmed sales orders with their deliveries and invoices')+', as of '+esc(D.asOf)+'. Money excludes VAT unless stated. Discount = line discounts plus special-discount lines on the same document, shown in money, per carton and as % of gross. Cartons = boxes. '+(SALES?'Profit is an estimate from the product cost in Odoo.':'Delivered / not delivered values are at the order prices.');
+$('#note').innerHTML='Source: Odoo, as of '+esc(D.asOf)+'. Sales = every posted customer invoice (invoices cancelled by a credit note are left out). Orders, deliveries and what is still to deliver come from the confirmed sales orders and their warehouse deliveries; delivery status is Odoo’s own. USD invoices are shown in OMR at 1 OMR = 2.6 USD. Money excludes VAT unless stated. Cartons = boxes. Est. profit = net sales − cartons × the cost of each product in Odoo (internal only, not on the client page).';
 draw();
 </script>
 </body>

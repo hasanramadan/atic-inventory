@@ -45,7 +45,7 @@ function buildReportData(X) {
       var q = {}; (MV[p.id] || []).forEach(function (m) { var k = PK[m.product_id[0]]; if (k && k[0] === 'p') q[k[1]] = (q[k[1]] || 0) + m.quantity; });
       return [p.name, loc(p.date_done), Object.keys(q).map(function (a) { return [+a, q[a]]; })];
     });
-    return { n: s.name, d: loc(s.date_order), c: cl(s.partner_id), cu: CUR[s.currency_id[1]] || 0, u: r3(s.amount_untaxed), t: r3(s.amount_tax), T: r3(s.amount_total), is_: s.invoice_status, ref: s.client_order_ref || '', L: L, de: r3(de), ch: ch, dl: dl, inv: IBO[s.name] || [] };
+    return { n: s.name, d: loc(s.date_order), c: cl(s.partner_id), cu: CUR[s.currency_id[1]] || 0, u: r3(s.amount_untaxed), t: r3(s.amount_tax), T: r3(s.amount_total), is_: s.invoice_status, ds: s.delivery_status || '', ref: s.client_order_ref || '', L: L, de: r3(de), ch: ch, dl: dl, inv: IBO[s.name] || [] };
   });
   var ILB = grp(X.IL, function (l) { return l.move_id[0]; });
   var SOI = {}; ORD.forEach(function (o) { SOI[o.n] = o; });
