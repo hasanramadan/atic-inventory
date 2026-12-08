@@ -152,6 +152,9 @@ for(const d of DOCS){
  }
 }
 function q0(v){return +v||0}
+// money on a document that is not on a product line (charges, credit notes): keeps net sales by month/client = Odoo
+DOCS.forEach(d=>d.xtra=SALES?d.u:0);LN.forEach(l=>{l.doc.xtra-=l.net});
+function NX(o,x){return {...o,net:o.net+(x||0)}}
 const YEARS=[...new Set(DOCS.map(d=>d.di.slice(0,4)).concat(DOCS.map(d=>d.od.slice(0,4))))].sort().reverse();
 function setBasis(b){S.bs=b;DOCS.forEach(d=>d.d=b==='ord'?d.od:d.di);LN.forEach(l=>{l.m=b==='ord'?l.mo:l.mi;l.y=l.m.slice(0,4)})}
 const S={bs:'inv',v:YEARS[0],cu:0,c:-1,m:'all',pm:'net',st:'all',q:'',ps:'all',ds:'all',open:{}};
@@ -306,7 +309,7 @@ function metricCols(){ // header + cell renderer for a standard metric row
 function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
- h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-open">Not delivered</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
+ h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-open">Not delivered</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-cn">Credit notes</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
  if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر) <b>minus credit notes</b>, the same as Odoo Invoice Analysis. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
@@ -314,6 +317,7 @@ function drawYear(){
   h+=card('Cartons invoiced',f0(T.q)+' <small>ctn</small>',Object.keys(by(lines,l=>l.p)).length+' product sizes',F,'#1f9d6b');
   h+=card('Invoices',f0(DT.n),'tap to list them',F,'#5b6476');
   h+=card('Total incl. VAT',f0(DT.T)+' <small>'+c+'</small>','VAT '+f0(DT.t)+' '+c,F,'#14284b');
+  {const cnd=docs.filter(d=>d.rf);if(cnd.length)h+=card('Credit notes',f0(-cnd.reduce((t,d)=>t+d.u,0))+' <small>'+c+'</small>',cnd.length+' notes, money given back · tap to see',null,'#7a3fb0').replace('<div class="card"','<div class="card" data-go="s-cn" style="cursor:pointer"')}
   h+=card('Discount given (internal)',f0(T.disc)+' <small>'+c+'</small>',(T.gross?(T.disc/T.gross*100).toFixed(1):0)+'% of the list price',{...F,k:'disc'},'#c0392b');
   h+=card('Discount in free cartons (internal)',f1(T.dc)+' <small>ctn</small>','the discount money ÷ list price per carton',{...F,k:'disc'},'#e8692a');
  }else{
@@ -331,20 +335,21 @@ function drawYear(){
  h+='<div class="row2"><div class="box"><h2>'+(S.c<0?'All clients':esc(D.CL[S.c][0]))+' · what they buy ('+c+')</h2><div class="d">Net after discount, excl. VAT, by product and size. Tap to see the invoices.</div>'+famPie(lines,'net','Net',F)+'</div><div class="box"><h2>'+(S.c<0?'All clients':esc(D.CL[S.c][0]))+' · what they buy (cartons)</h2><div class="d">Cartons by product and size. Tap to see the invoices.</div>'+famPie(lines,'q','Cartons',F)+'</div></div>';
  h+=openSec(S.c);
  // month by month
- const BM=by(lines,l=>l.m),ms=Object.keys(BM).sort();
+ const XM={},XC={};docs.forEach(d=>{const m=d.d.slice(0,7);XM[m]=(XM[m]||0)+d.xtra;XC[d.c]=(XC[d.c]||0)+d.xtra});const XT=Object.values(XM).reduce((a,b)=>a+b,0);
+ const BM0=by(lines,l=>l.m),ms=[...new Set(Object.keys(BM0).concat(Object.keys(XM).filter(m=>Math.abs(XM[m])>0.5)))].sort(),BM={};ms.forEach(m=>BM[m]=NX(BM0[m]||{...Z(),docs:new Set()},XM[m]));
  const mdocs={};docs.forEach(d=>{const m=d.d.slice(0,7);(mdocs[m]=mdocs[m]||[]).push(d)});
  h+='<div class="sec" id="s-month">Month by month</div><div class="row2"><div class="box"><h2>'+(SALES?'Net sales':'Order value')+' by month ('+c+')</h2><div class="d">Excl. VAT. Tap a bar for the '+(SALES?'invoices':'orders')+'.</div>'+bars(ms.map(m=>({lab:mshort(m),v:BM[m].net,dr:{y:S.v,m}})),OM,{w:620,h:260})+'</div><div class="box"><h2>Cartons by month</h2><div class="d">'+(SALES?'Cartons invoiced':'Cartons ordered')+'.</div>'+bars(ms.map(m=>({lab:mshort(m),v:BM[m].q,col:'#1f9d6b',dr:{y:S.v,m}})),CT,{w:620,h:260})+'</div></div>';
  const MC=metricCols();
  h+='<div class="box"><h2>Monthly summary</h2><div class="d">Tap any number to see the '+(SALES?'invoices':'orders')+' behind it.</div><div class="tw"><table><thead><tr><th>Month</th>'+MC.h+(SALES?'<th>VAT</th><th>Total</th>':'')+'</tr></thead><tbody>';
  ms.forEach(m=>{const f={y:S.v,m},dt=docTot(mdocs[m]||[]);h+='<tr><td'+dr(f)+'><b>'+mlab(m)+'</b></td>'+MC.r(BM[m],f)+(SALES?cell(dt.t,f0,f)+cell(dt.T,f0,f):'')+'</tr>'});
- h+='<tr class="t"><td>Total</td>'+MC.r(T,F)+(SALES?'<td>'+f0(DT.t)+'</td><td>'+f0(DT.T)+'</td>':'')+'</tr></tbody></table></div></div>';
+ h+='<tr class="t"><td>Total</td>'+MC.r(NX(T,XT),F)+(SALES?'<td>'+f0(DT.t)+'</td><td>'+f0(DT.T)+'</td>':'')+'</tr></tbody></table></div></div>';
  // clients
  if(S.c<0){
-  const BC=by(lines,l=>l.c),ck=Object.keys(BC).map(Number).sort((a,b)=>BC[b].net-BC[a].net);
+  const BC0=by(lines,l=>l.c),BC={};[...new Set(Object.keys(BC0).concat(Object.keys(XC)))].forEach(k=>BC[k]=NX(BC0[k]||{...Z(),docs:new Set()},XC[k]));const ck=Object.keys(BC).map(Number).sort((a,b)=>BC[b].net-BC[a].net);const TN=T.net+XT;
   h+='<div class="sec" id="s-cli">Client by client</div><div class="row2"><div class="box"><h2>'+(SALES?'Net sales':'Order value')+' by client ('+c+')</h2><div class="d">Tap a bar for the documents.</div>'+hbars(ck.map(k=>({lab:D.CL[k][0],v:BC[k].net,dr:{...F,c:k}})),OM)+'</div><div class="box"><h2>Cartons by client</h2><div class="d">'+(SALES?'Invoiced':'Ordered')+' cartons.</div>'+hbars(ck.map(k=>({lab:D.CL[k][0],v:BC[k].q,dr:{...F,c:k}})),CT,'#1f9d6b')+'</div></div>';
   const cdocs={};docs.forEach(d=>{(cdocs[d.c]=cdocs[d.c]||[]).push(d)});
   h+='<div class="box"><h2>Client summary</h2><div class="d">Tap a client name to open that client only. Tap a number for its documents.</div><div class="tw"><table><thead><tr><th>Client</th>'+MC.h+'<th>Share</th></tr></thead><tbody>';
-  ck.forEach(k=>{const f={...F,c:k};h+='<tr><td class="ids" data-cl="'+k+'">'+esc(D.CL[k][0])+'</td>'+MC.r(BC[k],f)+'<td>'+(BC[k].net/(T.net||1)*100).toFixed(1)+'%<span class="bar" style="width:'+Math.round(BC[k].net/(T.net||1)*60)+'px"></span></td></tr>'});
+  ck.forEach(k=>{const f={...F,c:k};h+='<tr><td class="ids" data-cl="'+k+'">'+esc(D.CL[k][0])+'</td>'+MC.r(BC[k],f)+'<td>'+(BC[k].net/(TN||1)*100).toFixed(1)+'%<span class="bar" style="width:'+Math.round(Math.max(0,BC[k].net)/(TN||1)*60)+'px"></span></td></tr>'});
   h+='<tr class="t"><td>Total</td>'+MC.r(T,F)+'<td>100%</td></tr></tbody></table></div></div>';
  }
  // product x size
@@ -363,7 +368,11 @@ function drawYear(){
   h+='</tbody></table></div></div>'}
  // discounts: money and the same discount in free cartons (discount ÷ list price per carton)
  const DL=lines.filter(l=>l.disc>0.0005);
- h+='<div class="sec" id="s-disc">Discounts (internal only)</div>';
+ {const cnd=docs.filter(d=>d.rf).sort((a,b)=>a.d.localeCompare(b.d));h+='<div class="sec" id="s-cn">Credit notes</div>';
+  if(!cnd.length)h+='<div class="box">No credit notes in this period.</div>';else{const bc={};cnd.forEach(d=>bc[d.c]=(bc[d.c]||0)-d.u);const ks=Object.keys(bc).map(Number).sort((a,b)=>bc[b]-bc[a]);const why=d=>(d.ch[0]?d.ch[0][0]:d.ref||'').replace(/\s+/g,' ').trim().slice(0,70);
+  h+='<div class="box"><h2>Credit notes by client ('+c+')</h2><div class="d">Money given back after the invoice: extra discounts, free boxes, marketing budget, corrections. Already taken off net sales.</div>'+hbars(ks.map(k=>({lab:D.CL[k][0],v:bc[k]})),OM,'#7a3fb0',1240)+'</div>';
+  h+='<div class="box"><h2>Every credit note</h2><div class="tw"><table><thead><tr><th class="l">Date</th><th>Credit note</th><th class="l">Client</th><th class="l">What for</th><th>'+c+'</th></tr></thead><tbody>'+cnd.map(d=>'<tr><td class="l">'+(d.di||d.d)+'</td><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td class="l">'+esc(why(d))+'</td><td>'+f0(-d.u)+'</td></tr>').join('')+'<tr class="t"><td colspan="4">Total</td><td>'+f0(-cnd.reduce((t,d)=>t+d.u,0))+'</td></tr></tbody></table></div></div>'}}
+h+='<div class="sec" id="s-disc">Discounts (internal only)</div>';
  if(!DL.length)h+='<div class="box">No discounts in this selection.</div>';
  else{
   const DT_=tot(DL),DC=by(DL,l=>l.c),DP=by(DL,l=>l.p),DM=by(DL,l=>l.m),AC=by(lines,l=>l.c),AP=by(lines,l=>l.p),AM=by(lines,l=>l.m);
