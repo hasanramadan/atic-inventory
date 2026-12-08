@@ -49,17 +49,19 @@ function buildReportData(X) {
   });
   var ILB = grp(X.IL, function (l) { return l.move_id[0]; });
   var SOI = {}; ORD.forEach(function (o) { SOI[o.n] = o; });
-  var INV = X.INV.filter(good).map(function (i) {
-    var L = [], de = 0, ch = [];
+  // Like Odoo Invoice Analysis: every posted customer invoice (also ones later cancelled) and every posted credit note, credit notes negative
+  var INV = X.INV.filter(function (i) { return i.move_type === 'out_invoice' || i.move_type === 'out_refund'; }).map(function (i) {
+    var L = [], de = 0, ch = [], sg = i.move_type === 'out_refund' ? -1 : 1;
+    var qx = i.payment_state === 'reversed' ? 0 : 1; // cancelled by a credit note: money stays like Odoo, cartons not counted (they were invoiced again or not sold)
     (ILB[i.id] || []).forEach(function (l) {
       var k = kind(l.product_id && l.product_id[0], String(l.name || '').split('\n')[0]);
-      if (k[0] === 'disc') { de += -(l.price_subtotal || 0); return; }
-      if (k[0] === 'chg') { ch.push([k[1], r3(l.price_subtotal)]); return; }
-      L.push([k[1], l.quantity, r3(l.price_unit), l.discount || 0, r3(l.price_subtotal)]);
+      if (k[0] === 'disc') { de += -sg * (l.price_subtotal || 0); return; }
+      if (k[0] === 'chg') { ch.push([k[1], r3(sg * l.price_subtotal)]); return; }
+      L.push([k[1], qx * sg * l.quantity, r3(l.price_unit), l.discount || 0, r3(sg * l.price_subtotal)]);
     });
     var os = (i.invoice_origin || '').split(/[,\s]+/).filter(Boolean), dl = [];
     os.forEach(function (o) { if (SOI[o]) SOI[o].dl.forEach(function (d) { dl.push(d[0] + ' · ' + (d[1] || '')); }); });
-    return { n: i.name, d: i.invoice_date, due: i.invoice_date_due, c: cl(i.partner_id), cu: CUR[i.currency_id[1]] || 0, u: r3(i.amount_untaxed), t: r3(i.amount_tax), T: r3(i.amount_total), res: r3(i.amount_residual), ps: i.payment_state, o: os.join(', '), ref: i.ref || '', term: (i.invoice_payment_term_id || [0, ''])[1], L: L, de: r3(de), ch: ch, dl: dl };
+    return { n: i.name, d: i.invoice_date, due: i.invoice_date_due, c: cl(i.partner_id), cu: CUR[i.currency_id[1]] || 0, u: r3(sg * i.amount_untaxed), t: r3(sg * i.amount_tax), T: r3(sg * i.amount_total), res: r3(sg * i.amount_residual), rf: sg < 0 ? 1 : 0, cx: qx ? 0 : 1, ps: i.payment_state, o: os.join(', '), ref: i.ref || '', term: (i.invoice_payment_term_id || [0, ''])[1], L: L, de: r3(de), ch: ch, dl: dl };
   });
   return { asOf: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), P: PL, COST: COST, CL: CL, ORD: ORD, INV: INV };
 }

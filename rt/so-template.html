@@ -146,7 +146,7 @@ for(const d of DOCS){
  const tot=d.L.reduce((a,l)=>a+(SALES?l[4]:l[6]),0)||1;
  for(const l of d.L){
   let o;
-  if(SALES){const [p,q,pu,dp,net]=l;const ex=d.de*net/tot;o={p,q,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex}}
+  if(SALES){const [p,q,pu,dp,net]=l;const ex=d.de*net/tot;o={p,q,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex};if(d.cx){o.gross=o.net;o.disc=0}}
   else{const [p,q,dq,iq,pu,dp,net]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit}}
   o.dc=o.pu>0?o.disc/o.pu:0;o.doc=d;o.y=d.d.slice(0,4);o.m=d.d.slice(0,7);o.mi=o.m;o.mo=d.od.slice(0,7);o.c=d.c;o.cu=d.cu;o.cost=q0(o.q)*(D.COST[o.p]||0);LN.push(o);
  }
@@ -307,10 +307,10 @@ function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
  h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-open">Not delivered</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
- if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر). Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
+ if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر) <b>minus credit notes</b>, the same as Odoo Invoice Analysis. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
-  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',DT.ch?'products '+f0(T.net)+' + charges '+f0(DT.ch):'products only',F,'#2a6fdb');
+  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'products '+f0(T.net)+(Math.abs(chg)>0.5?' + charges '+f0(chg):'')+(cn<-0.5?' − credit notes '+f0(-cn):'')})(),F,'#2a6fdb');
   h+=card('Cartons invoiced',f0(T.q)+' <small>ctn</small>',Object.keys(by(lines,l=>l.p)).length+' product sizes',F,'#1f9d6b');
   h+=card('Invoices',f0(DT.n),'tap to list them',F,'#5b6476');
   h+=card('Total incl. VAT',f0(DT.T)+' <small>'+c+'</small>','VAT '+f0(DT.t)+' '+c,F,'#14284b');
