@@ -56,6 +56,7 @@ function buildReportData(X) {
     (ILB[i.id] || []).forEach(function (l) {
       var k = kind(l.product_id && l.product_id[0], String(l.name || '').split('\n')[0]);
       if (k[0] === 'disc') { de += -sg * (l.price_subtotal || 0); return; }
+      if (k[0] === 'chg' && sg > 0 && (l.price_subtotal || 0) < 0) { de += -(l.price_subtotal || 0); return; } // a minus line inside an invoice ("Discount on Sales", "Discount 5%") is a discount, not a charge
       if (k[0] === 'chg') { ch.push([k[1], r3(sg * l.price_subtotal)]); return; }
       L.push([k[1], qx * sg * l.quantity, r3(l.price_unit), l.discount || 0, r3(sg * l.price_subtotal)]);
     });

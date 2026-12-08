@@ -310,7 +310,7 @@ function drawYear(){
  if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر) <b>minus credit notes</b>, the same as Odoo Invoice Analysis. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
-  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'products '+f0(T.net)+(Math.abs(chg)>0.5?' + charges '+f0(chg):'')+(cn<-0.5?' − credit notes '+f0(-cn):'')})(),F,'#2a6fdb');
+  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'products '+f0(T.net)+(chg>0.5?' + extra charged (transport…) '+f0(chg):chg<-0.5?' − other '+f0(-chg):'')+(cn<-0.5?' − credit notes '+f0(-cn):'')})(),F,'#2a6fdb');
   h+=card('Cartons invoiced',f0(T.q)+' <small>ctn</small>',Object.keys(by(lines,l=>l.p)).length+' product sizes',F,'#1f9d6b');
   h+=card('Invoices',f0(DT.n),'tap to list them',F,'#5b6476');
   h+=card('Total incl. VAT',f0(DT.T)+' <small>'+c+'</small>','VAT '+f0(DT.t)+' '+c,F,'#14284b');
