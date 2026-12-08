@@ -374,9 +374,9 @@ function bindBatch(){const d=viewDay();const box=$('.batched');if(!box)return;co
   box.querySelectorAll('[data-bdel]').forEach(b=>b.onclick=()=>{const o=cur();delete o[b.dataset.bdel];save(o)});
   const r=$('#ba-reset');r&&(r.onclick=()=>S.db.doc('daybatch/'+d).delete().then(()=>{delete S.daybatch[d];render();toast('Back to the factory plan')}));}
 function sessLabel(s){const p=product(s.productId);return (p?p.name:'?')+' · '+s.section+' · Lot '+(s.lot||'–')}
-function canDelOut(s){return catOfS(s)!=='product'&&(isStation()||isDoctor())}
+function canDelOut(s){return (isStation()||isDoctor())&&(isDoctor()||!(s.validated||s.finalVal))}
 function delRecord(ss){return Promise.all(sessionSamples(ss.id).map(x=>S.db.doc('samples/'+x.id).delete().then(()=>delete S.samples[x.id]))).then(()=>S.db.doc('sessions/'+ss.id).delete()).then(()=>{delete S.sessions[ss.id];render();logAct('deleted the record <b>'+esc((product(ss.productId)||{}).name||'')+'</b> '+esc(ss.section||'')+(ss.lot?' lot '+esc(ss.lot):''));toast('Record deleted')},e=>toast('Could not delete: '+(e.code||e.message)))}
-function sessCard(s){return canDelOut(s)?'<div class="stack" style="gap:4px">'+sessCard0(s)+'<button class="ghost danger small" data-deloutside="'+s.id+'" style="align-self:flex-end">Delete</button></div>':sessCard0(s)}
+function sessCard(s){return canDelOut(s)?'<div class="stack" style="gap:4px">'+sessCard0(s)+'<div class="row" style="justify-content:flex-end;gap:6px"><button class="ghost small" data-redo="'+s.id+'">Delete and redo</button><button class="ghost danger small" data-deloutside="'+s.id+'">Delete</button></div></div>':sessCard0(s)}
 function sessCard0(s){const p=product(s.productId);const pr=sessionProgress(s);const pct=pr.target?Math.round(100*pr.done/pr.target):0;
   return '<button class="card stack" style="text-align:left;cursor:pointer" data-open-session="'+s.id+'"><div class="row between"><h3>'+esc(p?p.name:'?')+'</h3>'+statusPill(s)+'</div>'+(heatText(s)?'<div class="small" style="color:#8a5a00">🔥 heated: '+esc(heatText(s))+'</div>':'')+
   '<div class="row small muted"><span>'+esc(s.section)+'</span><span>Lot <span class="num">'+esc(s.lot||'–')+'</span></span><span>'+niceDate(s.date)+'</span></div>'+
@@ -394,6 +394,8 @@ function bindToday(){
 function bindCommon(){
   document.querySelectorAll('[data-frep]').forEach(b=>b.onclick=()=>{const[sid,k,day,fm]=b.dataset.frep.split('|');const ss=S.sessions[sid];if(ss)report(ss,k,day,fm)});
   document.querySelectorAll('[data-deloutside]').forEach(b=>b.onclick=function(){const ss=S.sessions[b.dataset.deloutside];if(!ss)return;if(!this.dataset.armed){this.dataset.armed=1;const n=sessionSamples(ss.id).length;this.textContent='Press again to delete'+(n?' it and its '+n+' sample'+(n>1?'s':''):'');return}this.disabled=true;delRecord(ss)});
+  document.querySelectorAll('[data-redo]').forEach(b=>b.onclick=function(){const ss=S.sessions[b.dataset.redo];if(!ss)return;if(!this.dataset.armed){this.dataset.armed=1;const n=sessionSamples(ss.id).length;this.textContent='Press again: delete'+(n?' its '+n+' sample'+(n>1?'s':''):'')+' and start again';return}
+    this.disabled=true;const pre={productId:ss.productId,section:ss.section,lot:ss.lot,date:ss.date,batches:ss.batches};delRecord(ss).then(()=>{if(!S.sessions[ss.id])newSessionModal(pre)})});
   document.querySelectorAll('[data-open-session]').forEach(b=>b.onclick=()=>{S.sessionId=b.dataset.openSession;S.sampleId=null;S.back=S.view==='session'?S.back:S.view;S.view='session';render()});
   document.querySelectorAll('[data-open-sample]').forEach(b=>b.onclick=()=>{const s=S.samples[b.dataset.openSample];if(!s)return;S.sessionId=s.sessionId;S.sampleId=s.id;S.back=S.view==='session'?S.back:S.view;S.view='session';render()});
   document.querySelectorAll('[data-taskdone]').forEach(b=>b.onclick=()=>{const t=S.tasks[b.dataset.taskdone];t.done=true;t.doneBy=S.me.id;t.doneAt=Date.now();queueWrite('tasks/'+t.id,strip(t));render()});
@@ -406,9 +408,9 @@ function newSessionModal(pre){
   const opts=Object.keys(cats).map(c=>{const ps=prods.filter(p=>(p.category||'product')===c);return ps.length?'<optgroup label="'+cats[c]+'">'+ps.map(p=>'<option value="'+p.id+'"'+(pre.productId===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup>':''}).join('');
   modal('<h2>Start testing</h2><form id="nsf" class="stack">'+
     '<label class="field"><span>What are you testing?</span><select id="ns-p">'+opts+'</select></label>'+
-    '<div class="row"><label class="field" style="flex:1"><span>Filling date (sample taken)</span><input id="ns-d" type="date" max="'+today()+'" value="'+viewDay()+'"></label>'+
+    '<div class="row"><label class="field" style="flex:1"><span>Filling date (sample taken)</span><input id="ns-d" type="date" max="'+today()+'" value="'+(pre.date||viewDay())+'"></label>'+
     '<label class="field" style="flex:1"><span>Section</span><select id="ns-s">'+(S.cfg.sections||['SEC-1','SEC-2']).concat(['Lab','Other']).map(x=>'<option'+(pre.section===x?' selected':'')+'>'+x+'</option>').join('')+'</select></label></div>'+
-    '<div class="row"><label class="field" style="flex:1"><span>Lot number</span><input id="ns-l" class="num" value="'+esc(lotOf(viewDay()))+'"></label>'+
+    '<div class="row"><label class="field" style="flex:1"><span>Lot number</span><input id="ns-l" class="num" value="'+esc(pre.lot||lotOf(viewDay()))+'"></label>'+
     '<label class="field" style="flex:1"><span>Batches / samples expected</span><input id="ns-b" type="number" min="0" class="num" value="'+(pre.batches||'')+'"></label></div>'+
     '<div class="row" id="ns-pe"><label class="field" style="flex:1"><span>Production date</span><input id="ns-pd" type="date" value="'+today()+'"></label><label class="field" style="flex:1"><span>Expiry date</span><input id="ns-ed" type="date" required></label></div>'+
     '<label class="field"><span>Tank number (optional, used for every sample unless changed)</span><input id="ns-t" placeholder="e.g. 4"></label>'+
