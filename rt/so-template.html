@@ -324,7 +324,7 @@ function drawYear(){
  if(SALES)
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
-  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'products '+f0(T.net)+(chg>0.5?' + extra charged (transport…) '+f0(chg):chg<-0.5?' − other '+f0(-chg):'')+(cn<-0.5?' − sales support '+f0(-cn):'')})(),F,'#2a6fdb');
+  h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'gross '+f0(T.gross)+' − discount '+f0(T.disc)+(chg>0.5?' + extra charged (transport…) '+f0(chg):chg<-0.5?' − other '+f0(-chg):'')+(cn<-0.5?' − sales support '+f0(-cn):'')})(),F,'#2a6fdb');
   h+=card('Cartons invoiced',f0(T.q)+' <small>ctn</small>',Object.keys(by(lines,l=>l.p)).length+' product sizes',F,'#1f9d6b');
   h+=card('Invoices',f0(DT.n),'tap to list them',F,'#5b6476');
   h+=card('Gross sales (before discount)',f0(T.gross)+' <small>'+c+'</small>','cartons × list price, excl. VAT · discount '+f0(T.disc),F,'#14284b');
