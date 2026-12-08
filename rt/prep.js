@@ -64,6 +64,6 @@ function buildReportData(X) {
     os.forEach(function (o) { if (SOI[o]) SOI[o].dl.forEach(function (d) { dl.push(d[0] + ' · ' + (d[1] || '')); }); });
     return { n: i.name, d: i.invoice_date, due: i.invoice_date_due, c: cl(i.partner_id), cu: CUR[i.currency_id[1]] || 0, u: r3(sg * i.amount_untaxed), t: r3(sg * i.amount_tax), T: r3(sg * i.amount_total), res: r3(sg * i.amount_residual), rf: sg < 0 ? 1 : 0, cx: qx ? 0 : 1, ps: i.payment_state, o: os.join(', '), ref: i.ref || '', term: (i.invoice_payment_term_id || [0, ''])[1], L: L, de: r3(de), ch: ch, dl: dl };
   });
-  return { asOf: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), P: PL, COST: COST, CL: CL, ORD: ORD, INV: INV };
+  return { asOf: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' }), P: PL, COST: COST, CL: CL, ORD: ORD, INV: INV };
 }
 if (typeof module !== 'undefined') module.exports = buildReportData;

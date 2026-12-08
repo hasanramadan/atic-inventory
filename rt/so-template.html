@@ -88,9 +88,17 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
  th{position:static}table{font-size:9.5px}td,th{padding:3px 5px}.row2{grid-template-columns:1fr 1fr}
  @page{size:A4 landscape;margin:10mm}
 }
+#side{display:none}
+@media screen{#side.on{display:block;background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,40,75,.08);padding:14px 14px 10px;margin:14px 12px 0}
+ #side h3{margin:0 0 2px;font-size:15px;color:#14284b}#side .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
+ #side .it{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 6px;border-top:1px solid #eef0f4;cursor:pointer;font:inherit;border-radius:8px}
+ #side .it:hover{background:#f3f6fb}#side .it b{font-size:12.5px;color:#2a6fdb}#side .it .r{display:flex;justify-content:space-between;font-size:12px;color:#3b4456}#side .it .m{font-size:11px;color:#7a8394}
+ #side .ss{display:inline-block;font-size:10px;font-weight:700;color:#7a3fb0;background:#f1e8fa;border-radius:5px;padding:0 5px;margin-left:4px}}
+@media screen and (min-width:1320px){#side.on{position:fixed;left:14px;top:14px;bottom:14px;width:250px;overflow:auto;margin:0}#side.on~.wrap{margin-left:290px;margin-right:auto}}
 </style>
 </head>
 <body>
+<aside id="side"></aside>
 <div class="wrap">
 <div class="hero">
  <div class="co">ATICOMAN</div>
@@ -290,6 +298,9 @@ function openSec(ck){ // every order line not delivered yet (all dates), with it
  R.forEach(x=>{h+='<tr><td class="ids" data-ord="'+esc(x.o.n)+'">'+esc(x.o.n)+'</td><td class="l">'+x.o.d+'</td>'+(ck<0?'<td class="l">'+esc(D.CL[x.o.c][0])+'</td>':'')+'<td class="l">'+esc(pn(x.p))+'</td><td class="l">'+psz(x.p)+'</td><td>'+fq(x.q)+'</td><td>'+fq(x.dq)+'</td><td><b>'+fq(x.r)+'</b></td><td class="l">'+(x.o.inv.length?x.o.inv.map(i=>'<span class="ids" data-doc="'+esc(i)+'">'+esc(i)+'</span>').join(', '):'not invoiced yet')+'</td></tr>'});
  return h+'<tr class="t"><td colspan="'+(ck<0?7:6)+'">Total still to deliver</td><td>'+f0(tot)+'</td><td></td></tr></tbody></table></div></div>';
 }
+function drawSide(){const sd=$('#side');if(!sd)return;if(!SALES||S.v==='client'){sd.className='';sd.innerHTML='';return}
+ const nw=DOCS.slice().sort((a,b)=>(b.di||b.d).localeCompare(a.di||a.d)||b.n.localeCompare(a.n)).slice(0,12);
+ sd.className='on';sd.innerHTML='<h3>Newest from Odoo</h3><div class="up">Updated '+esc(D.asOf)+'</div>'+nw.map(d=>'<button class="it" data-doc="'+esc(d.n)+'"><b>'+esc(d.n)+'</b>'+(d.rf?'<span class="ss">Sales support</span>':'')+'<div class="r"><span>'+esc(D.CL[d.c][0])+'</span><span>'+f0(d.u)+' OMR</span></div><div class="m">'+(d.di||d.d)+(d.rf?'':' · '+f0(d.L.reduce((a,l)=>a+l[1],0))+' ctn')+'</div></button>').join('')}
 function cell2(o,f,b){if(!o||(Math.abs(o.net)<0.0005&&Math.abs(o.q)<0.0005))return '<td class="z">–</td>';return '<td'+(f?dr(f):'')+'>'+(b?'<b>'+f0(o.net)+'</b>':f0(o.net))+'<small class="q">'+f0(o.q)+' ctn</small></td>'}
 function qmBars(rows,W){ // rows:[{lab,q,v,dr}] cartons bar (green) and money bar (blue), each on its own scale
  if(!rows.length)return '';W=W||1240;const rh=40,H=rows.length*rh+6,lw=250,mq=Math.max(...rows.map(r=>r.q),1),mv=Math.max(...rows.map(r=>r.v),1),bw=W-lw-130;let s='<svg viewBox="0 0 '+W+' '+H+'">';
@@ -589,7 +600,7 @@ function draw(){
  $('#app').innerHTML=h;fold();
  const qi=$('#q');if(qi)qi.oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);document.getElementById('s-docs').scrollIntoView()};
 }
-$('#note').innerHTML='Source: Odoo, as of '+esc(D.asOf)+'. Sales = every posted customer invoice (invoices cancelled by a credit note are left out). Orders, deliveries and what is still to deliver come from the confirmed sales orders and their warehouse deliveries; delivery status is Odoo’s own. USD invoices are shown in OMR at 1 OMR = 2.6 USD. Money excludes VAT unless stated. Cartons = boxes.';
+drawSide();$('#note').innerHTML='Source: Odoo, as of '+esc(D.asOf)+'. Sales = every posted customer invoice minus sales support (credit notes), like Odoo Accounting. Orders, deliveries and what is still to deliver come from the confirmed sales orders and their warehouse deliveries; delivery status is Odoo’s own. USD invoices are shown in OMR at 1 OMR = 2.6 USD. Money excludes VAT unless stated. Cartons = boxes.';
 draw();
 </script>
 </body>
