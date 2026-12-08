@@ -195,7 +195,7 @@ function baseF(){ // current page scope as a drill filter
 // ---------- view controls ----------
 function ctl(){
  $('#vw').innerHTML=YEARS.map(y=>'<button data-v="'+y+'" class="'+(S.v===y?'on':'')+'">'+y+'</button>').join('')+(YEARS.length>1?'<button data-v="cmp" class="'+(S.v==='cmp'?'on':'')+'">'+[...YEARS].sort().join(' vs ')+'</button>':'')+'<button data-v="client" class="cp '+(S.v==='client'?'on':'')+'">Client page</button>';
- $('#bs').style.display=SALES&&S.v!=='client'?'':'none';$('#bs').innerHTML='<span class="bsl">Count by</span>'+[['inv','Invoice date'],['ord','Order date']].map(x=>'<button data-bs="'+x[0]+'" class="'+(S.bs===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
+ $('#bs').style.display='none';$('#bs').innerHTML='<span class="bsl">Count by</span>'+[['inv','Invoice date'],['ord','Order date']].map(x=>'<button data-bs="'+x[0]+'" class="'+(S.bs===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  const hasUSD=false;$('#mo').style.display=S.v==='client'?'none':'';
  $('#ps').style.display='none';$('#ps').innerHTML=false?[['paidp','Paid + partly paid'],['paid','Paid'],['partial','Partly paid'],['not','Not paid'],['all','All invoiced']].map(x=>'<button data-ps="'+x[0]+'" class="'+(S.ps===x[0]?'on':'')+'">'+x[1]+'</button>').join(''):[['all','All orders'],['done','Delivered'],['part','Partly delivered'],['not','Not delivered']].map(x=>'<button data-ds="'+x[0]+'" class="'+(S.ds===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  $('#cu').innerHTML=hasUSD?CUR.map((c,i)=>'<button data-cu="'+i+'" class="'+(S.cu===i?'on':'')+'">'+c+'</button>').join(''):'';$('#cu').style.display=hasUSD?'':'none';
@@ -206,7 +206,7 @@ function ctl(){
  else{ms=[...new Set(DOCS.filter(d=>d.cu===S.cu&&d.d.startsWith(S.v)).map(d=>d.d.slice(0,7)))].sort();if(S.m!=='all'&&!ms.includes(S.m))S.m='all';$('#mo').innerHTML='<option value="all">All months</option>'+ms.map(m=>'<option value="'+m+'"'+(S.m===m?' selected':'')+'>'+mlab(m)+'</option>').join('')}
  $('#pdf').disabled=S.c<0;$('#pdf').title=S.c<0?'Choose one client first':'PDF of the client page (no discounts, no other clients)';
  const {a,b,mm}=sameMonths();
- $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+(SALES?(S.bs==='ord'?' · by order date':' · by invoice date'):'')+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
+ $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+' · '+(SALES?{paidp:'paid and partly paid invoices',paid:'paid invoices',partial:'partly paid invoices',not:'not paid invoices',all:'all invoices'}[S.ps]:{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-bs],[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
@@ -310,7 +310,7 @@ function drawYear(){
  const lines=curLines(),docs=curDocs(),c=CUR[S.cu],T=tot(lines),DT=docTot(docs),F=baseF();let h='';
  if(!docs.length)return '<div class="box">Nothing for this selection.</div>';
  h+='<div class="jump np"><a data-go="s-sum">Summary</a><a data-go="s-open">Not delivered</a><a data-go="s-month">Month by month</a>'+(S.c<0?'<a data-go="s-cli">Clients</a>':'')+'<a data-go="s-prod">Product × size</a><a data-go="s-disc">Discounts</a><a data-go="s-cn">Credit notes</a><a data-go="s-docs">'+(SALES?'Invoices':'Orders')+'</a></div>';
- if(SALES)h+='<div class="hint">'+(S.bs==='ord'?'Counted by <b>order date</b>: each invoiced carton sits in the month its sales order was made, like Odoo Sales Analysis. ':'Counted by <b>invoice date</b>, like Odoo Invoice Analysis. ')+'Sales = every <b>posted invoice</b> in Odoo (المفوتر) <b>minus credit notes</b>, the same as Odoo Invoice Analysis. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
+ if(SALES)h+='<div class="hint">Counted by <b>invoice date</b>. Sales = every <b>posted invoice</b> in Odoo (المفوتر) <b>minus credit notes</b>, the same as Odoo Invoice Analysis. Orders, deliveries and what is still to deliver are on each <b>Client page</b>.</div>';
  h+='<div class="sec" id="s-sum">Summary</div><div class="cards">';
  if(SALES){
   h+=card('Net sales (excl. VAT)',f0(DT.u)+' <small>'+c+'</small>',(()=>{const rf=docs.filter(d=>d.rf),cn=rf.reduce((t,d)=>t+d.u,0),cch=rf.reduce((t,d)=>t+d.ch.reduce((a,x)=>a+x[1],0),0),chg=DT.ch-cch;return 'products '+f0(T.net)+(chg>0.5?' + extra charged (transport…) '+f0(chg):chg<-0.5?' − other '+f0(-chg):'')+(cn<-0.5?' − credit notes '+f0(-cn):'')})(),F,'#2a6fdb');
