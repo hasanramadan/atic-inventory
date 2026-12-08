@@ -241,7 +241,6 @@ function render(){
   const tabs=isAdmin()?[['today','Batches',''],['history','Records',''],['micro','Micro pending',microPendingCount()||''],['tasks','Tasks','']]:[['today','Today',myTasks().length||''],['history','Records',''],['micro','Micro pending',microPendingCount()||''],['tasks','Tasks',myTasks().length||'']];
   if(isDoctor()||isAdmin())tabs.unshift(['find','Find & view','']);
   if(isDoctor())tabs.unshift(['overview','Live overview','']);
-  tabs.push(['labinv','Lab Inventory · soon','']);
   if(isDoctor())tabs.push(['chem','Solutions & formulas','']);
   if(isDoctor())tabs.push(['setup','Tests & limits','']);
   if(isAdmin())tabs.push(['people','People','']);
@@ -276,9 +275,9 @@ function where(v){const ss=v.sessionId&&S.sessions[v.sessionId];const p=ss&&prod
 function roleName(r){return r==='admin'?'Admin':r==='doctor'?'Lab manager':r==='station'?'Lab account':'Lab technician'}
 function renderStation(){
   const root=$('#root');
-  if(!['today','session','micro','history','chem','labinv'].includes(S.view))S.view='today';
+  if(!['today','session','micro','history','chem'].includes(S.view))S.view='today';
   const cur=S.view==='session'?(S.back||'today'):S.view;const mp=microPendingCount();
-  const tabs=[['today','Testing',Object.values(S.tasks).filter(t=>!t.done).length||''],['micro','Micro to read',mp||''],['history','Records',''],['chem','Solutions & formulas',''],['labinv','Lab Inventory · soon','']];
+  const tabs=[['today','Testing',Object.values(S.tasks).filter(t=>!t.done).length||''],['micro','Micro to read',mp||''],['history','Records',''],['chem','Solutions & formulas','']];
   root.innerHTML='<div class="station"><header class="stbar"><div class="stbrand"><div class="flask3d" aria-hidden="true"><i></i><b></b><b></b><b></b></div><div><b>ATIC Lab</b><small>'+niceDate(today())+'</small></div></div><nav class="sttabs" aria-label="Sections">'+
     tabs.map(t=>'<button class="sttab'+(cur===t[0]?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+(t[2]?'<span class="badge">'+t[2]+'</span>':'')+'</button>').join('')+'</nav></header><main id="main">'+viewHTML()+'</main></div>';
   root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.view=b.dataset.tab;render()});
