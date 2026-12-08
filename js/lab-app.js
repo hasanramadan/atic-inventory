@@ -241,6 +241,7 @@ function render(){
   const tabs=isAdmin()?[['today','Batches',''],['history','Records',''],['micro','Micro pending',microPendingCount()||''],['tasks','Tasks','']]:[['today','Today',myTasks().length||''],['history','Records',''],['micro','Micro pending',microPendingCount()||''],['tasks','Tasks',myTasks().length||'']];
   if(isDoctor()||isAdmin())tabs.unshift(['find','Find & view','']);
   if(isDoctor())tabs.unshift(['overview','Live overview','']);
+  tabs.push(['labinv','Lab Inventory · soon','']);
   if(isDoctor())tabs.push(['chem','Solutions & formulas','']);
   if(isDoctor())tabs.push(['setup','Tests & limits','']);
   if(isAdmin())tabs.push(['people','People','']);
@@ -269,15 +270,15 @@ function presence(force){if(!S.me||isAdmin()||!S.db)return;const ss=S.view==='se
 setInterval(()=>presence(true),60000);
 setInterval(()=>{if(S.view==='overview'&&isDoctor())patchWatch()},15000);
 function where(v){const ss=v.sessionId&&S.sessions[v.sessionId];const p=ss&&product(ss.productId);const smp=v.sampleId&&S.samples[v.sampleId];const t=smp&&p&&(p.tests||[]).find(x=>x.id===v.testId);
-  const names={find:'Find & view',today:'Today',history:'Records',micro:'Micro pending',tasks:'Tasks',chem:'Solutions & formulas',setup:'Tests & limits',people:'People',overview:'Live overview'};
+  const names={find:'Find & view',today:'Today',history:'Records',micro:'Micro pending',tasks:'Tasks',chem:'Solutions & formulas',setup:'Tests & limits',people:'People',overview:'Live overview',labinv:'Lab Inventory'};
   if(ss)return '<b>'+esc(p?p.name:'Record')+'</b> · '+esc(ss.section||'')+(ss.lot?' · lot '+esc(ss.lot):'')+(smp?' · sample <b class="mono">'+esc(smp.code)+'</b>':'')+(t?' · typing <b>'+esc(t.name)+'</b>':'');
   return esc(names[v.view]||v.view)+(v.cat&&v.view==='today'?' · '+esc(catLabel(v.cat)):'')}
 function roleName(r){return r==='admin'?'Admin':r==='doctor'?'Lab manager':r==='station'?'Lab account':'Lab technician'}
 function renderStation(){
   const root=$('#root');
-  if(!['today','session','micro','history','chem'].includes(S.view))S.view='today';
+  if(!['today','session','micro','history','chem','labinv'].includes(S.view))S.view='today';
   const cur=S.view==='session'?(S.back||'today'):S.view;const mp=microPendingCount();
-  const tabs=[['today','Testing',Object.values(S.tasks).filter(t=>!t.done).length||''],['micro','Micro to read',mp||''],['history','Records',''],['chem','Solutions & formulas','']];
+  const tabs=[['today','Testing',Object.values(S.tasks).filter(t=>!t.done).length||''],['micro','Micro to read',mp||''],['history','Records',''],['chem','Solutions & formulas',''],['labinv','Lab Inventory · soon','']];
   root.innerHTML='<div class="station"><header class="stbar"><div class="stbrand"><div class="flask3d" aria-hidden="true"><i></i><b></b><b></b><b></b></div><div><b>ATIC Lab</b><small>'+niceDate(today())+'</small></div></div><nav class="sttabs" aria-label="Sections">'+
     tabs.map(t=>'<button class="sttab'+(cur===t[0]?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+(t[2]?'<span class="badge">'+t[2]+'</span>':'')+'</button>').join('')+'</nav></header><main id="main">'+viewHTML()+'</main></div>';
   root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.view=b.dataset.tab;render()});
@@ -285,6 +286,7 @@ function renderStation(){
   root.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{S.cat=b.dataset.cat;lsSet('lab.cat',S.cat);histFilter.product='';render()});
   root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{S.kind=b.dataset.kind;lsSet('lab.kind',S.kind);render()});
 }
+function labInvView(){return '<h1>Lab Inventory</h1><div class="card" style="text-align:center;padding:48px 24px"><div style="font-size:52px;line-height:1">🧪</div><h2 style="margin:14px 0 6px">Coming soon</h2><p class="muted" style="max-width:460px;margin:0 auto">Here the lab will keep its stock: chemicals, reagents, media, glassware and consumables, with quantities, expiry dates and what needs ordering.</p></div>'}
 function viewHTML(){
   switch(S.view){
     case 'overview':return overviewView();
@@ -296,6 +298,7 @@ function viewHTML(){
     case 'chem':return chemView();
     case 'people':return peopleView();
     case 'find':return findView();
+    case 'labinv':return labInvView();
     default:return todayView();
   }
 }
