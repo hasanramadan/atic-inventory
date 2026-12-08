@@ -5,18 +5,301 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/app.css?v=202611291800">
-<style>.li{max-width:640px;margin:8vh auto 0;text-align:center;padding:0 20px}.li .ic{font-size:60px;line-height:1}.li h1{font-family:Sora,sans-serif;font-size:30px;margin:14px 0 8px}.li .tag{display:inline-block;font:600 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:var(--gold);color:#14284b}.li p{color:var(--muted,#5b6476);font-size:15px;line-height:1.6}.li ul{text-align:left;display:inline-block;margin:14px auto 0;color:var(--muted,#5b6476);line-height:1.9}</style>
+<style>
+/* Lab Inventory: apparatus, reagents & media, equipment. Data lives in planner_docs (labinv_items, labinv_counts). */
+.li{--teal:#0f8a7e;--teal-soft:#e2f4f1;max-width:1240px;margin:0 auto;padding:22px 26px 70px;font-family:var(--f-body);color:var(--ink)}
+.li-hero{position:relative;border-radius:22px;padding:26px 28px;color:#fff;background:radial-gradient(1200px 300px at 85% -40%,rgba(79,179,232,.45),transparent),linear-gradient(120deg,#0b3b4a,#0f6a73 55%,#14907f);box-shadow:0 14px 36px rgba(11,59,74,.25);overflow:hidden}
+.li-hero:after{content:"";position:absolute;right:-30px;bottom:-40px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.06)}
+.li-hero h1{font-family:var(--f-display);font-size:30px;margin:0 0 4px;letter-spacing:-.01em}
+.li-hero .sub{color:rgba(255,255,255,.86);font-size:14px}.li-hero .sub b{font-weight:600}
+.li-hero .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;position:relative;z-index:1}
+.li-b{border:0;border-radius:11px;padding:10px 16px;font:600 13.5px var(--f-body);cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:transform .12s,box-shadow .12s}
+.li-b:hover{transform:translateY(-1px)}
+.li-b.w{background:#fff;color:#0b3b4a;box-shadow:0 4px 14px rgba(0,0,0,.15)}.li-b.g{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.li-b.p{background:var(--teal);color:#fff}.li-b.s{background:var(--surface);color:var(--ink);border:1px solid var(--line)}.li-b.d{background:var(--red-soft);color:var(--red)}
+.li-b:disabled{opacity:.5;cursor:default;transform:none}
+.li-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0 6px}
+.li-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer;text-align:left;transition:transform .12s,box-shadow .12s,border-color .12s;font:inherit;color:inherit}
+.li-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.li-card.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.li-card .l{font-size:12.5px;color:var(--muted);display:flex;gap:7px;align-items:center}.li-card .l i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.li-card .v{font:700 28px var(--f-display);margin-top:4px}.li-card .s{font-size:12px;color:var(--faint)}
+.li-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 10px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.li-seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.li-seg button{border:0;background:none;border-radius:9px;padding:7px 13px;font:600 13px var(--f-body);color:var(--muted);cursor:pointer}
+.li-seg button.on{background:var(--teal);color:#fff}.li-seg button small{opacity:.75;font-weight:500;margin-left:4px}
+.li-q{flex:1;min-width:200px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 12px 9px 34px;font:14px var(--f-body);color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238C9B94' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px 50%}
+.li-grp{margin:18px 0 8px;font:700 12px var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+.li-grp:after{content:"";flex:1;height:1px;background:var(--line)}
+.li-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+.li-it{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--k,#c9d3cd);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:7px;transition:transform .12s,box-shadow .12s}
+.li-it:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.li-it .top{display:flex;gap:10px;align-items:flex-start}.li-it .ic{font-size:20px;line-height:1.1}
+.li-it .nm{font-weight:600;font-size:14.5px;line-height:1.3;flex:1}.li-it .q{font:700 18px var(--f-display);white-space:nowrap}.li-it .q small{font:500 11.5px var(--f-body);color:var(--muted);margin-left:3px}
+.li-it .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+.li-chip{display:inline-flex;gap:4px;align-items:center;border-radius:7px;padding:2px 8px;font-size:11.5px;font-weight:600;background:var(--idle-soft);color:var(--muted)}
+.li-chip.use{background:#e7f0fe;color:#2456b3}.li-chip.st{background:var(--teal-soft);color:var(--teal)}
+.li-chip.bad{background:var(--red-soft);color:var(--red)}.li-chip.warn{background:var(--amber-soft);color:var(--amber)}.li-chip.ok{background:var(--green-soft);color:var(--green)}.li-chip.hz{background:#fff1e0;color:#a14b00}
+.li-meter{flex:1;min-width:90px;max-width:140px;height:7px;border-radius:9px;background:var(--idle-soft);overflow:hidden}.li-meter i{display:block;height:100%;border-radius:9px;background:var(--teal)}
+.li-it .ft{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint)}
+.li-empty{padding:40px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:16px}
+.li-places{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.li-pl{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.li-pl h3{margin:0 0 8px;font:700 16px var(--f-display);display:flex;justify-content:space-between;align-items:center}.li-pl h3 span{font:500 12px var(--f-body);color:var(--muted)}
+.li-pl button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:6px 4px;border-top:1px solid var(--line);font:13px var(--f-body);color:var(--ink);cursor:pointer;text-align:left;gap:8px}.li-pl button:hover{background:var(--bg)}
+.li-pl button b{white-space:nowrap}
+/* drawer */
+.li-shade{position:fixed;inset:0;background:rgba(10,25,30,.35);z-index:50;display:flex;justify-content:flex-end;animation:lif .15s}
+@keyframes lif{from{opacity:0}}
+.li-dr{width:min(520px,100%);height:100%;background:var(--surface);box-shadow:-10px 0 30px rgba(0,0,0,.15);display:flex;flex-direction:column;animation:lis .2s}
+@keyframes lis{from{transform:translateX(40px)}}
+.li-dr header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.li-dr header h2{margin:0;font:700 19px var(--f-display)}.li-dr .body{padding:16px 20px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px}
+.li-dr footer{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:center}
+.li-f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:600}
+.li-f input,.li-f select,.li-f textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:14px var(--f-body);color:var(--ink);background:var(--bg)}
+.li-f textarea{min-height:60px;resize:vertical}
+.li-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.li-h{font-size:12.5px;border-top:1px solid var(--line);padding-top:10px}.li-h div{padding:5px 0;border-bottom:1px dashed var(--line)}.li-h b{color:var(--ink)}
+.li-x{border:0;background:var(--bg);border-radius:9px;width:34px;height:34px;font-size:18px;cursor:pointer;color:var(--muted)}
+/* count mode */
+.li-ct{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li-ct th{background:var(--bg);font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+.li-ct td{padding:7px 10px;border-bottom:1px solid var(--line);font:13.5px var(--f-body);text-align:left;color:var(--ink)}.li-ct th{font-family:var(--f-mono)}.li-ct tr.ch td{background:#fffbea}
+.li-ct input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:14px var(--f-body);background:var(--bg);color:var(--ink)}
+.li-ct td.n{font-weight:600}.li-ct .was{font-size:11.5px;color:var(--faint)}
+.li-cnt{display:flex;flex-direction:column;gap:8px}.li-cnt button{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.li-cnt button:hover{border-color:var(--teal)}
+.li-diff td.up{color:var(--green);font-weight:700}.li-diff td.dn{color:var(--red);font-weight:700}
+.li-note{font-size:12.5px;color:var(--muted)}
+@media (max-width:900px){.li-cards{grid-template-columns:repeat(2,1fr)}.li-list{grid-template-columns:1fr}.li{padding:14px}}
+@media print{.li-bar,.li-hero .acts,.rail{display:none!important}.li-it{break-inside:avoid}}
+</style>
 </head><body>
 <div class="app"><aside class="rail" id="rail"></aside>
 <main id="main"><div class="boot"><div><i></i>Loading…</div></div></main></div>
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=linv1"></script>
 <script>
 (async function () {
   var A = await ATIC.boot({ page: 'lab', area: 'lab' }); if (!A) return;
-  document.getElementById('main').innerHTML = '<div class="li"><div class="ic">🧪</div><span class="tag">Coming soon</span><h1>Lab Inventory</h1><p>The lab stock, in one place:</p><ul><li>Chemicals, reagents and culture media</li><li>Glassware and consumables</li><li>Quantities, lot numbers and expiry dates</li><li>What is running low and needs ordering</li></ul></div>';
+  var sb = A.sb, esc = A.esc, P = A.profile || {}, ME = P.full_name || P.username || 'Lab';
+  var CAN = true; /* everyone who opens the Lab can update the lab stock; the database rules decide in the end */
+  var CAT = { app: { n: 'Apparatus', s: 'Glassware & tools', ic: '🧫', k: '#4fb3e8' }, reag: { n: 'Reagents & media', s: 'Chemicals, media, solutions', ic: '🧪', k: '#3fb6a8' }, equip: { n: 'Equipment', s: 'Instruments & machines', ic: '🔬', k: '#9b7be8' } };
+  var S = { items: {}, saved: {}, counts: [], cat: 'all', q: '', f: '', view: 'list', mode: 'browse', count: null, open: null };
+  var $ = function (s) { return document.querySelector(s); };
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
+  function today() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function fd(d) { if (!d) return ''; var x = new Date(d.length === 10 ? d + 'T00:00:00' : d); return x.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
+  function ft(d) { var x = new Date(d); return fd(d) + ' ' + x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function ago(d) { if (!d) return ''; var s = (Date.now() - new Date(d)) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; var n = Math.round(s / 86400); return n === 1 ? 'yesterday' : n < 45 ? n + ' days ago' : fd(d); }
+  function days(e) { if (!e) return null; return Math.round((new Date(e + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); }
+  /* "1/4 bottle", "1 1/4 container", "3/4", 1.5 -> how full, as a share of one unit (only for showing the bar) */
+  function frac(r) { if (r === '' || r == null) return null; if (typeof r === 'number') return r; var s = String(r).trim(), m, v = 0, got = false; m = s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)/); if (m) return +m[1] + m[2] / m[3]; m = s.match(/^(\d+)\s*\/\s*(\d+)/); if (m) return m[1] / m[2]; m = s.match(/^(\d+(?:\.\d+)?)/); if (m) return +m[1]; return null; }
+  function status(it) {
+    var o = { exp: false, soon: false, out: false, hz: !!(it.hazard && it.hazard.trim()) }, d = days(it.expiry);
+    if (d != null) { if (d < 0) o.exp = true; else if (d <= 90) o.soon = true; }
+    var f = frac(it.remaining); if (it.qty === 0 || (it.qty == null && !it.remaining) || f === 0) o.out = true;
+    return o;
+  }
+  function places(it) { return [it.inUse, it.inStore, it.place].filter(Boolean); }
+  function placeKeys(it) { /* "C-4 (2)", "Bench (2)" -> C-4, Bench */ return places(it).map(function (p) { return p.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().replace(/^Drawer\s*-\s*/i, 'Drawer ').replace(/^C-F$/, 'C-F'); }).filter(Boolean); }
+
+  /* ---------- data ---------- */
+  async function load() {
+    var r = await Promise.all([A.planner.list('labinv_items'), A.planner.list('labinv_counts')]);
+    S.items = {}; S.saved = {}; r[0].forEach(function (d) { if (d.data && !d.data.deleted) { S.items[d.id] = d.data; S.saved[d.id] = { at: d.saved_at, by: d.saved_by_name }; } });
+    S.counts = r[1].map(function (d) { return d.data; }).filter(Boolean).sort(function (a, b) { return (b.at || '').localeCompare(a.at || ''); });
+  }
+  async function putItem(it, change) {
+    var now = new Date().toISOString();
+    if (change) { it.hist = (it.hist || []).concat([{ at: now, by: ME, t: change }]).slice(-30); }
+    it.updatedAt = now; it.updatedBy = ME; S.items[it.id] = it; S.saved[it.id] = { at: now, by: ME };
+    await A.planner.set('labinv_items', it.id, it);
+  }
+  function lastCount() { return S.counts[0] || null; }
+
+  /* ---------- views ---------- */
+  function list() {
+    var q = S.q.toLowerCase();
+    return Object.values(S.items).filter(function (it) {
+      if (S.cat !== 'all' && it.cat !== S.cat) return false;
+      var st = status(it);
+      if (S.f === 'exp' && !st.exp) return false; if (S.f === 'soon' && !st.soon) return false; if (S.f === 'out' && !st.out) return false; if (S.f === 'hz' && !st.hz) return false;
+      if (q && (it.name + ' ' + places(it).join(' ') + ' ' + (it.cas || '') + ' ' + (it.remarks || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function itemCard(it) {
+    var c = CAT[it.cat], st = status(it), d = days(it.expiry), f = frac(it.remaining), k = st.exp ? 'var(--red)' : st.out ? '#c9a227' : st.soon ? 'var(--amber)' : c.k;
+    var h = '<button class="li-it" data-open="' + it.id + '" style="--k:' + k + '"><div class="top"><span class="ic">' + c.ic + '</span><span class="nm">' + esc(it.name) + '</span><span class="q">' + (it.qty == null ? '–' : esc(String(it.qty))) + '<small>' + esc(it.unit || (it.cat === 'equip' ? 'pcs' : '')) + '</small></span></div><div class="row">';
+    if (it.inUse) h += '<span class="li-chip use">In use · ' + esc(it.inUse) + '</span>';
+    if (it.inStore) h += '<span class="li-chip st">Storage · ' + esc(it.inStore) + '</span>';
+    if (it.place) h += '<span class="li-chip st">📍 ' + esc(it.place) + '</span>';
+    if (it.expiry) h += '<span class="li-chip ' + (d < 0 ? 'bad' : d <= 90 ? 'warn' : 'ok') + '">' + (d < 0 ? 'Expired ' + fd(it.expiry) : d <= 90 ? 'Expires in ' + d + ' days' : 'Exp. ' + fd(it.expiry)) + '</span>';
+    if (st.hz) h += '<span class="li-chip hz" title="' + esc(it.hazard) + '">⚠ ' + esc(it.hazard.length > 26 ? it.hazard.slice(0, 24) + '…' : it.hazard) + '</span>';
+    if (st.out) h += '<span class="li-chip bad">Empty / none</span>';
+    if (it.cat === 'equip' && it.remarks) h += '<span class="li-chip">' + esc(it.remarks) + '</span>';
+    h += '</div>';
+    if (it.remaining !== '' && it.remaining != null && it.cat === 'reag') h += '<div class="row"><span>Remaining <b>' + esc(String(it.remaining)) + '</b></span>' + (f != null ? '<span class="li-meter"><i style="width:' + Math.min(100, Math.round(f * 100)) + '%;' + (f <= .25 ? 'background:var(--amber)' : '') + '"></i></span>' : '') + '</div>';
+    var sv = S.saved[it.id];
+    h += '<div class="ft"><span>' + esc(it.cas ? 'CAS ' + it.cas : it.cat === 'equip' && it.manual ? 'Manual: ' + it.manual : c.s) + '</span><span>' + (sv && sv.at ? 'Saved ' + ago(sv.at) : '') + '</span></div></button>';
+    return h;
+  }
+  function draw() {
+    var m = $('#main'), all = Object.values(S.items), L = lastCount();
+    var cnt = { all: all.length, exp: 0, soon: 0, out: 0, hz: 0 }; all.forEach(function (it) { var s = status(it); if (s.exp) cnt.exp++; if (s.soon) cnt.soon++; if (s.out) cnt.out++; if (s.hz) cnt.hz++; });
+    var lastSave = Object.values(S.saved).map(function (x) { return x.at || ''; }).sort().pop();
+    var h = '<div class="li"><div class="li-hero"><h1>🧪 Lab Inventory</h1><div class="sub">' + (L ? 'Last full count <b>' + fd(L.date) + '</b>' + (L.by ? ' by ' + esc(L.by) : '') : 'No full count saved yet') + (lastSave ? ' · last change ' + ago(lastSave) : '') + ' · ' + all.length + ' items</div><div class="acts">' +
+      (S.mode === 'browse' ? (CAN ? '<button class="li-b w" id="bCount">✔ Start a count</button><button class="li-b g" id="bAdd">＋ Add item</button>' : '') + '<button class="li-b g" id="bHist">🕘 Saved counts (' + S.counts.length + ')</button><button class="li-b g" id="bXls">⬇ Excel</button>' : S.mode === 'count' ? '<button class="li-b w" id="bSaveCount">💾 Save this count</button><button class="li-b g" id="bCancel">Cancel</button>' : '<button class="li-b w" id="bBack">← Back to inventory</button>') + '</div></div>';
+    if (S.mode === 'count') { m.innerHTML = h + countHTML() + '</div>'; bind(); return; }
+    if (S.mode === 'hist') { m.innerHTML = h + histHTML() + '</div>'; bind(); return; }
+    var C = [['all', 'All items', cnt.all, 'apparatus, reagents, equipment', '#0f8a7e'], ['exp', 'Expired', cnt.exp, 'replace or remove', '#B42318'], ['soon', 'Expire in 90 days', cnt.soon, 'plan the order', '#B54708'], ['out', 'Empty / none left', cnt.out, 'needs ordering', '#c9a227'], ['hz', 'Hazardous', cnt.hz, 'handle with care', '#a14b00']];
+    h += '<div class="li-cards">' + C.map(function (c) { return '<button class="li-card' + ((S.f || 'all') === c[0] ? ' on' : '') + '" data-f="' + c[0] + '" style="--c:' + c[4] + '"><div class="l"><i></i>' + c[1] + '</div><div class="v">' + c[2] + '</div><div class="s">' + c[3] + '</div></button>'; }).join('') + '</div>';
+    var n = function (k) { return all.filter(function (it) { return k === 'all' || it.cat === k; }).length; };
+    h += '<div class="li-bar"><div class="li-seg">' + [['all', 'All'], ['app', 'Apparatus'], ['reag', 'Reagents & media'], ['equip', 'Equipment']].map(function (x) { return '<button data-cat="' + x[0] + '" class="' + (S.cat === x[0] ? 'on' : '') + '">' + x[1] + '<small>' + n(x[0]) + '</small></button>'; }).join('') + '</div><input class="li-q" id="q" type="search" placeholder="Search name, place (C-3, Bench, Fridge…), CAS" value="' + esc(S.q) + '"><div class="li-seg">' + [['list', 'List'], ['place', 'By place']].map(function (x) { return '<button data-view="' + x[0] + '" class="' + (S.view === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    var L2 = list();
+    if (!all.length) h += '<div class="li-empty">The lab inventory is empty.' + (CAN ? ' Press <b>＋ Add item</b> to start.' : '') + '</div>';
+    else if (!L2.length) h += '<div class="li-empty">Nothing matches. <a href="#" id="clr">Show everything</a></div>';
+    else if (S.view === 'place') h += placeHTML(L2);
+    else ['reag', 'app', 'equip'].forEach(function (k) { var a = L2.filter(function (it) { return it.cat === k; }); if (a.length) h += '<div class="li-grp">' + CAT[k].ic + ' ' + CAT[k].n + ' · ' + a.length + '</div><div class="li-list">' + a.map(itemCard).join('') + '</div>'; });
+    m.innerHTML = h + '</div>'; bind();
+  }
+  function placeHTML(L2) {
+    var G = {}; L2.forEach(function (it) { places(it).forEach(function (p) { var k = p.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); if (!k) return; var mq = p.match(/\((\d+)\)/); (G[k] = G[k] || []).push({ it: it, q: mq ? mq[1] : '' }); }); });
+    var ks = Object.keys(G).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+    return '<div class="li-note" style="margin:4px 0 10px">Where everything is: each cabinet, drawer and bench, with what sits there.</div><div class="li-places">' + ks.map(function (k) { return '<div class="li-pl"><h3>📍 ' + esc(k) + '<span>' + G[k].length + ' items</span></h3>' + G[k].map(function (x) { var s = status(x.it); return '<button data-open="' + x.it.id + '"><span>' + CAT[x.it.cat].ic + ' ' + esc(x.it.name) + (s.exp ? ' <span class="li-chip bad">Expired</span>' : '') + '</span><b>' + (x.q || (x.it.qty == null ? '' : x.it.qty + ' ' + (x.it.unit || ''))) + '</b></button>'; }).join('') + '</div>'; }).join('') + '</div>';
+  }
+
+  /* ---------- item drawer ---------- */
+  var FIELDS = {
+    app: [['name', 'Name'], ['qty', 'Quantity', 'num'], ['unit', 'Unit (box, pack…)'], ['inUse', 'In use · where'], ['inStore', 'In storage · where'], ['remaining', 'Remaining'], ['remarks', 'Remarks', 'area']],
+    reag: [['name', 'Name'], ['qty', 'Quantity', 'num'], ['unit', 'Unit (bottle, kg…)'], ['remaining', 'Remaining (e.g. 1/2 bottle)'], ['place', 'Place of storage'], ['made', 'Date of production', 'date'], ['expiry', 'Date of expiry', 'date'], ['cas', 'CAS number'], ['msds', 'MSDS', 'msds'], ['hazard', 'Classification / hazard', 'area'], ['remarks', 'Remarks', 'area']],
+    equip: [['name', 'Name'], ['qty', 'Quantity', 'num'], ['place', 'Station / place'], ['manual', 'Manual', 'msds'], ['remarks', 'Status / remarks (in use, not in use…)', 'area']]
+  };
+  function drawer(id) {
+    var isNew = !id, it = isNew ? { id: 'li' + Date.now().toString(36), cat: S.cat === 'all' ? 'reag' : S.cat, name: '', qty: null, unit: '' } : JSON.parse(JSON.stringify(S.items[id]));
+    var sh = document.createElement('div'); sh.className = 'li-shade';
+    function body() {
+      var F = FIELDS[it.cat], h = '';
+      if (isNew) h += '<label class="li-f">Type<select id="fcat">' + Object.keys(CAT).map(function (k) { return '<option value="' + k + '"' + (it.cat === k ? ' selected' : '') + '>' + CAT[k].ic + ' ' + CAT[k].n + '</option>'; }).join('') + '</select></label>';
+      var row = [];
+      F.forEach(function (f) {
+        var v = it[f[0]] == null ? '' : it[f[0]], inp;
+        if (f[2] === 'area') inp = '<textarea data-k="' + f[0] + '"' + (CAN ? '' : ' disabled') + '>' + esc(String(v)) + '</textarea>';
+        else if (f[2] === 'msds') inp = '<select data-k="' + f[0] + '"' + (CAN ? '' : ' disabled') + '>' + ['', 'Available', 'Not available'].map(function (o) { return '<option' + (String(v).trim().toLowerCase() === o.toLowerCase() ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+        else inp = '<input data-k="' + f[0] + '" type="' + (f[2] === 'num' ? 'number' : f[2] === 'date' ? 'date' : 'text') + '" step="any" value="' + esc(String(v)) + '"' + (CAN ? '' : ' disabled') + '>';
+        h += '<label class="li-f">' + f[1] + inp + '</label>';
+      });
+      if (!isNew) {
+        var sv = S.saved[it.id];
+        h += '<div class="li-h"><div><b>Last saved</b> ' + (sv && sv.at ? ft(sv.at) + (sv.by ? ' · ' + esc(sv.by) : '') : '–') + '</div>' + (it.hist || []).slice().reverse().map(function (x) { return '<div>' + ft(x.at) + ' · <b>' + esc(x.by || '') + '</b> · ' + esc(x.t) + '</div>'; }).join('') + '</div>';
+      }
+      return h;
+    }
+    function paint() {
+      sh.innerHTML = '<div class="li-dr"><header><div><div class="li-note">' + CAT[it.cat].ic + ' ' + CAT[it.cat].n + '</div><h2>' + (isNew ? 'New item' : esc(it.name)) + '</h2></div><button class="li-x" data-close>×</button></header><div class="body">' + body() + '</div><footer>' + (CAN && !isNew ? '<button class="li-b d" id="dDel">Delete</button>' : '<span></span>') + '<div style="display:flex;gap:8px"><button class="li-b s" data-close>Close</button>' + (CAN ? '<button class="li-b p" id="dSave">Save</button>' : '') + '</div></footer></div>';
+      var fc = sh.querySelector('#fcat'); fc && (fc.onchange = function () { read(); it.cat = fc.value; paint(); });
+      sh.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+      var sv = sh.querySelector('#dSave'); sv && (sv.onclick = save);
+      var dl = sh.querySelector('#dDel'); dl && (dl.onclick = function () { if (!dl.dataset.a) { dl.dataset.a = 1; dl.textContent = 'Press again to delete'; return; } dl.disabled = true; it.deleted = true; putItem(it, 'deleted').then(function () { delete S.items[it.id]; close(); draw(); toast('Deleted'); }, err); });
+    }
+    function read() { sh.querySelectorAll('[data-k]').forEach(function (el) { var k = el.dataset.k, v = el.value.trim(); it[k] = k === 'qty' ? (v === '' ? null : +v) : v; }); }
+    function close() { sh.remove(); }
+    async function save() {
+      read(); if (!it.name) { toast('Write a name'); return; }
+      var old = isNew ? null : S.items[it.id], ch = [];
+      if (old) FIELDS[it.cat].forEach(function (f) { var a = old[f[0]] == null ? '' : String(old[f[0]]), b = it[f[0]] == null ? '' : String(it[f[0]]); if (a !== b) ch.push(f[1].split(' (')[0] + ': ' + (a || '–') + ' → ' + (b || '–')); });
+      if (old && !ch.length) { close(); return; }
+      try { await putItem(it, isNew ? 'added' : ch.join(' · ')); close(); draw(); toast('Saved'); } catch (e) { err(e); }
+    }
+    sh.onclick = function (e) { if (e.target === sh) close(); };
+    paint(); document.body.appendChild(sh);
+  }
+  function err(e) { toast('Could not save: ' + (/row-level|42501|permission/i.test((e && (e.message || '')) + (e && e.code)) ? 'this account is not allowed to save yet (ask the admin).' : (e && e.message || e))); }
+
+  /* ---------- count mode: go shelf by shelf, type what you see, save once ---------- */
+  function countHTML() {
+    var C = S.count, L2 = Object.values(S.items).filter(function (it) { return S.cat === 'all' || it.cat === S.cat; }).sort(function (a, b) { return a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name); });
+    var nch = Object.keys(C.v).filter(function (id) { return changed(id); }).length;
+    var h = '<div class="li-bar"><div class="li-seg">' + [['all', 'All'], ['app', 'Apparatus'], ['reag', 'Reagents & media'], ['equip', 'Equipment']].map(function (x) { return '<button data-cat="' + x[0] + '" class="' + (S.cat === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><span class="li-note">Type what you count. Only what you change is updated. <b id="nch">' + nch + ' changed</b></span></div>';
+    h += '<table class="li-ct"><thead><tr><th>Item</th><th style="width:110px">Quantity</th><th style="width:150px">Remaining</th><th style="width:150px">Expiry</th><th style="width:180px">Where</th></tr></thead><tbody>' + L2.map(function (it) {
+      var v = C.v[it.id] || {};
+      var q = v.qty !== undefined ? v.qty : (it.qty == null ? '' : it.qty), r = v.remaining !== undefined ? v.remaining : (it.remaining || ''), e = v.expiry !== undefined ? v.expiry : (it.expiry || '');
+      return '<tr data-row="' + it.id + '" class="' + (changed(it.id) ? 'ch' : '') + '"><td class="n">' + CAT[it.cat].ic + ' ' + esc(it.name) + '<div class="was">' + esc(it.unit || '') + '</div></td><td><input data-c="qty" type="number" step="any" value="' + esc(String(q)) + '"></td><td>' + (it.cat === 'equip' ? '' : '<input data-c="remaining" value="' + esc(String(r)) + '">') + '</td><td>' + (it.cat === 'reag' ? '<input data-c="expiry" type="date" value="' + esc(e) + '">' : '') + '</td><td class="was">' + esc(places(it).join(' · ')) + '</td></tr>';
+    }).join('') + '</tbody></table>';
+    return h;
+  }
+  function changed(id) { var it = S.items[id], v = S.count.v[id]; if (!v) return false; return ['qty', 'remaining', 'expiry'].some(function (k) { if (v[k] === undefined) return false; var a = it[k] == null ? '' : String(it[k]), b = v[k] == null ? '' : String(v[k]); return a !== b; }); }
+  async function saveCount() {
+    var btn = $('#bSaveCount'); btn.disabled = true; btn.textContent = 'Saving…';
+    var now = new Date().toISOString(), ids = Object.keys(S.count.v).filter(changed), n = 0;
+    try {
+      for (var i = 0; i < ids.length; i++) {
+        var it = JSON.parse(JSON.stringify(S.items[ids[i]])), v = S.count.v[ids[i]], ch = [];
+        ['qty', 'remaining', 'expiry'].forEach(function (k) { if (v[k] === undefined) return; var a = it[k] == null ? '' : String(it[k]), b = v[k] == null ? '' : String(v[k]); if (a !== b) { ch.push({ qty: 'Quantity', remaining: 'Remaining', expiry: 'Expiry' }[k] + ': ' + (a || '–') + ' → ' + (b || '–')); it[k] = k === 'qty' ? (b === '' ? null : +b) : b; } });
+        await putItem(it, 'count: ' + ch.join(' · ')); n++;
+      }
+      var snap = { id: now.slice(0, 16).replace(/[:T]/g, '-'), at: now, date: today(), by: ME, changed: n, items: Object.values(S.items).map(function (it) { return { id: it.id, cat: it.cat, name: it.name, qty: it.qty, unit: it.unit || '', remaining: it.remaining || '', expiry: it.expiry || '', where: places(it).join(' · ') }; }) };
+      await A.planner.set('labinv_counts', snap.id, snap); S.counts.unshift(snap);
+      S.mode = 'browse'; S.count = null; draw(); toast('Count saved: ' + n + ' items changed');
+    } catch (e) { err(e); btn.disabled = false; btn.textContent = '💾 Save this count'; }
+  }
+
+  /* ---------- saved counts: the last inventory, and any one before it ---------- */
+  function histHTML() {
+    if (S.hv) { var c = S.counts.find(function (x) { return x.id === S.hv; }), i = S.counts.indexOf(c), prev = S.counts[i + 1];
+      var pm = {}; (prev ? prev.items : []).forEach(function (x) { pm[x.id] = x; });
+      var h = '<div class="li-bar"><button class="li-b s" id="hvBack">← All saved counts</button><span class="li-note">Count of <b>' + fd(c.date) + '</b> by ' + esc(c.by || '') + ' · ' + c.items.length + ' items' + (prev ? ' · compared with ' + fd(prev.date) : '') + '</span><button class="li-b s" id="hvXls">⬇ Excel of this count</button></div>';
+      var diff = prev ? c.items.filter(function (x) { var p = pm[x.id]; var z = function (v) { return v == null ? '' : String(v); }; return !p || z(p.qty) !== z(x.qty) || z(p.remaining) !== z(x.remaining) || z(p.expiry) !== z(x.expiry); }) : [];
+      if (prev) h += '<div class="li-grp">What changed since ' + fd(prev.date) + ' · ' + diff.length + '</div>' + (diff.length ? '<table class="li-ct li-diff"><thead><tr><th>Item</th><th>Quantity before</th><th>Quantity now</th><th>Remaining before → now</th></tr></thead><tbody>' + diff.map(function (x) { var p = pm[x.id] || {}; var up = (+x.qty || 0) > (+p.qty || 0), dn = (+x.qty || 0) < (+p.qty || 0); return '<tr><td class="n">' + CAT[x.cat].ic + ' ' + esc(x.name) + (p.id ? '' : ' <span class="li-chip ok">new</span>') + '</td><td>' + esc(String(p.qty == null ? '–' : p.qty)) + '</td><td class="' + (up ? 'up' : dn ? 'dn' : '') + '">' + esc(String(x.qty == null ? '–' : x.qty)) + ' ' + esc(x.unit) + '</td><td>' + esc(String(p.remaining || '–')) + ' → ' + esc(String(x.remaining || '–')) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="li-empty">Nothing changed.</div>');
+      h += '<div class="li-grp">Everything in this count</div><table class="li-ct"><thead><tr><th>Item</th><th>Quantity</th><th>Remaining</th><th>Expiry</th><th>Where</th></tr></thead><tbody>' + c.items.slice().sort(function (a, b) { return a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name); }).map(function (x) { return '<tr><td class="n">' + CAT[x.cat].ic + ' ' + esc(x.name) + '</td><td>' + esc(String(x.qty == null ? '–' : x.qty)) + ' ' + esc(x.unit) + '</td><td>' + esc(String(x.remaining || '')) + '</td><td>' + (x.expiry ? fd(x.expiry) : '') + '</td><td class="was">' + esc(x.where || '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      return h; }
+    if (!S.counts.length) return '<div class="li-empty" style="margin-top:16px">No saved count yet. Press <b>Start a count</b>, go shelf by shelf, then <b>Save this count</b>.</div>';
+    return '<div class="li-grp">Saved counts · newest first</div><div class="li-cnt">' + S.counts.map(function (c, i) { return '<button data-hv="' + c.id + '"><span><b>' + fd(c.date) + '</b>' + (i === 0 ? ' <span class="li-chip ok">Last inventory</span>' : '') + '<br><span class="li-note">by ' + esc(c.by || '') + ' · ' + c.items.length + ' items · ' + (c.changed != null ? c.changed + ' changed' : 'first count') + '</span></span><span>Open →</span></button>'; }).join('') + '</div>';
+  }
+
+  /* ---------- Excel, laid out like the FR12 form: one sheet per type ---------- */
+  function xls(items, title) {
+    var wb = XLSX.utils.book_new(), L = items.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var by = function (k) { return L.filter(function (x) { return x.cat === k; }); };
+    var sh = function (rows, name) { var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = rows[2].map(function (_, i) { return { wch: i === 0 ? 48 : 18 }; }); XLSX.utils.book_append_sheet(wb, ws, name); };
+    sh([[title + ' · Apparatus'], [], ['Instrument', 'QTY', 'Unit', 'In use', 'In storage', 'Remarks', 'Remaining']].concat(by('app').map(function (x) { return [x.name, x.qty, x.unit || '', x.inUse || '', x.inStore || '', x.remarks || '', x.remaining || '']; })), 'Apparatus');
+    sh([[title + ' · Reagents'], [], ['Item description', 'QTY', 'Unit', 'Date of production', 'Date of expiry', 'Place of storage', 'CAS number', 'Classification', 'MSDS', 'Remaining', 'Remarks']].concat(by('reag').map(function (x) { return [x.name, x.qty, x.unit || '', x.made || '', x.expiry || '', x.place || x.where || '', x.cas || '', x.hazard || '', x.msds || '', x.remaining || '', x.remarks || '']; })), 'Reagents');
+    sh([[title + ' · Equipment'], [], ['Equipment', 'QTY', 'Station', 'Manual', 'Remarks']].concat(by('equip').map(function (x) { return [x.name, x.qty, x.place || x.where || '', x.manual || '', x.remarks || '']; })), 'Equipment');
+    XLSX.writeFile(wb, title.replace(/[^\w\- ]+/g, '') + '.xlsx');
+  }
+
+  /* ---------- events ---------- */
+  function bind() {
+    var m = $('#main');
+    m.querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { drawer(b.dataset.open); }; });
+    m.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { S.f = b.dataset.f === 'all' ? '' : b.dataset.f; draw(); }; });
+    m.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { S.cat = b.dataset.cat; draw(); }; });
+    m.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { S.view = b.dataset.view; draw(); }; });
+    m.querySelectorAll('[data-hv]').forEach(function (b) { b.onclick = function () { S.hv = b.dataset.hv; draw(); window.scrollTo(0, 0); }; });
+    var q = $('#q'); q && (q.oninput = function () { S.q = q.value; clearTimeout(q.t); q.t = setTimeout(function () { var p = q.selectionStart; draw(); var n = $('#q'); n.focus(); n.setSelectionRange(p, p); }, 180); });
+    var c = $('#clr'); c && (c.onclick = function (e) { e.preventDefault(); S.q = ''; S.f = ''; S.cat = 'all'; draw(); });
+    var on = function (id, f) { var b = $('#' + id); b && (b.onclick = f); };
+    on('bAdd', function () { drawer(null); });
+    on('bCount', function () { S.mode = 'count'; S.count = { v: {} }; draw(); window.scrollTo(0, 0); });
+    on('bCancel', function () { if (Object.keys(S.count.v).filter(changed).length && !confirmCancel()) return; S.mode = 'browse'; S.count = null; draw(); });
+    on('bSaveCount', saveCount);
+    on('bHist', function () { S.mode = 'hist'; S.hv = null; draw(); window.scrollTo(0, 0); });
+    on('bBack', function () { S.mode = 'browse'; S.hv = null; draw(); });
+    on('hvBack', function () { S.hv = null; draw(); });
+    on('bXls', function () { xls(Object.values(S.items), 'Lab Inventory ' + fd(today())); });
+    on('hvXls', function () { var c = S.counts.find(function (x) { return x.id === S.hv; }); xls(c.items, 'Lab Inventory count ' + fd(c.date)); });
+    if (S.mode === 'count') m.querySelectorAll('[data-row]').forEach(function (tr) { tr.querySelectorAll('[data-c]').forEach(function (inp) { inp.oninput = function () { var id = tr.dataset.row, v = S.count.v[id] = S.count.v[id] || {}; v[inp.dataset.c] = inp.value.trim(); tr.className = changed(id) ? 'ch' : ''; var n = $('#nch'); n && (n.textContent = Object.keys(S.count.v).filter(changed).length + ' changed'); }; }); });
+  }
+  var cancelArmed = 0; function confirmCancel() { if (Date.now() - cancelArmed < 4000) return true; cancelArmed = Date.now(); toast('You have changes not saved. Press Cancel again to drop them.'); return false; }
+
+  try { await load(); } catch (e) { $('#main').innerHTML = '<div class="li"><div class="li-empty">Could not load the lab inventory: ' + esc(e.message || String(e)) + '</div></div>'; return; }
+  draw();
+  /* live: when someone else saves, refresh (not while counting or editing) */
+  A.planner.subscribe(function (pl) { var c = pl && (pl.new && pl.new.coll || pl.old && pl.old.coll); if (c !== 'labinv_items' && c !== 'labinv_counts') return; clearTimeout(window.__lr); window.__lr = setTimeout(async function () { if (S.mode === 'count' || document.querySelector('.li-shade')) return; await load(); draw(); }, 600); });
 })();
 </script>
 </body></html>
