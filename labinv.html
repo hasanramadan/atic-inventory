@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png"><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lab Inventory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/app.css?v=202611291800">
+<style>.li{max-width:640px;margin:8vh auto 0;text-align:center;padding:0 20px}.li .ic{font-size:60px;line-height:1}.li h1{font-family:Sora,sans-serif;font-size:30px;margin:14px 0 8px}.li .tag{display:inline-block;font:600 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:var(--gold);color:#14284b}.li p{color:var(--muted,#5b6476);font-size:15px;line-height:1.6}.li ul{text-align:left;display:inline-block;margin:14px auto 0;color:var(--muted,#5b6476);line-height:1.9}</style>
+</head><body>
+<div class="app"><aside class="rail" id="rail"></aside>
+<main id="main"><div class="boot"><div><i></i>Loading…</div></div></main></div>
+<div class="toast" id="toast" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=202611291100"></script>
+<script src="js/shell.js?v=linv1"></script>
+<script>
+(async function () {
+  var A = await ATIC.boot({ page: 'lab', area: 'lab' }); if (!A) return;
+  document.getElementById('main').innerHTML = '<div class="li"><div class="ic">🧪</div><span class="tag">Coming soon</span><h1>Lab Inventory</h1><p>The lab stock, in one place:</p><ul><li>Chemicals, reagents and culture media</li><li>Glassware and consumables</li><li>Quantities, lot numbers and expiry dates</li><li>What is running low and needs ordering</li></ul></div>';
+})();
+</script>
+</body></html>
