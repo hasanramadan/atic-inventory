@@ -5,8 +5,8 @@
    Saved in app_docs "finished": { asOf, source, lines, assign, loads }. */
 (function () {
   var A, F, ACT = [], CAP = {}, LD = {}, S = { tab: 'stock', edit: null, load: null };
-  var NAMES = { GM: 'Grenadine Molasses', BW: 'Orange Blossom Water', RW: 'Rose Water', LS: 'Lemon Substitute', WV: 'White Vinegar', FC: 'Fruit Cordial', HUM: 'Yamama Hummus' };
-  var COL = { GM: '#9b2335', BW: '#e8955b', RW: '#d9708f', WV: '#6fa8d6', FC: '#7b4fa0', LS: '#c7b52f', HUM: '#b08d57' };
+  var NAMES = { GM: 'Grenadine Molasses', BW: 'Orange Blossom Water', RW: 'Rose Water', LS: 'Lemon Substitute', WV: 'White Vinegar', FC: 'Fruit Cordial' };
+  var COL = { GM: '#9b2335', BW: '#e8955b', RW: '#d9708f', WV: '#6fa8d6', FC: '#7b4fa0', LS: '#c7b52f' };
   var IMG = { 'GM|750ml': 'gren750', 'GM|300ml': 'gren300', 'BW|750ml': 'blossom750', 'BW|300ml': 'blossom300', 'RW|750ml': 'rose750', 'RW|300ml': 'rose300', 'LS|1L': 'lemon1l', 'WV|1L': 'vinegar1l', 'WV|3.785L': 'vinegar1l', 'GM|500ml': 'gren750' };
   var ORDER = ['GM', 'BW', 'RW', 'LS', 'WV', 'FC'];
   var FLAGS = [[/ksa|saudi|riyadh|jeddah|dammam/i, 'sa', 'Saudi Arabia'], [/kuwait/i, 'kw', 'Kuwait'], [/uae|emirates|dubai|abu dhabi|sharjah/i, 'ae', 'UAE'], [/qatar|doha/i, 'qa', 'Qatar'], [/oman|muscat|sohar|salalah/i, 'om', 'Oman'], [/gulf/i, 'om', 'Oman · Gulf Technical'], /* GULF, READY GULF, GULF (Not Ready) = Gulf Technical in Oman */ [/bahrain/i, 'bh', 'Bahrain'], [/iraq/i, 'iq', 'Iraq'], [/leban/i, 'lb', 'Lebanon'], [/jordan/i, 'jo', 'Jordan'], [/pakistan/i, 'pk', 'Pakistan'], [/yemen/i, 'ye', 'Yemen'], [/egypt/i, 'eg', 'Egypt'], [/syria/i, 'sy', 'Syria'], [/india/i, 'in', 'India'], [/\buk\b|united kingdom|london/i, 'gb', 'UK'], [/usa|united states/i, 'us', 'USA']];
