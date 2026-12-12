@@ -86,7 +86,7 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(va
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=linv1"></script>
-<script src="js/assistant.js?v=br6"></script>
+<script src="js/assistant.js?v=br7"></script>
 
 <!-- ======================= 1. HER LOOK: the hologram woman ======================= -->
 <script type="module">
@@ -286,7 +286,7 @@ window.BRAIN = {
       'You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man)' : '') + '. Today is ' + new Date().toDateString() + '.\n' +
       'RULES: Answer in the language of the question (Arabic -> friendly Levantine/Gulf Arabic, English -> simple English). Your answer is SPOKEN, so 1-4 short sentences, no tables, no markdown, no lists unless asked. ' +
       'For anything about ATIC use ONLY the DATA below and give exact numbers and dates from it. If the DATA does not have it, say so honestly and say which page of the website has it. Never invent numbers. You can also chat normally and answer general questions.\n' +
-      'Words: "batch" = one tank prepared; "ctn" = cartons; lot "26346-1" = lot 26346 on Line 1; "runs out" dates are without new deliveries unless said.\n\nDATA (live from the website):\n' + data;
+      'Product names in Arabic: GM = دبس الرمان (grenadine molasses), RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Sizes: 300ml, 500ml, 750ml, 1L, gallon.\n' + 'If you do not know whether the person is a man or a woman, use neutral wording in Arabic. Never use **bold**, # headings or bullet symbols.\n' + 'Words: "batch" = one tank prepared; "ctn" = cartons; lot "26346-1" = lot 26346 on Line 1; "runs out" dates are without new deliveries unless said.\n\nDATA (live from the website):\n' + data;
   }
 
   /* ---- 5. the conversation ---- */
@@ -305,9 +305,10 @@ window.BRAIN = {
       var cloudOk = false;
       if (CLOUD && !window.__noCloud) try {
         cardP.then(function (a) { if (a && a.h) showCard(q, a.h, her); });
-        var sys0 = await systemPrompt(), res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + ((((await A.sb.auth.getSession()).data || {}).session || {}).access_token || '') }, body: JSON.stringify({ messages: [{ role: 'system', content: sys0 }].concat(HIST.slice(-6), [{ role: 'user', content: q }]) }) });
+        var isAr = /[\u0600-\u06FF]/.test(q), qq = q + (isAr ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)');
+        var sys0 = await systemPrompt(), res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + ((((await A.sb.auth.getSession()).data || {}).session || {}).access_token || '') }, body: JSON.stringify({ messages: [{ role: 'system', content: sys0 }].concat(HIST.slice(-6), [{ role: 'user', content: qq }]) }) });
         var j = await res.json(); if (!res.ok) throw new Error(j.error || res.status);
-        setMsg(her, j.answer); j.answer.split(/(?<=[.!?؟])\s+/).forEach(say);
+        j.answer = String(j.answer || '').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*[-•]\s+/gm, '· '); setMsg(her, j.answer); j.answer.split(/(?<=[.!?؟])\s+/).forEach(say);
         HIST.push({ role: 'user', content: q }, { role: 'assistant', content: j.answer }); cloudOk = true;
       } catch (ce) { console.warn('cloud brain', ce); if (/GROQ_API_KEY/.test(String(ce.message))) window.__noCloud = true; }
       if (cloudOk) {}
