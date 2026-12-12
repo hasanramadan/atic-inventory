@@ -489,7 +489,7 @@ function vForecast(fc) {
   var calEnd = (S.saved.plan && S.saved.plan.to && S.saved.plan.to > U.addDays(U.weekStart(TODAY), 13)) ? S.saved.plan.to : U.addDays(U.weekStart(TODAY), 13);
   var days = []; for (var d = U.weekStart(TODAY); d <= calEnd; d = U.addDays(d, 1)) days.push(d);
   h += '<div class="tablewrap"><table class="cal"><thead><tr><th>Line</th>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<th class="' + (w === 5 ? 'off' : w === 6 ? 'ot' : '') + (d === TODAY ? ' today' : '') + '">' + DAYS[w].charAt(0) + '<br>' + d.slice(8) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + '" title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '')) + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + '</td>'; }).join('') + '</tr>'; }).join('') +
+    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + '" title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '')) + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + (p && w !== 5 && typeof lotOf === 'function' ? '<div style="font:600 9.5px var(--f-mono);color:var(--muted);margin-top:2px;white-space:nowrap" title="Lot">' + lotOf(d, s) + '</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
     '</tbody></table></div><div class="legend">' + BASE.products.map(function (p) { return '<span><span class="pc pc-' + p.id + '">' + p.id + '</span> ' + PN[p.id] + '</span>'; }).join('') + '<span>Days after the last run use the recent average pace.</span></div>';
   // 2. horizon
   var rows = fc.results.filter(function (r) { return r.active; }).map(function (r) {
@@ -917,7 +917,7 @@ function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, ''
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
 <script src="js/stock-visual.js?v=sv1"></script>
-<script src="js/materials-page.js?v=ln8"></script>
+<script src="js/materials-page.js?v=ln9"></script>
 <script src="js/packaging.js?v=sv2"></script>
 <script src="js/line-engine.js?v=cal1"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>

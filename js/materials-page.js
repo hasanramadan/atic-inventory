@@ -1846,7 +1846,7 @@ window.vRecHist = function (fc) {
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
-        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + U.nice(d).replace(/^\d+ /, '') + '</span></div>';
+        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + (w === 5 ? U.nice(d).replace(/^\d+ /, '') : 'Lot <b style="font-family:var(--f-mono)">' + lotOf(d, s) + '</b>') + '</span></div>';
         if (w === 5) { h += '<div class="' + cls + ' off">' + head + '<div class="none">Day off</div></div>'; return; }
         var mk = d <= TODAY ? madeOn(d, s) : null, L = (dv.lineDays[d] || {})[s] || [], info = (pe[d] || {})[s] || [];
         h += '<div class="' + cls + (mk ? ' made' : '') + '">' + head;
@@ -1879,3 +1879,10 @@ window.vRecHist = function (fc) {
     var i = h.indexOf('<div class="addrun">'); return !x || i < 0 ? h : h.slice(0, i) + x + h.slice(i);
   };
 })();
+
+/* lot of a line-day: the one saved with the Line Planner actual, else the lot of that date; -1 = Line 1, -2 = Line 2 */
+function lotOf(d, s) {
+  var sec = s === 'SEC-1' ? 'S1' : 'S2', a = (LP.list || []).filter(function (x) { return x.date === d && x.sec === sec && x.lot; })[0];
+  var base = a ? String(a.lot).replace(/-\d$/, '') : (window.ATIC && ATIC.lot ? ATIC.lot(d) : '');
+  return base ? base + '-' + (s === 'SEC-1' ? 1 : 2) : '';
+}
