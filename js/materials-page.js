@@ -1766,3 +1766,16 @@ window.vRecHist = function (fc) {
     log.map(function (x) { return '<tr><td>' + U.nice(x.date) + (x.batch ? '<div class="small muted">from batch ' + x.batch + '</div>' : '') + '</td><td>' + esc(x.product || '') + '</td><td>' + esc(x.section === 'SEC-1' ? 'Section 1' : x.section === 'SEC-2' ? 'Section 2' : 'Both') + '</td><td>' + esc(x.from || '') + '</td><td><b>' + esc(x.to || '') + '</b></td><td class="small">' + esc(x.why || '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   return h;
 };
+
+/* Share the use learned from the counts with the Today page, so its "Runs out" dates match this page (12 Dec 2026) */
+(function shareExtras() {
+  if (!(window.ATIC && ATIC.profile && BASE && run.cache && S.saved)) { setTimeout(shareExtras, 1500); return; }
+  try {
+    var s = savedForEngine(), uf = s.useFactor || {}, key = JSON.stringify(uf), cur = S.saved.matshared;
+    if (S.canWrite && key !== shareExtras.k && (!cur || JSON.stringify(cur.useFactor || {}) !== key)) {
+      shareExtras.k = key;
+      sb.from('app_docs').upsert({ name: 'matshared', data: { useFactor: uf, at: new Date().toISOString(), day: TODAY } }).then(function (r) { if (!r.error) S.saved.matshared = { useFactor: uf }; });
+    } else shareExtras.k = key;
+  } catch (e) {}
+  setTimeout(shareExtras, 60000);
+})();

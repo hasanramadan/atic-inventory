@@ -160,8 +160,20 @@ function lineSpeed() {
 function materials() {
   if (!D.docs.baseline) return '';
   var fc;
-  try { fc = ME.forecast(D.docs.baseline, { materials: D.docs.materials, recipes: D.docs.recipes, stock: D.docs.stock, plan: D.docs.plan, orders: (D.docs.orders && D.docs.orders.items) || [], settings: D.docs.settings, actualDays: D.lpDays, actualSections: D.lpSecs }, TODAY); } catch (e) { return ''; }
-  var cut = D.lpDays[TODAY] ? TODAY : SP.util.addDays(TODAY, -1), evs = ME.orderEvents ? ME.orderEvents((D.docs.orders && D.docs.orders.items) || []) : [];
+  /* the same input the Raw materials page gives the engine (12 Dec 2026): Daily consumption corrections, the batches-per-day pace
+     (Line Planner actuals or "Set by me") and the use learned from the counts, so both pages show the same run-out dates */
+  var dcd0 = (D.docs.daily && D.docs.daily.days) || {}, eDays = Object.assign({}, D.lpDays), eSecs = Object.assign({}, D.lpSecs), eAdj = {};
+  Object.keys(dcd0).forEach(function (d) { var o = dcd0[d]; if (o.batches) { eDays[d] = o.batches; eSecs[d] = Object.assign({}, eSecs[d] || {}); Object.keys(o.batches).forEach(function (k) { eSecs[d][k.split('|')[1]] = 1; }); } if (o.adj && Object.keys(o.adj).length) eAdj[d] = o.adj; });
+  var rp = (function () {
+    var all = Object.keys(eDays).concat(Object.keys(eSecs)).sort(), wk = {}, sat = {}, nW = 0, nS = 0, list = [];
+    for (var d = all[0] || TODAY; d < TODAY; d = SP.util.addDays(d, 1)) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w === 5 || !(eSecs[d] || eDays[d])) continue; var t = w === 6 ? sat : wk; if (w === 6) nS++; else nW++; list.push(d); Object.keys(eDays[d] || {}).forEach(function (k) { t[k] = (t[k] || 0) + (Number(eDays[d][k]) || 0); }); }
+    var pd = {}, ps = {}; Object.keys(wk).forEach(function (k) { pd[k] = wk[k] / Math.max(1, nW); }); Object.keys(sat).forEach(function (k) { ps[k] = sat[k] / Math.max(1, nS); });
+    return { days: nW + nS, weekdays: nW, satDays: nS, perDay: pd, sat: ps, from: list[0] || null, to: list[list.length - 1] || null };
+  })(), stg = D.docs.settings || {};
+  if (stg.pace === 'manual' && stg.manualPace) { var rnd = function (o) { var r = {}; Object.keys(o || {}).forEach(function (k) { var v = Math.round(o[k]); if (v > 0) r[k] = v; }); return r; }; rp = { days: 99, weekdays: 5, satDays: 1, perDay: rnd(stg.manualPace.perDay), sat: rnd(stg.manualPace.sat), manual: true, from: null, to: null }; }
+  var uf = stg.learnUse !== false && D.docs.matshared && D.docs.matshared.useFactor ? D.docs.matshared.useFactor : undefined;
+  try { fc = ME.forecast(D.docs.baseline, { materials: D.docs.materials, recipes: D.docs.recipes, stock: D.docs.stock, plan: D.docs.plan, orders: (D.docs.orders && D.docs.orders.items) || [], settings: D.docs.settings, actualDays: eDays, actualSections: eSecs, dailyAdj: eAdj, recentPace: rp, useFactor: uf }, TODAY); } catch (e) { return ''; }
+  var cut = (D.lpDays[TODAY] || dcd0[TODAY]) ? TODAY : SP.util.addDays(TODAY, -1), evs = ME.orderEvents ? ME.orderEvents((D.docs.orders && D.docs.orders.items) || []) : [];
   function leftNow(r) {
     var st = fc.model && fc.model.stock && fc.model.stock[r.id]; if (!st || st.qty == null || !st.asOf) return r.stockNow;
     var used = r.usedSinceCount || 0, ws = r.weeks && r.weeks[0] ? r.weeks[0].start : null;
@@ -169,7 +181,8 @@ function materials() {
     var rec = 0; evs.forEach(function (o) { if (o.material === r.id && o.received && o.eta > st.asOf && o.eta <= TODAY) rec += Number(o.qty) || 0; });
     return Math.max(0, (Number(st.qty) || 0) + rec - used);
   }
-  function outNoDelivery(r) { var cum = 0, act = null; (r.daily || []).forEach(function (x) { if (x.date < TODAY) return; evs.forEach(function (o) { if (o.material === r.id && !o.received && o.eta === x.date) cum += Number(o.qty) || 0; }); if (act === null && r.weekly > 0 && x.closing - cum <= 0) act = x.date; }); return act; }
+  /* run-out without the deliveries still to come: the same rule as the Raw materials page */
+  function outNoDelivery(r) { var cum = 0, act = null; (r.daily || []).forEach(function (x) { if (x.date < TODAY) return; cum += Number(x.received) || 0; if (act === null && r.weekly > 0 && x.closing - cum <= 0) act = x.date; }); return act; }
   function nums(r) {
     var st = fc.model && fc.model.stock && fc.model.stock[r.id]; if (!st || st.qty == null || !st.asOf) return null;
     var used = r.usedSinceCount || 0, ws = r.weeks && r.weeks[0] ? r.weeks[0].start : null;
