@@ -1819,17 +1819,17 @@ window.vRecHist = function (fc) {
         if (w === 5) { if (cur) cur.to = i; return; } /* Friday off sits inside a bar */
         var main = L.filter(function (x) { return x.batches > 0; }), last = main[main.length - 1] || L[L.length - 1];
         main.forEach(function (x) { var b = bpbOf(x.product, x.size); if (d >= TODAY) { totB += x.batches; totC += b ? x.batches * b : 0; } });
-        var key = last ? last.product + '|' + last.size : null;
-        if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } }); return; }
+        var key = last ? last.product + '|' + last.size + (d < TODAY ? '|past' : '') : null; /* the bar is cut at today, so its name shows from today */
+        if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key.replace('|past', '')) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } }); return; }
         cur = { key: key, p: last && last.product, z: last && last.size, from: i, to: i, b: 0, c: 0 };
-        main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } });
+        main.forEach(function (x) { if (key && x.product + '|' + x.size === key.replace('|past', '')) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } });
         segs.push(cur);
       });
       h += '<div class="lane"><div class="ln"><b>' + LINES[s] + '</b><span>' + (totB ? 'from today: ≈ ' + fmtN(totB) + ' batches · ≈ ' + fmtN(Math.round(totC)) + ' cartons' : 'nothing planned from today') + '</span></div><div class="scr"><div class="grid" style="' + cols + '">';
       segs.forEach(function (g) {
         var span = 'grid-column:' + (g.from + 1) + '/' + (g.to + 2);
         if (!g.key) { h += '<div class="seg gap" style="' + span + '"><span class="st"><b>No plan</b><small>recent average pace</small></span></div>'; return; }
-        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><span class="st"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></span></div>';
+        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + (/\|past$/.test(g.key) ? ';opacity:.55' : '') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><span class="st"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></span></div>';
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
