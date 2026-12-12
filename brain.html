@@ -97,7 +97,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     <section class="panel2 hud">
       <div class="core"><canvas id="orb"></canvas><div class="c"><b>ATIC</b></div></div>
       <div class="rd">
-        <div><div class="lab">Status</div><b class="live" id="st">online</b></div>
+        <div><div class="lab">Status</div><b class="live" id="st">ready</b></div>
         <div><div class="lab">Version</div><b id="ver">v3.2</b></div>
         <div><div class="lab">Model</div><b id="rModel">GPT-OSS 120B</b></div>
         <div><div class="lab">Last answer</div><b id="rMs">–</b></div>
@@ -168,7 +168,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var isAr = function (t) { return /[؀-ۿ]/.test(t || ''); };
   var CALL = false, Q = [], talking = false, tick = 0, busy = false;
-  function state(m, txt) { window.HOLO.set(m); $('st').textContent = txt || ({ think: 'thinking', tool: 'reading data', listen: 'listening', speak: 'speaking' }[m] || (CALL ? 'on call' : 'online')); }
+  function state(m, txt) { window.HOLO.set(m); $('st').textContent = txt || ({ think: 'thinking', tool: 'reading data', listen: 'listening', speak: 'speaking' }[m] || (CALL ? 'on call' : 'ready')); }
   function trace(t, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = '<i>' + (cls === 'ok' ? '✓' : '›') + '</i><span>' + esc(t) + '</span><small>' + new Date().toTimeString().slice(0, 8) + '</small>'; var ol = $('trace'); ol.prepend(li); while (ol.children.length > 14) ol.lastChild.remove(); return li; }
 
   /* who ATIC talks to */
@@ -215,7 +215,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   async function systemPrompt(spoken) {
     var m = me();
     var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons(), f = window.ATIC_HISTORY_FIRST || {};
-    return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise, a little warm.\n' +
+    return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise. Never greet, never say hello, never say the person\'s name, never say you are online: go straight to the answer.\n' +
       'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
       'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
       'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings (status LOADED or PLANNED). Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
@@ -372,7 +372,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function startCall() {
     if (!SR) { toast('This browser cannot listen. Use Chrome or Edge.'); return; }
     CALL = true; $('call').classList.add('on'); $('call').textContent = '■ Hang up'; trace('call started', 'ok'); state('idle');
-    var g = hello(LANG === 'ar') + (LANG === 'ar' ? '، أنا معك. شو بدك نشوف؟' : '. ATIC online. What would you like to know?');
+    var g = LANG === 'ar' ? 'معك. شو بدك نعرف؟' : 'Go ahead.';
     addHer(md(g), LANG === 'ar'); say(g);
   }
   function endCall() { CALL = false; $('call').classList.remove('on'); $('call').textContent = '📞 Call ATIC'; stopTalking(); if (rec) try { rec.abort(); } catch (e) {} live = false; state('idle'); trace('call ended'); }
@@ -381,7 +381,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   function greet() {
     var sales = P.is_owner || (ATIC.repAccess && ATIC.repAccess().indexOf(P.id) >= 0);
-    addHer(md('**' + hello(false) + '.** ATIC v' + V.version + ' online.\nI know the factory\'s whole history: production, the plan, finished goods, loadings, lab results, receipts, materials' + (sales ? ', sales' : '') + '. Ask me anything, or press **📞 Call ATIC** to talk.'));
+    addHer(md('**ATIC**\nThe whole factory history: production, plan, finished goods, loadings, lab, receipts, materials, packaging' + (sales ? ', sales' : '') + '. Type a question, or press **📞 Call ATIC** to talk.'));
     chips(["Did we load trucks today?", "Are we short on packaging?", "What did we produce yesterday?", "Compare production month by month", "Lab results this week"]);
   }
   greet();
