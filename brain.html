@@ -261,7 +261,7 @@ window.BRAIN = {
   /* ---- 3. her brain: loaded once, then kept on this computer ---- */
   var box = $('brain');
   function brainUI(state, pct, txt) {
-    if (state === 'off') box.innerHTML = '<b>Brain: website engine</b><br>Her full AI brain goes on the cloud server next, so everyone can ask her.<br><button class="ib" id="bs" title="Runs on this computer; needs a strong graphics card">Test a small brain on this computer</button>';
+    if (state === 'off') box.innerHTML = '<b>Brain: cloud AI (Llama 3.3 70B)</b><br>Falls back to the website engine if the cloud is not reachable.<br><button class="ib" id="bs" title="Runs on this computer; needs a strong graphics card">Test a small brain on this computer</button>';
     if (state === 'load') box.innerHTML = '<b>Loading her brain… ' + pct + '%</b><div class="bar"><i style="width:' + pct + '%"></i></div><small>' + esc(String(txt || '').slice(0, 120)) + '</small>';
     if (state === 'on') box.innerHTML = '<b>● AI brain on</b> · ' + esc(txt) + '<br><small>Runs on this computer · reads the whole system</small>';
     if (state === 'err') box.innerHTML = '<b>Brain could not load</b><br><small>' + esc(txt) + '</small><br><button class="ib" id="bs">Try the light brain</button>';
@@ -301,14 +301,17 @@ window.BRAIN = {
     /* the exact-number card from the website's own engine, shown next to her */
     var cardP = (window.ATIC_ASK_TYPED ? Promise.resolve(window.ATIC_ASK_TYPED(q)) : Promise.resolve(null)).catch(function () { return null; });
     try {
-      var CLOUD = (window.ATIC_CONFIG || {}).brainUrl; /* her cloud brain (the server for everyone), when it is set up */
-      if (CLOUD) {
+      var CFGX = window.ATIC_CONFIG || {}, CLOUD = CFGX.brainUrl || (CFGX.url + '/functions/v1/atic-brain'); /* her cloud brain: Supabase function → Groq (Llama 3.3 70B) */
+      var cloudOk = false;
+      if (CLOUD && !window.__noCloud) try {
         cardP.then(function (a) { if (a && a.h) showCard(q, a.h, her); });
-        var sys0 = await systemPrompt(), res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((A.session || {}).access_token || '') }, body: JSON.stringify({ messages: [{ role: 'system', content: sys0 }].concat(HIST.slice(-6), [{ role: 'user', content: q }]) }) });
+        var sys0 = await systemPrompt(), res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + ((((await A.sb.auth.getSession()).data || {}).session || {}).access_token || '') }, body: JSON.stringify({ messages: [{ role: 'system', content: sys0 }].concat(HIST.slice(-6), [{ role: 'user', content: q }]) }) });
         var j = await res.json(); if (!res.ok) throw new Error(j.error || res.status);
         setMsg(her, j.answer); j.answer.split(/(?<=[.!?؟])\s+/).forEach(say);
-        HIST.push({ role: 'user', content: q }, { role: 'assistant', content: j.answer });
-      } else if (window.BRAIN && window.BRAIN.ready()) {
+        HIST.push({ role: 'user', content: q }, { role: 'assistant', content: j.answer }); cloudOk = true;
+      } catch (ce) { console.warn('cloud brain', ce); if (/GROQ_API_KEY/.test(String(ce.message))) window.__noCloud = true; }
+      if (cloudOk) {}
+      else if (window.BRAIN && window.BRAIN.ready()) {
         var sys = await systemPrompt(), msgs = [{ role: 'system', content: sys }].concat(HIST.slice(-6), [{ role: 'user', content: q }]), buf = '';
         cardP.then(function (a) { if (a && a.h) showCard(q, a.h, her); });
         var full = await window.BRAIN.chat(msgs, function (d, all) {
