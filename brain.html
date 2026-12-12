@@ -190,15 +190,19 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   (async function () { try { trace('loading long memory (whole history)…'); await window.ATIC_TOOLS.run('get_history', {}); var f = window.ATIC_HISTORY_FIRST || {}, d = Object.keys(f).map(function (k) { return f[k]; }).sort()[0]; $('rSince').textContent = d || '–'; trace('long memory ready · since ' + (d || '?'), 'ok'); } catch (e) { trace('long memory not loaded'); } })();
 
   /* voice only on a call */
-  var FEM = /female|ava|emma|michelle|jenny|aria|sonia|libby|maisie|natasha|clara|zira|samantha|victoria|karen|moira|tessa|susan|hazel|hoda|laila|layla|salma|zariyah|amira|hala|noura|mariam|fatima|sara/i;
-  function voiceFor(l) { var vs = speechSynthesis.getVoices(), want = l === 'ar' ? /^ar/i : /^en/i, saved = null; try { saved = localStorage.getItem('brainVoice_' + l); } catch (e) {} var nat = function (x) { return /natural|online|neural/i.test(x.name); };
-    return vs.find(function (x) { return x.name === saved; }) || vs.find(function (x) { return want.test(x.lang) && nat(x) && FEM.test(x.name); }) || vs.find(function (x) { return want.test(x.lang) && nat(x); }) || vs.find(function (x) { return want.test(x.lang) && FEM.test(x.name); }) || vs.find(function (x) { return want.test(x.lang); }) || null; }
+  /* her voice: always a woman's voice. Edge has clear "Natural" ones (Aria, Jenny, Ava, Emma, Sonia; Arabic: Zariyah, Fatima, Aysha, Layla, Salma...) */
+  var FEM = /female|woman|aria|jenny|ava\b|emma|michelle|ana\b|sonia|libby|maisie|natasha|clara|molly|neerja|samantha|victoria|karen|moira|tessa|susan|hazel|zira|serena|allison|joanna|kendra|kimberly|salli|amy|nicole|zariyah|salma|amany|laila|layla|fatima|hoda|noura|mouna|iman|rana|sana|aysha|reem|yasmina|amina|hala|mariam|sara\b|google uk english female|google us english/i;
+  var MALE = /\bmale\b|andrew|brian|christopher|eric|guy|roger|steffan|davis|tony|jason|ryan|thomas|liam|william|mark|david|george|james|daniel|alex\b|fred|hamed|shakir|omar|rami|taim|fahed|moaz|bassel|ali\b|abdullah|hamdan|saleh|jamal|laith|hedi|ismael|naayf|google uk english male/i;
+  var GIRL = true; /* set when the chosen voice is a woman's */
+  function voiceFor(l) { var vs = speechSynthesis.getVoices(), want = l === 'ar' ? /^ar/i : /^en/i, saved = null; try { saved = localStorage.getItem('brainVoice_' + l); } catch (e) {} var nat = function (x) { return /natural|online|neural/i.test(x.name); }, fem = function (x) { return FEM.test(x.name) && !MALE.test(x.name); };
+    var v = vs.find(function (x) { return x.name === saved && !MALE.test(x.name); }) || vs.find(function (x) { return want.test(x.lang) && nat(x) && fem(x); }) || vs.find(function (x) { return want.test(x.lang) && fem(x); }) || vs.find(function (x) { return /^en/i.test(x.lang) && nat(x) && fem(x) && l !== 'ar'; });
+    GIRL = !!v; return v || vs.find(function (x) { return want.test(x.lang) && !MALE.test(x.name); }) || vs.find(function (x) { return want.test(x.lang); }) || null; }
   function clean(t) { return String(t || '').replace(/<[^>]+>/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|#+ |\|/g, ' ').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✦•◉⌂·→←]/gu, ' ').replace(/\s+/g, ' ').trim(); }
   function say(sentence) { if (!CALL) return; var t = clean(sentence); if (!t) return; Q.push(t); if (!talking) next(); }
   function next() {
     var t = Q.shift(); if (!t) { talking = false; clearInterval(tick); window.HOLO.level(0); if (!busy) { state('idle'); if (CALL) setTimeout(listen, 350); } return; }
     talking = true; var u = new SpeechSynthesisUtterance(t), ar = isAr(t), v = voiceFor(ar ? 'ar' : 'en');
-    u.lang = ar ? 'ar-SA' : 'en-GB'; if (v) { u.voice = v; u.lang = v.lang; } u.rate = ar ? 0.95 : 1.0;
+    u.lang = ar ? 'ar-SA' : 'en-GB'; if (v) { u.voice = v; u.lang = v.lang; } u.rate = ar ? 0.95 : 1.0; u.pitch = GIRL ? 1.05 : 1.45; /* no woman's voice on this device: lift the pitch */
     u.onstart = function () { state('speak'); clearInterval(tick); tick = setInterval(function () { window.HOLO.level(0.3 + Math.random() * 0.6); }, 85); };
     u.onend = u.onerror = function () { next(); };
     speechSynthesis.speak(u);
@@ -383,7 +387,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   /* settings */
   async function people() { var r = await sb.from('profiles').select('id,full_name,username').order('full_name'); return (r.data || []).filter(function (p) { return ATIC.brainOK({ id: p.id }) || p.id === P.id; }); }
-  function voiceOpts(l) { var want = l === 'ar' ? /^ar/i : /^en/i, cur = voiceFor(l); return speechSynthesis.getVoices().filter(function (v) { return want.test(v.lang); }).map(function (v) { return '<option' + (cur && cur.name === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') || '<option>(no voice for this language on this device)</option>'; }
+  function voiceOpts(l) { var want = l === 'ar' ? /^ar/i : /^en/i, cur = voiceFor(l); return speechSynthesis.getVoices().filter(function (v) { return want.test(v.lang) && !MALE.test(v.name); }).map(function (v) { return '<option' + (cur && cur.name === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') || '<option>(no voice for this language on this device)</option>'; }
   function pcard(id, nm, c) {
     c = Object.assign({}, DEF[id] || {}, c || {}); return '<div class="pp" data-id="' + id + '"><b>' + esc(nm) + '</b><div class="row"><div><label>Title (EN)</label><input data-k="title_en" value="' + esc(c.title_en || '') + '" placeholder="Dr. (or empty)"></div><div><label>اللقب (AR)</label><input data-k="title_ar" dir="rtl" value="' + esc(c.title_ar || '') + '"></div></div>' +
       '<div class="row"><div><label>Name (EN)</label><input data-k="name_en" value="' + esc(c.name_en || '') + '"></div><div><label>الاسم (AR)</label><input data-k="name_ar" dir="rtl" value="' + esc(c.name_ar || '') + '"></div></div>' +
