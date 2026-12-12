@@ -1825,6 +1825,12 @@ window.vRecHist = function (fc) {
         if (w === 5) { if (cur) cur.to = i; return; } /* Friday off sits inside a bar */
         var main = mk ? mk.filter(function (x) { return !x.prep && x.ctn > 0; }) : L.filter(function (x) { return x.batches > 0; }), last = main[main.length - 1] || (mk ? null : L[L.length - 1]);
         var ctnOf = function (x) { return x.made ? x.ctn : (bpbOf(x.product, x.size) || 0) * x.batches; };
+        if (mk && main.length > 1) { /* a changeover day really made: one bar label for everything made that day */
+          var same = main.every(function (x) { return x.product === main[0].product; });
+          var all = { product: main[0].product, size: same ? main.map(function (x) { return x.size; }).join(' → ') : main.map(function (x) { return x.product + ' ' + x.size; }).slice(1).join(' + '), batches: main.reduce(function (t, x) { return t + x.batches; }, 0), ctn: main.reduce(function (t, x) { return t + x.ctn; }, 0), made: true };
+          if (!same) all.size = main[0].size + ' + ' + all.size;
+          main = [all]; last = all;
+        }
         main.forEach(function (x) { if (d >= TODAY && !mk) { totB += x.batches; totC += ctnOf(x); } });
         var key = last ? last.product + '|' + last.size + (mk ? '|made' : d < TODAY ? '|past' : '') : null; /* the bar is cut at today, so its name shows from today */
         if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key.replace(/\|(past|made)$/, '')) { cur.b += x.batches; cur.c += ctnOf(x); } }); return; }
