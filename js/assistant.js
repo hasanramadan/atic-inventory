@@ -631,6 +631,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   window.ATIC_ASK_CONTEXT = context; /* the whole-system summary her brain reads */
   /* ---------- her tools (12 Dec 2026): the AI assistant asks for exactly the data she needs, with full history ---------- */
   var TOOL_DEFS = [
+    ['get_packaging', 'Packaging materials (bottles, caps, labels, cartons, shrink, sleeves...): stock now in pieces, use per production day, days left, lead time, what is on order, and the status: ORDER NOW / ORDER SOON / ON ORDER / OK. Use for packaging shortage, what to order, \"are we short on packaging\".', { name: 'optional: one item or group, e.g. labels, caps, GM 750' }],
+    ['get_day', 'Everything about ONE day in one call: what was produced (actuals), the plan, trucks loaded or planned that day, lab tests and receipts. Use for \"today\", \"yesterday\", \"what happened on 10 Dec\".', { date: 'YYYY-MM-DD' }],
     ['get_history', 'Her long memory: the WHOLE history of the factory since the first record, month by month: production (days, cartons and batches per product), loadings (cartons per destination), lab (sessions, samples, out-of-limit results per product) and receipts. Use it for trends, totals, comparisons between months, records, "ever", "since", "last year".', {}],
     ['get_overview', 'Raw materials now (stock, use per day, run-out dates, what to order), the factory plan, recipes, Line Planner actuals of the last 3 weeks and open purchase orders. Start here for general questions.', {}],
     ['get_production', 'What was really produced (Line Planner actuals) between two dates: per day and line: product, size, cartons, batches, filling and stop minutes, lot, notes.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
@@ -646,6 +648,21 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
   async function docsAll() { return (await A.docs.loadAll()).data; }
   var TOOLS = {
+    get_packaging: async function (a) {
+      if (!window.ATICPackaging || !window.ATICPackaging.forecastData) await loadScript('js/packaging.js?v=br1');
+      var D = await window.ATICPackaging.forecastData(A.sb); if (!D) return 'Packaging is not set up.';
+      var ST = { red: 'ORDER NOW', chase: 'ON ORDER but too late: ask for delivery', amber: 'ORDER SOON', chaseS: 'ON ORDER', ok: 'OK', idle: 'not used lately', notnow: 'not running now', nocount: 'not counted' }, rank = { red: 0, chase: 1, amber: 2, chaseS: 3, ok: 4, notnow: 5, idle: 6, nocount: 7 };
+      var q = String(a.name || '').toLowerCase(), rows = D.rows.filter(function (x) { return !q || (x.i.name + ' ' + x.i.group + ' ' + x.i.id).toLowerCase().indexOf(q) >= 0; }).sort(function (x, y) { return (rank[x.st] - rank[y.st]) || ((x.left == null ? 1e9 : x.left) - (y.left == null ? 1e9 : y.left)); });
+      var short = rows.filter(function (x) { return rank[x.st] <= 3; });
+      var line = function (x) { return x.i.group + ' · ' + x.i.name + ' · ' + ST[x.st] + ' · now ' + (x.now == null ? '?' : Math.round(x.now)) + ' pcs' + (x.perDay > 0 ? ' · uses ' + Math.round(x.perDay) + '/day · ' + Math.round(x.left) + ' production days left' : '') + (x.lead != null ? ' · lead ' + x.lead + ' days' : '') + (x.onOrder ? ' · on order ' + Math.round(x.onOrder) : '') + (x.enough ? ' · enough for ' + Math.round(x.enough.ctn) + ' ctn of ' + x.enough.of : ''); };
+      return cut('Packaging (count ' + ((D.count || {}).date || '?') + ' + receipts − used). SHORT / to order: ' + short.length + ' items.\n' + (short.length ? short.map(line).join('\n') : 'Nothing short.') + '\n\nAll other items:\n' + rows.filter(function (x) { return rank[x.st] > 3; }).map(line).join('\n') + (D.orders.length ? '\n\nExpected deliveries: ' + D.orders.map(function (o) { return o.item + ' ' + o.left + (o.due ? ' on ' + o.due : ''); }).join(', ') : ''), 9000);
+    },
+    get_day: async function (a) {
+      var d = a.date || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), r = { from: d, to: d }, out = ['DAY ' + d];
+      var parts = [['PRODUCED (actuals)', 'get_production'], ['PLAN', 'get_factory_plan'], ['TRUCKS / LOADINGS', 'get_loadings'], ['LAB', 'get_lab'], ['RECEIPTS', 'get_receipts']];
+      for (var i = 0; i < parts.length; i++) { var t = ''; try { t = await TOOLS[parts[i][1]](r); } catch (e) { t = 'could not read'; } if (parts[i][1] === 'get_loadings') t = String(t).split('\n').filter(function (l) { return l.indexOf(d) === 0 || /no loadings/i.test(l); }).join('\n') || 'No truck loaded or planned on ' + d + '.'; out.push('== ' + parts[i][0] + ' ==\n' + String(t).slice(0, 2500)); }
+      return out.join('\n');
+    },
     get_history: async function () {
       var M = {}, first = {}, mk = function (d) { return String(d || '').slice(0, 7); }, g = function (m) { return M[m] || (M[m] = { pd: {}, days: 0, ctn: {}, bt: {}, load: {}, lab: {}, labS: 0, labBad: 0, rec: 0 }); }, fst = function (k, d) { if (d && (!first[k] || d < first[k])) first[k] = d; };
       var act = (await A.planner.list('actuals').catch(function () { return []; })).map(function (x) { var o = x.data || {}; o.id = x.id; return o; });
@@ -681,8 +698,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     get_loadings: async function (a) {
       if (!window.ATICFinished) await loadScript('js/finished.js?v=br1');
       var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
-      var L = s.loads.filter(function (x) { return !x.date || inR(x.date, a) || x.status !== 'loaded'; });
-      return L.length ? cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status || 'planned') + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
+      var L = s.loads.filter(function (x) { return x.date ? inR(x.date, a) : x.status !== 'loaded'; });
+      return L.length ? cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED' : 'PLANNED, not loaded yet') + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
     },
     get_lab: async function (a) {
       var L = await labLoad(), q = String(a.product || '').toLowerCase(), out = [];
@@ -717,7 +734,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.1', date: '2026-12-12', changelog: [
+  window.ATIC_AI = { version: '3.2', date: '2026-12-12', changelog: [
+    ['3.2', '2026-12-12', 'Smarter: knows packaging stock and shortages, one-day view (today / yesterday), a router that picks the right data for each question (trucks, packaging, lab, plan...).'],
     ['3.1', '2026-12-12', 'Jarvis look inside the website, long memory of the whole history (month by month), versions.'],
     ['3.0', '2026-12-12', 'Tools: she reads any data herself (production, plan, finished goods, loadings, lab, receipts, materials, sales). Tables, links, follow-ups, learning (👍 👎 Teach her), voice only on calls, ATIC Brain page.'],
     ['2.0', '2026-12-12', 'Cloud brain on Groq (GPT-OSS 120B and others), Arabic and English, hologram.'],
