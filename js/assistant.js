@@ -706,10 +706,11 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   function mount() {
     if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;
-    if (onLab && !labAllowed()) return; /* the lab account does not get the assistant */
+    /* 12 Dec 2026: the old "Ask ATIC" chat button is hidden. Only her button stays, for the people allowed to talk to her. */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-    var b = document.createElement('button'); b.className = 'asst-btn'; b.type = 'button'; b.innerHTML = '✦ Ask ATIC'; b.title = 'Ask about production, stock, the plan' + (labAllowed() ? ', the lab' : ''); document.body.appendChild(b);
-    if ((A.profile || {}).is_owner) { var cb = document.createElement('a'); cb.className = 'asst-btn asst-call'; cb.href = 'brain.html'; cb.innerHTML = '◉ Talk'; cb.title = 'Talk to the ATIC assistant (voice)'; document.body.appendChild(cb); } /* the voice assistant: the owner only for now (12 Dec 2026) */
+    if (window.ATIC && ATIC.brainOK && ATIC.brainOK(A.profile)) { var cb = document.createElement('a'); cb.className = 'asst-btn'; cb.href = 'brain.html'; cb.innerHTML = '✦ ATIC assistant'; cb.title = 'Ask her anything about the factory'; document.body.appendChild(cb); }
+    return;
+    var b = document.createElement('button');
     var w = null;
     b.onclick = function () {
       if (w) { w.remove(); w = null; return; }
