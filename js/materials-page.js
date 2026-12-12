@@ -1788,7 +1788,7 @@ window.vRecHist = function (fc) {
     '.lanes .lh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(135deg,#f6faf8,#eef5f1);border-bottom:1px solid var(--line)}.lanes .lh b{font:600 15px Sora,sans-serif}' +
     '.lanes .lane{padding:12px 16px 14px;border-top:1px solid #eef2ef}.lanes .lane:first-of-type{border-top:0}.lanes .ln{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.lanes .ln b{font:700 14px Sora,sans-serif}.lanes .ln span{font-size:12px;color:var(--muted)}' +
     '.lanes .scr{overflow-x:auto;padding-bottom:4px}.lanes .grid{display:grid;gap:6px;min-width:max-content}' +
-    '.lanes .seg{border-radius:10px;color:#fff;padding:7px 10px;font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}.lanes .seg b{font-size:13.5px}.lanes .seg small{opacity:.85;display:block}' +
+    '.lanes .seg{border-radius:10px;color:#fff;padding:7px 10px;font-size:12.5px;line-height:1.3;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}.lanes .seg .st{position:sticky;left:8px;display:inline-block}.lanes .seg b{font-size:13.5px}.lanes .seg small{opacity:.85;display:block}' +
     '.lanes .seg.gap{background:repeating-linear-gradient(135deg,#f3f5f4,#f3f5f4 6px,#e9edeb 6px,#e9edeb 12px);color:#7a8780;box-shadow:none}' +
     '.lanes .day{width:118px;border:1px solid #e6ece8;border-radius:10px;padding:7px 8px;font-size:12px;background:#fff;position:relative;min-height:86px}' +
     '.lanes .day .dd{display:flex;justify-content:space-between;color:#6b7b72;font-size:11.5px;margin-bottom:4px}.lanes .day .dd b{color:#1b2a22}' +
@@ -1805,7 +1805,7 @@ window.vRecHist = function (fc) {
   function lanesHTML() {
     var runs = planRuns(); if (!runs.length) return '';
     var dv = deriveDays(runs), pl = S.saved.plan || {}, pe = pl.pe || {};
-    var start = U.addDays(TODAY, -3), end = dv.to && dv.to > U.addDays(TODAY, 10) ? dv.to : U.addDays(TODAY, 10);
+    var start = U.addDays(TODAY, -2), end = dv.to && dv.to > U.addDays(TODAY, 10) ? dv.to : U.addDays(TODAY, 10);
     if (U.diffDays(start, end) > 45) end = U.addDays(start, 45);
     var days = []; for (var d = start; d <= end; d = U.addDays(d, 1)) days.push(d);
     var cols = 'grid-template-columns:repeat(' + days.length + ',118px)';
@@ -1828,8 +1828,8 @@ window.vRecHist = function (fc) {
       h += '<div class="lane"><div class="ln"><b>' + LINES[s] + '</b><span>' + (totB ? 'from today: ≈ ' + fmtN(totB) + ' batches · ≈ ' + fmtN(Math.round(totC)) + ' cartons' : 'nothing planned from today') + '</span></div><div class="scr"><div class="grid" style="' + cols + '">';
       segs.forEach(function (g) {
         var span = 'grid-column:' + (g.from + 1) + '/' + (g.to + 2);
-        if (!g.key) { h += '<div class="seg gap" style="' + span + '"><b>No plan</b><small>recent average pace</small></div>'; return; }
-        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></div>';
+        if (!g.key) { h += '<div class="seg gap" style="' + span + '"><span class="st"><b>No plan</b><small>recent average pace</small></span></div>'; return; }
+        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><span class="st"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></span></div>';
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
