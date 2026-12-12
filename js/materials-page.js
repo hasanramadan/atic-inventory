@@ -1792,7 +1792,7 @@ window.vRecHist = function (fc) {
     '.lanes .seg.gap{background:repeating-linear-gradient(135deg,#f3f5f4,#f3f5f4 6px,#e9edeb 6px,#e9edeb 12px);color:#7a8780;box-shadow:none}' +
     '.lanes .day{width:118px;border:1px solid #e6ece8;border-radius:10px;padding:7px 8px;font-size:12px;background:#fff;position:relative;min-height:86px}' +
     '.lanes .day .dd{display:flex;justify-content:space-between;color:#6b7b72;font-size:11.5px;margin-bottom:4px}.lanes .day .dd b{color:#1b2a22}' +
-    '.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3}' +
+    '.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
     '.lanes .day.today{border:2px solid #2f9e6c;box-shadow:0 0 0 3px rgba(47,158,108,.15)}.lanes .day.today:before{content:"Today";position:absolute;top:-9px;right:8px;background:#2f9e6c;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}' +
     '.lanes .day.past{opacity:.62}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
@@ -1821,7 +1821,6 @@ window.vRecHist = function (fc) {
         main.forEach(function (x) { var b = bpbOf(x.product, x.size); if (d >= TODAY) { totB += x.batches; totC += b ? x.batches * b : 0; } });
         var key = last ? last.product + '|' + last.size : null;
         if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } }); return; }
-        if (cur && cur.key && !key && w === 6) { cur.to = i; return; }
         cur = { key: key, p: last && last.product, z: last && last.size, from: i, to: i, b: 0, c: 0 };
         main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } });
         segs.push(cur);
