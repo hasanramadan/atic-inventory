@@ -627,6 +627,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   var LOG = [];
   /* the hologram page (brain.html) uses this answer engine until the real brain is connected (12 Dec 2026) */
   window.ATIC_ASK_TYPED = typed;
+  window.ATIC_ASK_CONTEXT = context; /* the whole-system summary her brain reads */
   function mount() {
     if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;
