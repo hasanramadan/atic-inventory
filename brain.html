@@ -27,27 +27,35 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#010806;color:var(--ink);font-family:'IBM Plex Sans','IBM Plex Sans Arabic',sans-serif;overflow:hidden}
 body:before{content:"";position:fixed;inset:0;background:radial-gradient(800px 640px at 38% 48%,rgba(20,110,90,.32),transparent 70%),radial-gradient(600px 400px at 80% 110%,rgba(212,160,23,.10),transparent 70%);pointer-events:none}
 body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;opacity:.16;mask-image:radial-gradient(circle at 40% 50%,#000 0,transparent 70%);pointer-events:none}
-#gl{position:fixed;inset:0;display:block}
+.side{position:fixed;left:0;top:0;bottom:0;width:360px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(4,24,20,.6),rgba(1,8,6,.2));z-index:3}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.main{position:fixed;left:360px;right:0;top:64px;bottom:96px;overflow:auto;z-index:4;padding:10px 28px 20px}
+.log{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.m{max-width:85%;padding:11px 15px;border-radius:16px;font-size:15.5px;line-height:1.55;white-space:pre-line}
+.m.u{align-self:flex-end;background:rgba(94,240,208,.14);border:1px solid var(--line)}
+.m.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.m.a:before{content:'◉ ';color:var(--c)}
+.m[dir=rtl]{text-align:right}
 .top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px 22px;z-index:5}
 .brand{display:flex;align-items:center;gap:12px}.brand a{color:var(--mut);text-decoration:none;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:6px 12px}.brand a:hover{color:var(--ink)}
 .nm{font:600 18px Sora,sans-serif;letter-spacing:.04em}.nm small{display:block;font:500 11px 'IBM Plex Mono',monospace;color:var(--mut);letter-spacing:.14em;text-transform:uppercase}
 .tb{display:flex;gap:8px}.ib{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:8px 12px;font:600 13px 'IBM Plex Sans';cursor:pointer;backdrop-filter:blur(6px)}.ib:hover{border-color:var(--c)}
 .ib.on{background:var(--c);color:#022;border-color:var(--c)}
-.state{position:fixed;left:38%;top:74px;transform:translateX(-50%);text-align:center;z-index:4;pointer-events:none}
+.state{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);text-align:center;z-index:4;pointer-events:none}
 .state b{display:block;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.32em;text-transform:uppercase;color:var(--c);text-shadow:0 0 18px var(--glow)}
-.brain{position:fixed;left:22px;top:74px;z-index:6;font:500 12px 'IBM Plex Mono';color:var(--mut);max-width:300px;line-height:1.5}
+.brain{position:absolute;left:16px;right:16px;bottom:16px;z-index:6;font:500 12px 'IBM Plex Mono';color:var(--mut);max-width:300px;line-height:1.5}
 .brain b{color:var(--c)}.brain .bar{height:4px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:6px;overflow:hidden}.brain .bar i{display:block;height:100%;width:0;background:var(--c);box-shadow:0 0 10px var(--c)}
 .brain button{margin-top:8px}
 .you{position:fixed;left:38%;bottom:178px;transform:translateX(-50%);max-width:min(560px,60vw);text-align:center;font-size:15px;color:var(--mut);z-index:4;min-height:22px}
 .you i{font-style:normal;color:var(--ink)}
 .say{position:fixed;left:38%;bottom:100px;transform:translateX(-50%);width:min(640px,66vw);text-align:center;font:500 18px/1.55 'IBM Plex Sans','IBM Plex Sans Arabic';color:var(--ink);text-shadow:0 0 24px rgba(0,0,0,.9);z-index:4;max-height:22vh;overflow:auto;white-space:pre-line}
-.dock{position:fixed;left:38%;bottom:26px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;z-index:6;width:min(640px,70vw)}
+.dock{position:fixed;left:calc(360px + (100vw - 360px)/2);bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;z-index:6;width:min(820px,calc(100vw - 420px))}
 .mic{flex:none;width:60px;height:60px;border-radius:50%;border:1px solid var(--c);background:radial-gradient(circle at 50% 40%,rgba(94,240,208,.35),rgba(6,40,32,.9));color:var(--ink);font-size:24px;cursor:pointer;box-shadow:0 0 30px var(--glow);transition:transform .15s}
 .mic:hover{transform:scale(1.05)}.mic.live{animation:pulse 1.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 var(--glow),0 0 30px var(--glow)}70%{box-shadow:0 0 0 18px transparent,0 0 30px var(--glow)}100%{box-shadow:0 0 0 0 transparent,0 0 30px var(--glow)}}
 .dock form{flex:1;display:flex}.dock input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:14px 16px;font:15px 'IBM Plex Sans','IBM Plex Sans Arabic';backdrop-filter:blur(8px);outline:none}.dock input:focus{border-color:var(--c)}
 .dock input::placeholder{color:var(--mut)}
-.cards{position:fixed;right:22px;top:74px;bottom:26px;width:min(420px,32vw);overflow:auto;z-index:5;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.card{max-width:92%;align-self:flex-start}
 .card{background:linear-gradient(160deg,rgba(10,48,40,.72),rgba(4,20,17,.72));border:1px solid var(--line);border-radius:16px;padding:14px 16px;backdrop-filter:blur(10px);box-shadow:0 0 40px rgba(94,240,208,.08) inset;animation:in .45s ease}
 @keyframes in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 .card .q{font:500 11px 'IBM Plex Mono',monospace;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
@@ -62,17 +70,13 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(va
 .drw .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.drw .pp{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.drw .pp b{font-size:14px}
 .drw .hint{font-size:12px;color:var(--mut);line-height:1.5}.drw .x{float:right}
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--c);color:#022;padding:8px 14px;border-radius:10px;font-weight:600;z-index:40}
-@media (max-width:900px){.cards{left:12px;right:12px;width:auto;top:auto;bottom:96px;max-height:26vh}.state,.you,.say,.dock{left:50%}.say{bottom:calc(96px + 27vh);width:92vw}.you{bottom:calc(150px + 27vh)}.dock{width:94vw}}
+@media (max-width:900px){.side{width:100%;bottom:auto;height:38vh;border-right:0;border-bottom:1px solid var(--line)}.main{left:0;top:38vh}.dock{left:50%;width:94vw}.brain{display:none}.state{bottom:10px}}
 </style></head>
 <body>
-<canvas id="gl"></canvas>
+<div class="side"><canvas id="gl"></canvas><div class="state"><b id="st">Standby</b></div><div class="brain" id="brain"></div></div>
+<div class="main" id="main"><div class="log" id="log"></div></div>
 <div class="top"><div class="brand"><a href="start.html">← Website</a><div class="nm" id="nm">ATIC<small>assistant</small></div></div>
   <div class="tb"><button class="ib" id="lang" title="Language she listens and speaks in">EN</button><button class="ib" id="mute" title="Voice on / off">🔊</button><button class="ib" id="set" title="Settings">⚙</button></div></div>
-<div class="brain" id="brain"></div>
-<div class="state"><b id="st">Standby</b></div>
-<div class="you" id="you"></div>
-<div class="say" id="say"></div>
-<div class="cards" id="cards"></div>
 <div class="dock"><button class="mic" id="mic" title="Talk (or press Space)" aria-label="Talk">🎙</button><form id="f"><input id="q" placeholder="Ask anything… or press the mic" autocomplete="off"></form></div>
 <div class="gate" id="gate"><div><b id="gateT">Tap to wake her up</b><span>ATIC · voice assistant</span></div></div>
 <aside class="drw" id="drw"></aside>
@@ -149,9 +153,9 @@ new GLTFLoader().register(p => new VRMLoaderPlugin(p)).load(MODEL, (gltf) => {
 }, undefined, (e) => console.warn('model', e));
 
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
-  const wide = w > 900, x = wide ? 0.22 : 0; /* she stands left of the cards on a wide screen */
-  cam.position.set(x, head.y - 0.05, wide ? 2.3 : 3.0); cam.lookAt(x, head.y - 0.22, 0); cam.updateProjectionMatrix();
+  const w = canvas.clientWidth || 360, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
+  const x = 0, tall = h / w > 1.3; /* she stands in the side panel */
+  cam.position.set(x, head.y - 0.1, tall ? 3.1 : 2.2); cam.lookAt(x, head.y - 0.28, 0); cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
@@ -257,7 +261,7 @@ window.BRAIN = {
   /* ---- 3. her brain: loaded once, then kept on this computer ---- */
   var box = $('brain');
   function brainUI(state, pct, txt) {
-    if (state === 'off') box.innerHTML = '<b>Brain: not loaded</b><br>For now she answers with the website\'s engine.<br><button class="ib" id="bl">Load her AI brain (≈2 GB, once)</button> <button class="ib" id="bs" title="Smaller and faster, a bit less smart">Light (≈1 GB)</button>';
+    if (state === 'off') box.innerHTML = '<b>Brain: website engine</b><br>Her full AI brain goes on the cloud server next, so everyone can ask her.<br><button class="ib" id="bs" title="Runs on this computer; needs a strong graphics card">Test a small brain on this computer</button>';
     if (state === 'load') box.innerHTML = '<b>Loading her brain… ' + pct + '%</b><div class="bar"><i style="width:' + pct + '%"></i></div><small>' + esc(String(txt || '').slice(0, 120)) + '</small>';
     if (state === 'on') box.innerHTML = '<b>● AI brain on</b> · ' + esc(txt) + '<br><small>Runs on this computer · reads the whole system</small>';
     if (state === 'err') box.innerHTML = '<b>Brain could not load</b><br><small>' + esc(txt) + '</small><br><button class="ib" id="bs">Try the light brain</button>';
@@ -287,30 +291,39 @@ window.BRAIN = {
 
   /* ---- 5. the conversation ---- */
   var HIST = [];
+  function addMsg(cls, text) { var el = document.createElement('div'); el.className = 'm ' + cls; el.textContent = text || ''; if (/[\u0600-\u06FF]/.test(text || '')) el.dir = 'rtl'; $('log').appendChild(el); $('main').scrollTop = 1e9; return el; }
+  function setMsg(el, text) { el.textContent = text; el.dir = /[\u0600-\u06FF]/.test(text) ? 'rtl' : 'ltr'; $('main').scrollTop = 1e9; }
   function summary(h) { var d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('details,table,.rc-note').forEach(function (x) { x.remove(); }); d.style.cssText = 'position:absolute;left:-9999px;width:420px'; document.body.appendChild(d); var t = d.innerText || ''; d.remove(); return t.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^▶/.test(x); }).slice(0, 9).join(', '); }
-  function showCard(q, h) { var c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="q">' + esc(q) + '</div>' + h; $('cards').prepend(c); while ($('cards').children.length > 6) $('cards').lastChild.remove(); }
+  function showCard(q, h, after) { var c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="q">' + esc(q) + '</div>' + h; if (after && after.parentNode) after.after(c); else $('log').appendChild(c); $('main').scrollTop = 1e9; }
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true; stopTalking();
-    $('you').innerHTML = '<i>' + esc(q) + '</i>'; $('say').textContent = ''; holo().set('think'); $('st').textContent = LANG === 'ar' ? 'عم فكّر' : 'Thinking';
+    addMsg('u', q); var her = addMsg('a', '…'); holo().set('think'); $('st').textContent = LANG === 'ar' ? 'عم فكّر' : 'Thinking';
     /* the exact-number card from the website's own engine, shown next to her */
     var cardP = (window.ATIC_ASK_TYPED ? Promise.resolve(window.ATIC_ASK_TYPED(q)) : Promise.resolve(null)).catch(function () { return null; });
     try {
-      if (window.BRAIN && window.BRAIN.ready()) {
+      var CLOUD = (window.ATIC_CONFIG || {}).brainUrl; /* her cloud brain (the server for everyone), when it is set up */
+      if (CLOUD) {
+        cardP.then(function (a) { if (a && a.h) showCard(q, a.h, her); });
+        var sys0 = await systemPrompt(), res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((A.session || {}).access_token || '') }, body: JSON.stringify({ messages: [{ role: 'system', content: sys0 }].concat(HIST.slice(-6), [{ role: 'user', content: q }]) }) });
+        var j = await res.json(); if (!res.ok) throw new Error(j.error || res.status);
+        setMsg(her, j.answer); j.answer.split(/(?<=[.!?؟])\s+/).forEach(say);
+        HIST.push({ role: 'user', content: q }, { role: 'assistant', content: j.answer });
+      } else if (window.BRAIN && window.BRAIN.ready()) {
         var sys = await systemPrompt(), msgs = [{ role: 'system', content: sys }].concat(HIST.slice(-6), [{ role: 'user', content: q }]), buf = '';
-        cardP.then(function (a) { if (a && a.h) showCard(q, a.h); });
+        cardP.then(function (a) { if (a && a.h) showCard(q, a.h, her); });
         var full = await window.BRAIN.chat(msgs, function (d, all) {
-          $('say').textContent = all; buf += d;
+          setMsg(her, all); buf += d;
           var mm = buf.match(/^([\s\S]*?[.!?؟\n])\s+/); if (mm) { say(mm[1]); buf = buf.slice(mm[0].length); }
         });
         if (buf.trim()) say(buf);
         HIST.push({ role: 'user', content: q }, { role: 'assistant', content: full });
       } else {
         var a = (await cardP) || {};
-        if (a.h) showCard(q, a.h);
+        if (a.h) showCard(q, a.h, her);
         var t = a.t && !/^I didn't catch that|^Nothing to show/i.test(a.t) ? a.t : (a.h ? summary(a.h) : (LANG === 'ar' ? 'هيدا السؤال بدّو عقلي الكامل. اكبس على «Load her AI brain» فوق عالشمال.' : 'That one needs my full brain. Press "Load her AI brain" at the top left.'));
-        $('say').textContent = t; say(t);
+        setMsg(her, t); say(t);
       }
-    } catch (e) { var msg = LANG === 'ar' ? 'صار في خطأ، جرّب مرة تانية.' : 'Something went wrong, try again.'; $('say').textContent = msg + ' (' + (e.message || e) + ')'; say(msg); }
+    } catch (e) { var msg = LANG === 'ar' ? 'صار في خطأ، جرّب مرة تانية.' : 'Something went wrong, try again.'; setMsg(her, msg + ' (' + (e.message || e) + ')'); say(msg); }
     busy = false; if (!talking) { holo().set('idle'); $('st').textContent = 'Standby'; }
   }
   $('f').onsubmit = function (e) { e.preventDefault(); var v = $('q').value; $('q').value = ''; ask(v); };
@@ -327,9 +340,9 @@ window.BRAIN = {
     if (live) { rec && rec.stop(); return; }
     stopTalking(); rec = new SR(); rec.lang = LANG === 'ar' ? 'ar-AE' : 'en-US'; rec.interimResults = true; rec.continuous = false;
     rec.onstart = function () { live = true; $('mic').classList.add('live'); holo().set('listen'); $('st').textContent = LANG === 'ar' ? 'عم إسمعك' : 'Listening'; meter(true); };
-    rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; $('you').innerHTML = '<i>' + esc(t) + '</i>'; if (e.results[e.results.length - 1].isFinal) rec.finalText = t; };
+    rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; $('q').value = t; if (e.results[e.results.length - 1].isFinal) rec.finalText = t; };
     rec.onerror = function (e) { if (e.error === 'not-allowed') toast('Allow the microphone for this page.'); };
-    rec.onend = function () { live = false; $('mic').classList.remove('live'); meter(false); holo().set('idle'); $('st').textContent = 'Standby'; if (rec.finalText) ask(rec.finalText); };
+    rec.onend = function () { live = false; $('mic').classList.remove('live'); meter(false); holo().set('idle'); $('st').textContent = 'Standby'; if (rec.finalText) { $('q').value = ''; ask(rec.finalText); } };
     rec.start();
   }
   $('mic').onclick = listen;
@@ -337,7 +350,7 @@ window.BRAIN = {
 
   /* wake up: browsers allow sound only after a tap */
   $('gateT').textContent = LANG === 'ar' ? 'اكبس لتصحى' : 'Tap to wake her up';
-  $('gate').onclick = function () { this.remove(); var g = greeting(); $('say').textContent = g; say(g); if (window.BRAIN && !window.BRAIN.ready()) { var m0 = null; try { m0 = localStorage.getItem('brainModel'); } catch (e) {} if (!m0) loadBrain('big'); } /* she should be smart: load her brain right away */ };
+  $('gate').onclick = function () { this.remove(); var g = greeting(); addMsg('a', g); say(g); };
 
   /* ---- settings: her name, her brain, her voice, how she calls each person ---- */
   async function people() { var r = await sb.from('profiles').select('id,full_name,username').order('full_name'); return r.data || []; }
@@ -366,7 +379,7 @@ window.BRAIN = {
       d.querySelectorAll('.pp').forEach(function (el) { var c = {}; el.querySelectorAll('[data-k]').forEach(function (i) { if (i.value) c[i.dataset.k] = i.value.trim(); }); nx.people[el.dataset.id] = c; });
       var r = await sb.from('app_docs').upsert({ name: 'brain_people', data: nx });
       if (r.error) { toast('Could not save: ' + r.error.message); return; }
-      CFG = nx; setName(); d.classList.remove('open'); toast('Saved'); var g = greeting(); $('say').textContent = g; say(g);
+      CFG = nx; setName(); d.classList.remove('open'); toast('Saved'); var g = greeting(); addMsg('a', g); say(g);
     };
   };
 })();
