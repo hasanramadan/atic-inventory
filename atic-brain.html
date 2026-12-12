@@ -116,10 +116,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 /* six parts of her brain = six kinds of knowledge */
 const REGIONS = [
   { key: 'plan', name: 'Factory plan', color: '#8b5cf6', tools: ['get_factory_plan'] },
-  { key: 'prod', name: 'Production', color: '#3b82f6', tools: ['get_production', 'get_overview'] },
+  { key: 'prod', name: 'Production', color: '#3b82f6', tools: ['get_production', 'get_overview', 'get_day', 'get_history'] },
   { key: 'lab', name: 'Lab results', color: '#10b981', tools: ['get_lab'] },
   { key: 'fg', name: 'Finished goods & loadings', color: '#f59e0b', tools: ['get_finished_goods', 'get_loadings'] },
-  { key: 'mat', name: 'Materials & receipts', color: '#ec4899', tools: ['get_material', 'get_receipts'] },
+  { key: 'mat', name: 'Materials, packaging & receipts', color: '#ec4899', tools: ['get_material', 'get_receipts', 'get_packaging'] },
   { key: 'sales', name: 'Sales', color: '#06b6d4', tools: ['get_sales'] }
 ];
 window.BRAIN_REGIONS = REGIONS;
@@ -179,7 +179,7 @@ const clock = new THREE.Clock();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function wait(f) { return new Promise(function (res) { (function w() { var v = f(); if (v) res(v); else setTimeout(w, 100); })(); }); }
   var REG = await wait(function () { return window.BRAIN_REGIONS; });
-  var TN = { get_overview: 'Overview', get_production: 'Production', get_factory_plan: 'Factory plan', get_finished_goods: 'Finished goods', get_loadings: 'Loadings', get_lab: 'Lab results', get_receipts: 'Receipts', get_material: 'Material', get_sales: 'Sales' };
+  var TN = { get_overview: 'Overview', get_production: 'Production', get_factory_plan: 'Factory plan', get_finished_goods: 'Finished goods', get_loadings: 'Loadings', get_lab: 'Lab results', get_receipts: 'Receipts', get_material: 'Material', get_sales: 'Sales', get_packaging: 'Packaging', get_day: 'The day', get_history: 'Long memory' };
   var MEM = [];
   async function load() { MEM = (await A.planner.list('brain_memory')).map(function (r) { return Object.assign({ id: r.id }, r.data); }); }
   function ago(t) { var s = (Date.now() - new Date(t)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }

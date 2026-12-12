@@ -257,7 +257,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     return { text: out.length ? '\n\nDATA already read for you (use it; call other tools only if something is missing):\n' + out.join('\n\n') : '', day: R.day };
   }
   /* answers: a small markdown reader */
-  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) { var ok = /^(https:\/\/|[a-z-]+\.html)/i.test(u.replace(/&amp;/g, '&')); return ok ? '<a href="' + u + '"' + (/^https/.test(u) ? ' target="_blank" rel="noopener"' : '') + '>' + t + '</a>' : t; }); }
+  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) { var ok = /^(https:\/\/|[a-z-]+\.html)/i.test(u.replace(/&amp;/g, '&')); return ok ? '<a href="' + u + '"' + (/^https/.test(u) ? ' target="_blank" rel="noopener"' : '') + '>' + t + '</a>' : t; }); }
   function md(src) {
     var L = String(src || '').replace(/\r/g, '').split('\n'), h = '', i = 0;
     while (i < L.length) {
