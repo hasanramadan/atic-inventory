@@ -626,7 +626,7 @@
   /* the hologram page (brain.html) uses this answer engine until the real brain is connected (12 Dec 2026) */
   window.ATIC_ASK_TYPED = typed;
   function mount() {
-    if (window.ATIC_NO_ASK_BTN) return;
+    if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;
     if (onLab && !labAllowed()) return; /* the lab account does not get the assistant */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);

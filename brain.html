@@ -64,7 +64,7 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(va
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=linv1"></script>
-<script src="js/assistant.js?v=br1"></script>
+<script src="js/assistant.js?v=br2"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
@@ -81,19 +81,20 @@ const N = 2600, base = new Float32Array(N * 3), pos = new Float32Array(N * 3), s
 for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), t = i * 2.399963; base[i * 3] = Math.cos(t) * r; base[i * 3 + 1] = y; base[i * 3 + 2] = Math.sin(t) * r; seed[i] = Math.random() * 6.283; }
 const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
 const mat = new THREE.PointsMaterial({ size: 0.055, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: COLORS.idle });
-const sphere = new THREE.Points(geo, mat); scene.add(sphere);
+const H = new THREE.Group(); scene.add(H);
+const sphere = new THREE.Points(geo, mat); H.add(sphere);
 /* a faint inner core */
-const core = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 32), new THREE.MeshBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(core);
+const core = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 32), new THREE.MeshBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })); H.add(core);
 /* light rings around her */
 const rings = [[2.05, 0.006, 1.1, 0.2], [2.35, 0.004, -0.6, 0.9], [2.7, 0.003, 0.3, -0.5]].map(([R, w, rx, ry]) => {
   const m = new THREE.Mesh(new THREE.TorusGeometry(R, w, 8, 220), new THREE.MeshBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.rotation.set(rx, ry, 0); scene.add(m); return m; });
+  m.rotation.set(rx, ry, 0); H.add(m); return m; });
 /* small ticks on the outer ring, like an instrument */
-const ticks = new THREE.Group(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, L = i % 6 ? 0.06 : 0.16; const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0), new THREE.Vector3(Math.cos(a) * (3.0 + L), Math.sin(a) * (3.0 + L), 0)]); ticks.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.35 }))); } scene.add(ticks);
+const ticks = new THREE.Group(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, L = i % 6 ? 0.06 : 0.16; const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0), new THREE.Vector3(Math.cos(a) * (3.0 + L), Math.sin(a) * (3.0 + L), 0)]); ticks.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.35 }))); } H.add(ticks);
 
 let mode = 'idle', level = 0, target = 0, col = new THREE.Color(COLORS.idle);
 window.HOLO = { set(m) { mode = m; }, level(v) { target = v; } };
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.position.z = w < 700 ? 8 : 6.2; cam.updateProjectionMatrix(); sphere.position.x = core.position.x = rings[0].position.x = 0; }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.position.z = w < 700 ? 8 : 6.2; cam.updateProjectionMatrix(); H.position.x = w > 900 ? -1.25 : 0; H.position.y = w > 900 ? 0.15 : 0.5; H.scale.setScalar(w > 900 ? 0.82 : 0.75); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 (function loop() {
@@ -189,6 +190,13 @@ const clock = new THREE.Clock();
     if (/^I didn't catch that|^Nothing to show/i.test(a.t || '') && !a.h) return { t: LANG === 'ar' ? 'هيدا السؤال بعد ما بعرف جاوبه. عقلي الكامل لسا ما توصّل؛ هلق فيني ساعد بالإنتاج، المخزون، المواد الأولية والخطة.' : 'I can\'t answer that one yet: my full brain isn\'t connected. For now I can help with production, finished goods, raw materials and the factory plan.' };
     return a;
   }
+  /* what she says for an answer that is a card: its first lines, read like a sentence */
+  function summary(h) {
+    var d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('details,table,.rc-note').forEach(function (x) { x.remove(); });
+    var lines = (d.innerText || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^▶/.test(x); });
+    var t = lines.slice(0, 8).join('. ').replace(/\.\s*\./g, '.');
+    return t.length > 320 ? t.slice(0, 320).replace(/[^.]*$/, '') : t;
+  }
   var busy = false;
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true;
@@ -196,7 +204,7 @@ const clock = new THREE.Clock();
     try {
       var a = await think(q);
       if (a.h) { var c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="q">' + esc(q) + '</div>' + a.h; $('cards').prepend(c); while ($('cards').children.length > 6) $('cards').lastChild.remove(); }
-      speak(a.t || (a.h ? (LANG === 'ar' ? 'هيدي النتيجة عالشاشة.' : 'Here it is on the screen.') : '…'));
+      speak(a.t || (a.h ? summary(a.h) : '…'));
     } catch (e) { speak(LANG === 'ar' ? 'صار في خطأ، جرّب مرة تانية.' : 'Something went wrong, try again.'); }
     busy = false;
   }
