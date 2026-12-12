@@ -1795,12 +1795,18 @@ window.vRecHist = function (fc) {
     '.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
     '.lanes .day.today{border:2px solid #2f9e6c;box-shadow:0 0 0 3px rgba(47,158,108,.15)}.lanes .day.today:before{content:"Today";position:absolute;top:-9px;right:8px;background:#2f9e6c;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}' +
-    '.lanes .day.past{opacity:.62}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
+    '.lanes .day.past{opacity:.62}.lanes .day.made{opacity:1;background:#f3faf6;border-color:#cfe6d9}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
     '.lanes .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.lanes .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}</style>';
   function actualOn(d, s) {
     var sec = s === 'SEC-1' ? 'S1' : 'S2', a = (LP.list || []).filter(function (x) { return x.date === d && x.sec === sec; })[0]; if (!a) return null;
     var ctn = (a.runs || []).reduce(function (t, r) { return t + (r.prepOnly ? 0 : (Number(r.boxes) || 0)); }, 0) || Number(a.boxes) || 0;
     return { ctn: ctn };
+  }
+  /* what the line really made that day (Line Planner actual): this replaces the plan on past days */
+  function madeOn(d, s) {
+    var sec = s === 'SEC-1' ? 'S1' : 'S2', a = (LP.list || []).filter(function (x) { return x.date === d && x.sec === sec; })[0]; if (!a) return null;
+    var L = (a.runs && a.runs.length ? a.runs : [{ product: a.product, size: a.size, batches: a.batches, boxes: a.boxes }]).map(function (r) { return { product: r.product, size: r.size || '', batches: Number(r.batches) || 0, ctn: r.prepOnly ? 0 : (Number(r.boxes) || 0), prep: !!r.prepOnly, made: true }; });
+    return L.length ? L : null;
   }
   function lanesHTML() {
     var runs = planRuns(); if (!runs.length) return '';
@@ -1810,34 +1816,43 @@ window.vRecHist = function (fc) {
     var days = []; for (var d = start; d <= end; d = U.addDays(d, 1)) days.push(d);
     var cols = 'grid-template-columns:repeat(' + days.length + ',118px)';
     var h = css + '<div class="lanes"><div class="lh"><b>How each line will run</b><div class="lg">' +
-      Object.keys(COLS).filter(function (p) { return PN[p]; }).map(function (p) { return '<span><i style="background:' + COLS[p] + '"></i>' + esc(PN[p]) + '</span>'; }).join('') + '<span>⇄ changeover · ✓ made (Line Planner)</span></div></div>';
+      Object.keys(COLS).filter(function (p) { return PN[p]; }).map(function (p) { return '<span><i style="background:' + COLS[p] + '"></i>' + esc(PN[p]) + '</span>'; }).join('') + '<span>⇄ changeover · green cards = what was really made (Line Planner)</span></div></div>';
     ['SEC-1', 'SEC-2'].forEach(function (s) {
       /* bands: the same product and size on consecutive working days = one bar */
       var segs = [], cur = null, totB = 0, totC = 0;
       days.forEach(function (d, i) {
-        var w = new Date(d + 'T00:00:00Z').getUTCDay(), L = (dv.lineDays[d] || {})[s] || [];
+        var w = new Date(d + 'T00:00:00Z').getUTCDay(), mk = d <= TODAY ? madeOn(d, s) : null, L = mk || (dv.lineDays[d] || {})[s] || [];
         if (w === 5) { if (cur) cur.to = i; return; } /* Friday off sits inside a bar */
-        var main = L.filter(function (x) { return x.batches > 0; }), last = main[main.length - 1] || L[L.length - 1];
-        main.forEach(function (x) { var b = bpbOf(x.product, x.size); if (d >= TODAY) { totB += x.batches; totC += b ? x.batches * b : 0; } });
-        var key = last ? last.product + '|' + last.size + (d < TODAY ? '|past' : '') : null; /* the bar is cut at today, so its name shows from today */
-        if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key.replace('|past', '')) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } }); return; }
+        var main = mk ? mk.filter(function (x) { return !x.prep && x.ctn > 0; }) : L.filter(function (x) { return x.batches > 0; }), last = main[main.length - 1] || (mk ? null : L[L.length - 1]);
+        var ctnOf = function (x) { return x.made ? x.ctn : (bpbOf(x.product, x.size) || 0) * x.batches; };
+        main.forEach(function (x) { if (d >= TODAY && !mk) { totB += x.batches; totC += ctnOf(x); } });
+        var key = last ? last.product + '|' + last.size + (mk ? '|made' : d < TODAY ? '|past' : '') : null; /* the bar is cut at today, so its name shows from today */
+        if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key.replace(/\|(past|made)$/, '')) { cur.b += x.batches; cur.c += ctnOf(x); } }); return; }
         cur = { key: key, p: last && last.product, z: last && last.size, from: i, to: i, b: 0, c: 0 };
-        main.forEach(function (x) { if (key && x.product + '|' + x.size === key.replace('|past', '')) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } });
+        main.forEach(function (x) { if (key && x.product + '|' + x.size === key.replace(/\|(past|made)$/, '')) { cur.b += x.batches; cur.c += ctnOf(x); } });
         segs.push(cur);
       });
-      h += '<div class="lane"><div class="ln"><b>' + LINES[s] + '</b><span>' + (totB ? 'from today: ≈ ' + fmtN(totB) + ' batches · ≈ ' + fmtN(Math.round(totC)) + ' cartons' : 'nothing planned from today') + '</span></div><div class="scr"><div class="grid" style="' + cols + '">';
+      h += '<div class="lane"><div class="ln"><b>' + LINES[s] + '</b><span>' + (totB ? 'plan still to make: ≈ ' + fmtN(totB) + ' batches · ≈ ' + fmtN(Math.round(totC)) + ' cartons' : 'nothing planned from today') + '</span></div><div class="scr"><div class="grid" style="' + cols + '">';
       segs.forEach(function (g) {
         var span = 'grid-column:' + (g.from + 1) + '/' + (g.to + 2);
         if (!g.key) { h += '<div class="seg gap" style="' + span + '"><span class="st"><b>No plan</b><small>recent average pace</small></span></div>'; return; }
-        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + (/\|past$/.test(g.key) ? ';opacity:.55' : '') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><span class="st"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></span></div>';
+        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + (/\|past$/.test(g.key) ? ';opacity:.45' : '') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><span class="st"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (/\|made$/.test(g.key) ? '✓ made ' + fmtN(Math.round(g.c)) + ' ctn' : g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></span></div>';
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
         var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + U.nice(d).replace(/^\d+ /, '') + '</span></div>';
         if (w === 5) { h += '<div class="' + cls + ' off">' + head + '<div class="none">Day off</div></div>'; return; }
-        var L = (dv.lineDays[d] || {})[s] || [], act = d <= TODAY ? actualOn(d, s) : null, info = (pe[d] || {})[s] || [];
-        h += '<div class="' + cls + '">' + head;
-        if (!L.length) h += '<div class="none">No plan</div>';
+        var mk = d <= TODAY ? madeOn(d, s) : null, L = (dv.lineDays[d] || {})[s] || [], info = (pe[d] || {})[s] || [];
+        h += '<div class="' + cls + (mk ? ' made' : '') + '">' + head;
+        if (mk) {
+          mk.forEach(function (x) {
+            h += '<div class="pr"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span><b>' + esc(x.product) + '</b> ' + esc(x.size || '') + '</div>' +
+              (x.prep ? '<div class="sub">prepared only · ' + fmtN(x.batches) + ' batch' + (x.batches === 1 ? '' : 'es') + '</div>' : '<div><span class="bt">' + fmtN(x.ctn) + '</span> <span class="sub">ctn made</span></div>' + (x.batches ? '<div class="sub">' + fmtN(x.batches) + ' batches prepared</div>' : ''));
+          });
+          h += '<div class="act">✓ Line Planner actual</div></div>'; return;
+        }
+        if (!L.length) h += '<div class="none">' + (d < TODAY ? 'No actual entered' : 'No plan') + '</div>';
+        if (d < TODAY && L.length) h += '<div class="sub" style="color:#b42318">No actual entered · plan was:</div>';
         L.forEach(function (x, k) {
           var b = bpbOf(x.product, x.size), ctn = b && x.batches ? Math.round(x.batches * b) : 0, inf = info.filter(function (y) { return y.product === x.product; })[0];
           h += '<div class="pr"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span><b>' + esc(x.product) + '</b> ' + esc(x.size || '') + '</div>' +
@@ -1846,7 +1861,6 @@ window.vRecHist = function (fc) {
             (inf && (inf.dest || inf.p) ? '<div class="sub">' + (inf.dest ? esc(inf.dest) : '') + (inf.dest && inf.p ? ' · ' : '') + (inf.p ? 'P ' + U.nice(inf.p) : '') + '</div>' : '');
         });
         if (L.co) h += '<span class="co">⇄ ' + L.co.kinds.map(function (k) { return { size: 'size', product: 'product', both: 'product + size' }[k]; }).join(', ') + ' change</span>';
-        if (act && act.ctn) h += '<div class="act">✓ made ' + fmtN(act.ctn) + ' ctn</div>';
         h += '</div>';
       });
       h += '</div></div></div>';
