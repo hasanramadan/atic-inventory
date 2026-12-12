@@ -621,13 +621,17 @@
     '.rc-more{margin-top:8px;font-size:13px}.rc-more summary{cursor:pointer;color:var(--brand);font-weight:600;font-size:12.5px}.rc-ul{margin:4px 0;padding-left:18px}.rc-ul li{margin:2px 0}.rc-p{margin:4px 0;font-size:12.5px;line-height:1.45}.rc-tag{display:inline-block;background:var(--amber-soft);color:var(--amber);border-radius:6px;padding:0 6px;margin:2px 2px 0 0;font-size:11.5px}' +
     '.rc-t td .rc-chip{display:flex;width:max-content;margin:2px 0}.rc-t td{min-width:0}.asst .m.rc{overflow:visible}.rc-t{table-layout:auto}' +
     '.rc .neg{color:var(--red);font-weight:600}.rc .pos{color:var(--green)}.rc-scroll{overflow-x:auto}' +
-    '@media print{.asst,.asst-btn{display:none!important}}';
+    '.asst-call{left:152px;text-decoration:none;background:linear-gradient(135deg,#06222a,#0b6b74)}@media print{.asst,.asst-btn{display:none!important}}';
   var LOG = [];
+  /* the hologram page (brain.html) uses this answer engine until the real brain is connected (12 Dec 2026) */
+  window.ATIC_ASK_TYPED = typed;
   function mount() {
+    if (window.ATIC_NO_ASK_BTN) return;
     if (document.querySelector('.asst-btn')) return;
     if (onLab && !labAllowed()) return; /* the lab account does not get the assistant */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var b = document.createElement('button'); b.className = 'asst-btn'; b.type = 'button'; b.innerHTML = '✦ Ask ATIC'; b.title = 'Ask about production, stock, the plan' + (labAllowed() ? ', the lab' : ''); document.body.appendChild(b);
+    var cb = document.createElement('a'); cb.className = 'asst-btn asst-call'; cb.href = 'brain.html'; cb.innerHTML = '◉ Talk'; cb.title = 'Talk to the ATIC assistant (voice)'; document.body.appendChild(cb);
     var w = null;
     b.onclick = function () {
       if (w) { w.remove(); w = null; return; }
