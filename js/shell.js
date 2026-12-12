@@ -53,7 +53,10 @@
   function firstPageOf(profile) { var p = ordered(profile)[0]; return p ? p.href : null; }
   function firstPage(profile) { return firstPageOf(profile); }
 
-  var A = { repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
+  /* ATIC Brain (the AI assistant): the owner, Dr. Hiyam and Mr. Mohamad (12 Dec 2026) */
+  var BRAIN_IDS = ['c84f3a90-fbcc-45da-818b-4ab2dc8e25bc', '9dda02b5-973a-4111-b118-9bce11c9e9a4', 'aac52f75-8a65-4edf-bf8c-b2db5539beba'];
+  function brainOK(p) { return !!(p && (p.is_owner || BRAIN_IDS.indexOf(p.id) >= 0)); }
+  var A = { brainOK: brainOK, repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
 
   function toast(t) {
     var el = $('#toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.id = 'toast'; document.body.appendChild(el); }

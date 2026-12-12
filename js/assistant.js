@@ -629,6 +629,80 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   /* the hologram page (brain.html) uses this answer engine until the real brain is connected (12 Dec 2026) */
   window.ATIC_ASK_TYPED = typed;
   window.ATIC_ASK_CONTEXT = context; /* the whole-system summary her brain reads */
+  /* ---------- her tools (12 Dec 2026): the AI assistant asks for exactly the data she needs, with full history ---------- */
+  var TOOL_DEFS = [
+    ['get_overview', 'Raw materials now (stock, use per day, run-out dates, what to order), the factory plan, recipes, Line Planner actuals of the last 3 weeks and open purchase orders. Start here for general questions.', {}],
+    ['get_production', 'What was really produced (Line Planner actuals) between two dates: per day and line: product, size, cartons, batches, filling and stop minutes, lot, notes.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_factory_plan', 'The factory plan per day and line (product, size, batches) between two dates, and the Line Planner forecasts saved for those days.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_finished_goods', 'Finished goods in the warehouse now, by product, size and lot, with production and expiry dates and destinations (DN).', {}],
+    ['get_loadings', 'Loadings / trucks / containers (delivery notes, DN): date, destination, status (loaded or planned), cartons, pallets and items, between two dates.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_lab', 'Lab quality-control results between two dates: sessions and samples with every test result and whether it is out of limits. Optional product (e.g. GM, LS, water) to filter.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD', product: 'optional text' }],
+    ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_material', 'One raw material in detail: stock, counts, daily use and closing stock day by day, deliveries, run-out date.', { name: 'material name, e.g. sugar' }],
+    ['get_sales', 'Sales (invoices and sales support / credit notes, before VAT, by invoice date) between two dates: per invoice client, net OMR and cartons, with totals. Only for people allowed to see reports.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }]
+  ].map(function (t) { var props = {}, req = []; Object.keys(t[2]).forEach(function (k) { props[k] = { type: 'string', description: t[2][k] }; if (!/optional/.test(t[2][k])) req.push(k); }); return { type: 'function', function: { name: t[0], description: t[1], parameters: { type: 'object', properties: props, required: req } } }; });
+  function inR(d, a) { d = String(d || '').slice(0, 10); return (!a.from || d >= a.from) && (!a.to || d <= a.to); }
+  function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
+  async function docsAll() { return (await A.docs.loadAll()).data; }
+  var TOOLS = {
+    get_overview: async function () { return await context(); },
+    get_production: async function (a) {
+      var r = (await A.planner.list('actuals')).map(function (x) { var o = x.data || {}; o.id = x.id; return o; }).filter(function (o) { return inR(o.date || o.id, a); }).sort(function (x, y) { return x.id < y.id ? -1 : 1; });
+      if (!r.length) return 'No Line Planner actuals between ' + a.from + ' and ' + a.to + '.';
+      return cut(r.map(function (o) { return (o.date || o.id.slice(0, 10)) + ' ' + (o.sec || '') + ' lot ' + (o.lot || '') + ': ' + (o.runs && o.runs.length ? o.runs : [o]).map(function (q) { return (q.product || '') + ' ' + (q.size || '') + (q.prepOnly ? ' prepared only' : ' ' + (q.boxes || 0) + ' ctn') + ' · batches ' + (q.batches == null ? '' : q.batches) + ' (open ' + (q.opening == null ? '' : q.opening) + ', close ' + (q.closing == null ? '' : q.closing) + ')'; }).join(' + ') + ' · fill ' + (o.fillMin || '') + ' min · stops ' + (o.stopMin || '') + ' min' + (o.notes ? ' · notes: ' + String(o.notes).slice(0, 160) : ''); }).join('\n'), 9000);
+    },
+    get_factory_plan: async function (a) {
+      var d = await docsAll(), pl = d.plan || {}, out = [];
+      Object.keys(pl.lineDays || {}).sort().filter(function (k) { return inR(k, a); }).forEach(function (k) { var ld = pl.lineDays[k]; out.push(k + ': ' + ['SEC-1', 'SEC-2'].map(function (s) { return (s === 'SEC-1' ? 'Line 1 ' : 'Line 2 ') + ((ld[s] || []).map(function (x) { return x.product + ' ' + (x.size || '') + ' ' + x.batches + ' bt'; }).join(' + ') || '–'); }).join(' | ')); });
+      var fc = (await A.planner.list('plans').catch(function () { return []; })).map(function (x) { return x.data; }).filter(function (p) { return p && inR(p.date, a); });
+      fc.forEach(function (p) { out.push('Line Planner forecast ' + p.date + ' ' + p.sec + ': ' + ((p.out && p.out.runs) || []).map(function (r) { return r.product + ' ' + r.size + ' about ' + r.boxesP50 + ' ctn (' + r.boxesP10 + '–' + r.boxesP90 + '), finish ' + r.end; }).join(' + ')); });
+      return out.length ? cut(out.join('\n'), 8000) : 'No plan saved for those dates (plan covers ' + (pl.from || '?') + ' to ' + (pl.to || '?') + ').';
+    },
+    get_finished_goods: async function () {
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=br1');
+      var s = await window.ATICFinished.summary(A); if (!s) return 'Finished goods are not set up.';
+      var t = 0; s.stock.forEach(function (x) { t += x.cartons; });
+      return cut('Warehouse now (count ' + s.countDate + ' + production after it − loaded): ' + t + ' cartons\n' + s.stock.map(function (x) { return x.item + ' · lot ' + x.lot + ' · ' + x.cartons + ' ctn · P ' + x.prod + ' E ' + x.exp + (x.destinations ? ' · for: ' + x.destinations : ' · free'); }).join('\n'), 9000);
+    },
+    get_loadings: async function (a) {
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=br1');
+      var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
+      var L = s.loads.filter(function (x) { return !x.date || inR(x.date, a) || x.status !== 'loaded'; });
+      return L.length ? cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status || 'planned') + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
+    },
+    get_lab: async function (a) {
+      var L = await labLoad(), q = String(a.product || '').toLowerCase(), out = [];
+      L.ses.filter(function (s) { if (!inR(s.date, a)) return false; var p = L.prod[s.productId] || {}; return !q || String(p.name || s.productId).toLowerCase().indexOf(q) >= 0 || String(s.productId).toLowerCase() === q; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; }).forEach(function (s) {
+        var p = L.prod[s.productId] || { name: s.productId, tests: [] }, sm = L.sam.filter(function (x) { return x.sessionId === s.id; });
+        out.push(s.date + ' · ' + p.name + (s.section ? ' · ' + s.section : '') + (s.lot ? ' · lot ' + s.lot : '') + ' · ' + sm.length + ' samples' + (s.status ? ' · ' + s.status : ''));
+        sm.forEach(function (x) { var r = []; (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) { r.push(o.label + ' ' + fmtV(o) + (o.bad ? ' OUT OF LIMIT' : '')); }); }); out.push('   ' + (x.code || x.id) + (x.testedBy ? ' (' + (L.people[x.testedBy] || x.testedBy) + ')' : '') + ': ' + (r.join(', ') || 'no results yet')); });
+      });
+      return out.length ? cut(out.join('\n'), 9000) : 'No lab sessions between those dates' + (q ? ' for ' + a.product : '') + '.';
+    },
+    get_receipts: async function (a) {
+      var d = await docsAll(), out = [];
+      ((d.packaging || {}).receipts || []).filter(function (r) { return inR(r.date || r.at, a); }).forEach(function (r) { out.push((r.date || String(r.at).slice(0, 10)) + ' · packaging · ' + r.item + ' · ' + r.qty + (r.ref ? ' · ' + r.ref : '') + (r.by ? ' · by ' + r.by : '')); });
+      ((d.inventory || {}).moves || []).filter(function (m) { return m.kind === 'receipt' && inR(m.date || m.at, a); }).forEach(function (m) { out.push((m.date || String(m.at).slice(0, 10)) + ' · raw material · ' + m.id + ' · ' + m.qty + (m.ref ? ' · ' + m.ref : '') + (m.by ? ' · by ' + m.by : '')); });
+      ((d.orders || {}).items || []).forEach(function (o) { (o.receipts || []).filter(function (x) { return inR(x.date || x.at, a); }).forEach(function (x) { out.push((x.date || String(x.at).slice(0, 10)) + ' · order ' + (o.ref || '') + ' · ' + o.material + ' · received ' + x.qty); }); });
+      out.sort();
+      return out.length ? cut(out.join('\n'), 9000) : 'No receipts between those dates.';
+    },
+    get_material: async function (a) {
+      await context(); var q = String(a.name || '').toLowerCase(), r = (DATA.fc.results || []).filter(function (x) { return String(x.name).toLowerCase().indexOf(q) >= 0 || String(x.id).toLowerCase() === q; })[0];
+      if (!r) return 'No material called "' + a.name + '". Materials: ' + DATA.fc.results.map(function (x) { return x.name; }).join(', ');
+      var today = DATA.today, rows = (r.daily || []).filter(function (x) { return x.date >= addD(today, -14) && x.date <= addD(today, 45); });
+      return cut(r.name + ' [' + r.unit + '] · counted ' + r.stockCounted + ' · now ≈ ' + Math.round(r.stockNow) + ' · ' + n(r.perDay) + '/working day · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use · received · closing:\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
+    },
+    get_sales: async function (a) {
+      var p = A.profile || {}; if (!(p.is_owner || (A.repAccess && A.repAccess().indexOf(p.id) >= 0))) return 'Sales are private: this person has no access to reports.';
+      var r = await A.sb.from('app_docs').select('data').eq('name', 'reports').single(), it = ((r.data && r.data.data && r.data.data.items) || []).filter(function (i) { return i.id === 'rsales'; })[0];
+      if (!it) return 'No sales report saved.'; var h = it.html, i0 = h.indexOf('const D='), D = JSON.parse(h.slice(i0 + 8, h.indexOf('\n', i0)).replace(/;\s*$/, ''));
+      var rows = (D.INV || []).filter(function (d) { return inR(d.d, a); }), tot = 0, ctn = 0;
+      var lines = rows.map(function (d) { var net = d.u / (d.cu === 1 ? 2.6 : 1), c = (d.L || []).reduce(function (t, l) { return t + (l[1] || 0); }, 0); tot += net; ctn += c; return d.d + ' · ' + d.n + ' · ' + ((D.CL || [])[d.c] || [''])[0] + ' · ' + Math.round(net) + ' OMR' + (d.rf ? ' (sales support)' : '') + ' · ' + Math.round(c) + ' ctn'; });
+      return rows.length ? cut('Report updated ' + (D.asOf || '') + '. Total ' + Math.round(tot) + ' OMR net, ' + Math.round(ctn) + ' cartons, ' + rows.length + ' documents.\n' + lines.join('\n'), 9000) : 'No invoices between those dates.';
+    }
+  };
+  window.ATIC_TOOLS = { defs: TOOL_DEFS, run: async function (name, args) { var f = TOOLS[name]; if (!f) return 'Unknown tool ' + name; try { return await f(args || {}); } catch (e) { return 'Could not read it: ' + (e.message || e); } } };
   function mount() {
     if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;

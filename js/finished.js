@@ -621,6 +621,16 @@
     ACT = (a.data || []).map(function (x) { var o = x.data || {}; o.id = x.id; o.date = o.date || x.id.slice(0, 10); o.sec = o.sec || x.id.slice(11); if (!o.runs) o.runs = [{ product: o.product, size: o.size, boxes: o.boxes }]; return o; });
   }
   window.ATICFinished = {
+    /* for the AI assistant: the warehouse by lot and every load (DN), without drawing the page (12 Dec 2026) */
+    summary: async function (A0) {
+      if (A0) A = A0; await load(); if (!F) return null; var L = lines();
+      var name = function (id) { var l = L.filter(function (x) { return x.id === id; })[0]; return l ? shortName(l.k) + (l.lot ? ' lot ' + l.lot : '') : id; };
+      return {
+        countDate: F.asOf,
+        stock: L.filter(function (l) { return l.left > 0; }).map(function (l) { return { item: shortName(l.k), lot: l.lot || '', cartons: Math.round(l.left), prod: l.prod || '', exp: l.exp || '', destinations: l.alloc.map(function (x) { return (x.dest || '') + (x.dn ? ' DN ' + x.dn : '') + ' ' + (x.qty || 0) + ' ctn'; }).join('; ') }; }),
+        loads: allLoads(L).map(function (x) { var t = 0; (x.picks || []).forEach(function (q) { t += q.qty || 0; }); return { dn: x.dn || '', dest: x.dest || '', date: x.date || x.loadedOn || '', status: x.status || '', cartons: t, pallets: x.pallets || '', items: (x.picks || []).map(function (q) { return name(q.line) + ' ' + q.qty; }).join('; ') }; })
+      };
+    },
     start: async function () {
       A = await ATIC.boot({ page: 'finished', area: 'finished', subs: [] }); if (!A) return;
       await load();
