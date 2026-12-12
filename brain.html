@@ -193,8 +193,9 @@ const clock = new THREE.Clock();
   /* what she says for an answer that is a card: its first lines, read like a sentence */
   function summary(h) {
     var d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('details,table,.rc-note').forEach(function (x) { x.remove(); });
-    var lines = (d.innerText || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^▶/.test(x); });
-    var t = lines.slice(0, 8).join('. ').replace(/\.\s*\./g, '.');
+    d.style.cssText = 'position:absolute;left:-9999px;top:0;width:420px'; document.body.appendChild(d); var txt = d.innerText || ''; d.remove();
+    var lines = txt.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^▶/.test(x); });
+    var t = lines.slice(0, 9).map(function (x) { return x.replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim(); }).join(', ').replace(/,\s*,/g, ',');
     return t.length > 320 ? t.slice(0, 320).replace(/[^.]*$/, '') : t;
   }
   var busy = false;
