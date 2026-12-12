@@ -104,7 +104,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
         <div><div class="lab">Memory since</div><b id="rSince">–</b></div>
         <div><div class="lab">Learned</div><b id="rLes">0</b></div>
       </div>
-      <button class="callb" id="call">📞 Call ATIC</button>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="callb" id="call" style="margin:0;flex:1">📞 Call ATIC</button><button class="callb" id="clang" title="Language ATIC listens in on a call" style="margin:0;width:74px;background:#fff;color:var(--hud)">EN</button></div>
       <div class="trace"><div class="lab">Live trace</div><ol id="trace"><li><i>›</i><span>standing by</span></li></ol></div>
     </section>
     <section class="panel2 chat">
@@ -308,6 +308,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true; stopTalking();
     var ar = isAr(q), spoken = CALL, t0 = Date.now(), used = [];
+    if (CALL && (ar ? 'ar' : 'en') !== LANG) setLang(ar ? 'ar' : 'en');
     addUser(q); var her = addHer('<div class="scan"><i></i><span class="step">' + (ar ? 'عم فكّر…' : 'analysing…') + '</span></div>', ar); state('think'); trace('question received');
     function step(t) { var s = her.querySelector('.step'); if (s) s.textContent = t; }
     var answer = '', model = '';
@@ -360,19 +361,25 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   /* the call */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, live = false, LANG = 'en';
   try { LANG = localStorage.getItem('brainLang') || 'en'; } catch (e) {}
+  var MISS = 0;
+  /* the language she listens in: speech recognition hears one language at a time. EN / ع switch, and it switches by itself when she heard you but understood nothing */
+  function setLang(l) { LANG = l; try { localStorage.setItem('brainLang', l); } catch (e) {} $('clang').textContent = l === 'ar' ? 'ع' : 'EN'; if (live && rec) try { rec.abort(); } catch (e) {} }
+  setLang(LANG);
+  $('clang').onclick = function () { setLang(LANG === 'ar' ? 'en' : 'ar'); toast(LANG === 'ar' ? 'ATIC listens in Arabic' : 'ATIC listens in English'); };
   function listen() {
     if (!CALL || live || busy || talking) return;
     rec = new SR(); rec.lang = LANG === 'ar' ? 'ar-AE' : 'en-US'; rec.interimResults = true; rec.continuous = false;
     rec.onstart = function () { live = true; state('listen'); };
     rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; $('q').value = t; window.HOLO.level(0.6); if (e.results[e.results.length - 1].isFinal) rec.finalText = t; };
     rec.onerror = function (e) { if (e.error === 'not-allowed') { toast('Allow the microphone for this page.'); endCall(); } };
-    rec.onend = function () { live = false; if (!CALL) return; if (rec.finalText) { $('q').value = ''; ask(rec.finalText); } else setTimeout(listen, 250); };
+    rec.onend = function () { live = false; if (!CALL) return; if (rec.finalText) { MISS = 0; $('q').value = ''; ask(rec.finalText); } else { if (rec.heard && ++MISS >= 1) { setLang(LANG === 'ar' ? 'en' : 'ar'); MISS = 0; trace('switched to ' + (LANG === 'ar' ? 'Arabic' : 'English') + ' listening'); } setTimeout(listen, 250); } };
+    rec.onspeechstart = function () { rec.heard = true; };
     try { rec.start(); } catch (e) {}
   }
   function startCall() {
     if (!SR) { toast('This browser cannot listen. Use Chrome or Edge.'); return; }
     CALL = true; $('call').classList.add('on'); $('call').textContent = '■ Hang up'; trace('call started', 'ok'); state('idle');
-    var g = LANG === 'ar' ? 'معك. شو بدك نعرف؟' : 'Go ahead.';
+    var g = LANG === 'ar' ? 'تفضّل، كيف فيني ساعدك اليوم؟' : 'Go ahead, how can I help you today?';
     addHer(md(g), LANG === 'ar'); say(g);
   }
   function endCall() { CALL = false; $('call').classList.remove('on'); $('call').textContent = '📞 Call ATIC'; stopTalking(); if (rec) try { rec.abort(); } catch (e) {} live = false; state('idle'); trace('call ended'); }
@@ -403,7 +410,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       '<button class="callb" id="sv">Save</button>';
     d.classList.add('open');
     $('dx').onclick = function () { d.classList.remove('open'); };
-    $('cl').onchange = function () { LANG = this.value; try { localStorage.setItem('brainLang', LANG); } catch (e) {} };
+    $('cl').onchange = function () { setLang(this.value); };
     $('ve').onchange = function () { try { localStorage.setItem('brainVoice_en', this.value); } catch (e) {} };
     $('va').onchange = function () { try { localStorage.setItem('brainVoice_ar', this.value); } catch (e) {} };
     $('sv').onclick = async function () {
