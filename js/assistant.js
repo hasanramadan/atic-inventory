@@ -660,7 +660,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     get_day: async function (a) {
       var d = a.date || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), r = { from: d, to: d }, out = ['DAY ' + d];
       var parts = [['PRODUCED (actuals)', 'get_production'], ['PLAN', 'get_factory_plan'], ['TRUCKS / LOADINGS', 'get_loadings'], ['LAB', 'get_lab'], ['RECEIPTS', 'get_receipts']];
-      for (var i = 0; i < parts.length; i++) { var t = ''; try { t = await TOOLS[parts[i][1]](r); } catch (e) { t = 'could not read'; } if (parts[i][1] === 'get_loadings') t = String(t).split('\n').filter(function (l) { return l.indexOf(d) === 0 || /no loadings/i.test(l); }).join('\n') || 'No truck loaded or planned on ' + d + '.'; out.push('== ' + parts[i][0] + ' ==\n' + String(t).slice(0, 2500)); }
+      for (var i = 0; i < parts.length; i++) { var t = ''; try { t = await TOOLS[parts[i][1]](r); } catch (e) { t = 'could not read'; } if (parts[i][1] === 'get_loadings') t = String(t).split('\n').filter(function (l) { return l.indexOf(d) === 0 || /no loadings/i.test(l); }).join('\n') || 'No truck loaded or planned on ' + d + '.'; out.push('== ' + parts[i][0] + ' ==\n' + String(t).slice(0, 900)); }
       return out.join('\n');
     },
     get_history: async function () {

@@ -121,7 +121,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=br2"></script>
-<script src="js/assistant.js?v=br11"></script>
+<script src="js/assistant.js?v=br12"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -208,20 +208,19 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   /* what ATIC knows before every answer */
   var PAGES = '[Today](today.html), [Factory plan](materials.html?p=plan#forecast), [Raw materials](materials.html#overview), [Line Planner](line.html), [Finished goods & loadings](finished.html), [Lab](lab.html), [Packaging](packaging.html), [Reports](reports.html)';
   async function systemPrompt(spoken) {
-    var m = me(), data = '';
-    try { data = await window.ATIC_ASK_CONTEXT(); } catch (e) { data = '(the summary could not be read just now: use the tools)'; }
+    var m = me();
     var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons(), f = window.ATIC_HISTORY_FIRST || {};
     return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise, a little warm.\n' +
       'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
       'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
-      'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings (status LOADED or PLANNED). Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. A ROUTER line in the question tells you which tools to call: follow it.\n' +
-      'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the SUMMARY. You may call several tools. Never say you cannot access data before trying the tools.\n' +
+      'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings (status LOADED or PLANNED). Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
+      'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the DATA you already have. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question (Arabic -> friendly Levantine/Gulf Arabic, English -> simple English). Product names in Arabic: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: batch = one tank prepared; ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
       (spoken ? 'FORMAT: your answer is SPOKEN on a call: 1-3 short natural sentences, no tables, no markdown, no lists, no links.\n'
               : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then, only if it helps, a small markdown table (max 10 rows) or a short list. When it helps, link the page with a markdown link: ' + PAGES + '. Keep it short and clear.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
       (L.length ? 'LESSONS people taught you (always follow them):\n' + L.map(function (x) { return '- ' + x.text; }).join('\n') + '\n' : '') +
-      '\nSUMMARY (live from the website):\n' + data;
+      '';
   }
 
   /* the router: from the words of the question, tell her which data to open first (so she never guesses) */
@@ -240,13 +239,23 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function route(q) {
     var t = [], today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), y = new Date(Date.now() + 4 * 3600e3 - 864e5).toISOString().slice(0, 10);
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
-    if (/short|shortage|نقص|ناقص/i.test(q) && /packag|تغليف|pack\b/i.test(q) && t.indexOf('get_packaging') < 0) t.unshift('get_packaging');
+    if (/short|shortage|نقص|ناقص/i.test(q) && /packag|تغليف|pack\b/i.test(q)) { t = t.filter(function (x) { return x !== 'get_packaging' && x !== 'get_overview'; }); t.unshift('get_packaging'); }
     var day = /today|اليوم|هلق|now\b/i.test(q) ? today : /yesterday|مبارح|امبارح|البارحة/i.test(q) ? y : null;
-    var h = t.length ? 'ROUTER: for this question call ' + t.join(' and ') + ' first' : '';
-    if (day) h += (h ? '; ' : 'ROUTER: ') + 'the day asked about is ' + day + ' (use get_day with date ' + day + ', and give from=to=' + day + ' to the other tools)';
-    return h ? '\n\n(' + h + '. Check the data before answering.)' : '';
+    return { tools: t.slice(0, 2), day: day };
   }
-
+  /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
+  async function prefetch(q, used) {
+    var R = route(q), out = [];
+    if (R.day && !R.tools.length) R.tools = ['get_day'];
+    for (var i = 0; i < R.tools.length; i++) {
+      var fn = R.tools[i], args = {}; if (R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
+      var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
+      li.className = 'ok'; li.querySelector('i').textContent = '✓'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
+      used.push({ fn: fn, args: args }); out.push('== ' + fn + JSON.stringify(args) + ' ==\n' + String(r).slice(0, 3200));
+    }
+    return { text: out.length ? '\n\nDATA already read for you (use it; call other tools only if something is missing):\n' + out.join('\n\n') : '', day: R.day };
+  }
   /* answers: a small markdown reader */
   function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) { var ok = /^(https:\/\/|[a-z-]+\.html)/i.test(u.replace(/&amp;/g, '&')); return ok ? '<a href="' + u + '"' + (/^https/.test(u) ? ' target="_blank" rel="noopener"' : '') + '>' + t + '</a>' : t; }); }
   function md(src) {
@@ -298,7 +307,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     function step(t) { var s = her.querySelector('.step'); if (s) s.textContent = t; }
     var answer = '', model = '';
     try {
-      var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-8), [{ role: 'user', content: q + route(q) + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
+      step(ar ? 'عم شوف الداتا…' : 'reading the data…');
+      var pre = await prefetch(q, used);
+      var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
       var defs = (window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || [];
       for (var round = 0; round < 5; round++) {
         trace('thinking (round ' + (round + 1) + ')…'); state('think');
@@ -313,7 +324,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
             used.push({ fn: fn, args: args });
             var out = await window.ATIC_TOOLS.run(fn, args);
             li.className = 'ok'; li.querySelector('i').textContent = '✓'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
-            msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 7000) });
+            msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
           }
           continue;
         }
@@ -333,7 +344,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     feedback(her, id, q);
     if (!spoken) chips(nx.next);
     $('rMs').textContent = (ms / 1000).toFixed(1) + ' s'; trace('answer ready · ' + (ms / 1000).toFixed(1) + ' s', 'ok');
-    HIST.push({ role: 'user', content: q }, { role: 'assistant', content: text });
+    HIST.push({ role: 'user', content: q }, { role: 'assistant', content: text.slice(0, 700) });
     remember(id, { kind: 'q', t: new Date(t0).toISOString(), q: q, a: text.slice(0, 600), tools: used.map(function (x) { return x.fn; }), ms: ms, model: model, call: spoken, lang: ar ? 'ar' : 'en', v: V.version });
     busy = false;
     if (spoken) text.split(/(?<=[.!?؟])\s+/).forEach(say);
