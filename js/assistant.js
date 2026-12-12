@@ -1,4 +1,5 @@
 /* ATIC assistant: a free guided chat on every page. Menus and typed questions are answered here, in the browser,
+if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-inputs"]')) { var _ei = document.createElement('script'); _ei.src = 'js/engine-inputs.js?v=1'; document.head.appendChild(_ei); }
    from the website's own numbers (forecast, plan, Line Planner, lab). Nothing is sent to a paid service. */
 (function () {
   var A = window.ATIC; if (!A) return;
@@ -19,7 +20,8 @@
     else {
       var days = {}, secs = {};
       acts.forEach(function (a) { if (!a.date || !a.sec) return; var sc = a.sec === 'S1' ? 'SEC-1' : 'SEC-2'; (secs[a.date] = secs[a.date] || {})[sc] = 1; ((a.runs && a.runs.length) ? a.runs : [{ product: a.product, batches: a.batches }]).forEach(function (q) { var b = Number(q.batches) || 0; if (b > 0 && q.product) { var k = q.product + '|' + sc; (days[a.date] = days[a.date] || {})[k] = (days[a.date][k] || 0) + b; } }); });
-      fc = E.forecast(docs.baseline, { materials: docs.materials, recipes: docs.recipes, stock: docs.stock, plan: docs.plan, orders: (docs.orders && docs.orders.items) || [], settings: docs.settings, actualDays: days, actualSections: secs }, today);
+      var ex = window.ATIC_ENGINE_EXTRAS ? ATIC_ENGINE_EXTRAS(docs, days, secs, today) : { actualDays: days, actualSections: secs }; /* the same run-out dates as Raw materials (12 Dec 2026) */
+      fc = E.forecast(docs.baseline, { materials: docs.materials, recipes: docs.recipes, stock: docs.stock, plan: docs.plan, orders: (docs.orders && docs.orders.items) || [], settings: docs.settings, actualDays: ex.actualDays, actualSections: ex.actualSections, dailyAdj: ex.dailyAdj, recentPace: ex.recentPace, useFactor: ex.useFactor }, today);
     }
     var m = fc.model, L = [];
     L.push('Today: ' + today + ' · lot ' + (A.lot ? A.lot(today) : ''));
