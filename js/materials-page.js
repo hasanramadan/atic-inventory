@@ -1792,7 +1792,7 @@ window.vRecHist = function (fc) {
     '.lanes .seg.gap{background:repeating-linear-gradient(135deg,#f3f5f4,#f3f5f4 6px,#e9edeb 6px,#e9edeb 12px);color:#7a8780;box-shadow:none}' +
     '.lanes .day{width:118px;border:1px solid #e6ece8;border-radius:10px;padding:7px 8px;font-size:12px;background:#fff;position:relative;min-height:86px}' +
     '.lanes .day .dd{display:flex;justify-content:space-between;color:#6b7b72;font-size:11.5px;margin-bottom:4px}.lanes .day .dd b{color:#1b2a22}' +
-    '.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.lanes .day .lot{display:inline-block;margin:-1px 0 4px;padding:1px 6px;border-radius:6px;background:#eef3f0;color:#2b3b33;font:600 10.5px var(--f-mono)}.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
     '.lanes .day.today{border:2px solid #2f9e6c;box-shadow:0 0 0 3px rgba(47,158,108,.15)}.lanes .day.today:before{content:"Today";position:absolute;top:-9px;right:8px;background:#2f9e6c;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}' +
     '.lanes .day.past{opacity:.62}.lanes .day.made{opacity:1;background:#f3faf6;border-color:#cfe6d9}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
@@ -1846,7 +1846,7 @@ window.vRecHist = function (fc) {
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
-        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + (w === 5 ? U.nice(d).replace(/^\d+ /, '') : 'Lot <b style="font-family:var(--f-mono)">' + lotOf(d, s) + '</b>') + '</span></div>';
+        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + U.nice(d).replace(/^\d+ /, '') + '</span></div>' + (w === 5 ? '' : '<div class="lot">Lot ' + lotOf(d, s) + '</div>');
         if (w === 5) { h += '<div class="' + cls + ' off">' + head + '<div class="none">Day off</div></div>'; return; }
         var mk = d <= TODAY ? madeOn(d, s) : null, L = (dv.lineDays[d] || {})[s] || [], info = (pe[d] || {})[s] || [];
         h += '<div class="' + cls + (mk ? ' made' : '') + '">' + head;
