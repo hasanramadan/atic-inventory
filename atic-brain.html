@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/app.css?v=202611291800">
 <!--
-  ATIC BRAIN  (12 Dec 2026) - the assistant's brain, for Hasan, Dr. Hiyam and Muhammad (ATIC.brainOK).
+  ATIC BRAIN  (12 Dec 2026) - the assistant's brain, for Hasan, Mohamad, Dr. Hiyam and Yasser (ATIC.brainMapOK).
   - a 3D brain made of light points (three.js). Each part is one kind of knowledge; it glows more the more she uses it.
   - what she is thinking about: the latest questions and which data she opened for each.
   - her progress: questions, 👍 rate, lessons, level.  - how she works, in 4 steps.
@@ -106,8 +106,8 @@
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br2"></script>
-<script src="js/assistant.js?v=br12"></script>
+<script src="js/shell.js?v=br3"></script>
+<script src="js/assistant.js?v=br13"></script>
 
 <!-- the 3D brain -->
 <script type="module">
@@ -175,7 +175,7 @@ const clock = new THREE.Clock();
 (async function () {
   var A = await ATIC.boot({ page: 'brainmap', area: 'brain' }); if (!A) return;
   var P = A.profile || {}, $ = function (s) { return document.getElementById(s); };
-  if (!(ATIC.brainOK && ATIC.brainOK(P))) { location.replace('start.html'); return; }
+  if (!(ATIC.brainMapOK && ATIC.brainMapOK(P))) { location.replace('brain.html'); return; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function wait(f) { return new Promise(function (res) { (function w() { var v = f(); if (v) res(v); else setTimeout(w, 100); })(); }); }
   var REG = await wait(function () { return window.BRAIN_REGIONS; });

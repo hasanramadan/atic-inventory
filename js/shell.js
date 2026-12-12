@@ -55,8 +55,11 @@
 
   /* ATIC Brain (the AI assistant): the owner, Dr. Hiyam and Mr. Mohamad (12 Dec 2026) */
   var BRAIN_IDS = ['c84f3a90-fbcc-45da-818b-4ab2dc8e25bc', '9dda02b5-973a-4111-b118-9bce11c9e9a4', 'aac52f75-8a65-4edf-bf8c-b2db5539beba'];
-  function brainOK(p) { return !!(p && (p.is_owner || BRAIN_IDS.indexOf(p.id) >= 0)); }
-  var A = { brainOK: brainOK, repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
+  /* 12 Dec 2026 (16:06): ATIC (the chat) is open to everyone signed in; her brain page only to Hasan, Mohamad, Dr. Hiyam and Yasser */
+  var MAP_IDS = ['aac52f75-8a65-4edf-bf8c-b2db5539beba', '9dda02b5-973a-4111-b118-9bce11c9e9a4', '4301f965-98b4-4fd3-8afe-eb79bd86f16c'];
+  function brainOK(p) { return !!(p && p.id); }
+  function brainMapOK(p) { return !!(p && (p.is_owner || MAP_IDS.indexOf(p.id) >= 0)); }
+  var A = { brainOK: brainOK, brainMapOK: brainMapOK, repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
 
   function toast(t) {
     var el = $('#toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.id = 'toast'; document.body.appendChild(el); }
@@ -82,7 +85,7 @@
     ordered2.forEach(drawPart);
     if (more.length) { h += '<div class="fctitle" style="margin:14px 0 4px 12px;font:600 11px \'IBM Plex Mono\',monospace;letter-spacing:.1em;text-transform:uppercase;opacity:.65">Forecasting</div><div class="fcgroup" style="border-left:2px solid rgba(255,255,255,.18);margin-left:10px;padding-left:4px">'; more.forEach(drawPart); h += '</div>'; }
     tailAdmin.forEach(drawPart);
-    if (A.area === 'brain') { [['brain', 'brain.html', 'ATIC'], ['brainmap', 'atic-brain.html', 'Her brain']].forEach(function (q) { h += '<div class="part"><a class="p" href="' + q[1] + '"' + (q[0] === A.page ? ' aria-current="page"' : '') + '>' + q[2] + (q[0] === 'brain' ? ' <span class="tagx">AI</span>' : '') + '</a></div>'; }); }
+    if (A.area === 'brain') { [['brain', 'brain.html', 'ATIC'], ['brainmap', 'atic-brain.html', 'Her brain']].filter(function (q) { return q[0] !== 'brainmap' || brainMapOK(p); }).forEach(function (q) { h += '<div class="part"><a class="p" href="' + q[1] + '"' + (q[0] === A.page ? ' aria-current="page"' : '') + '>' + q[2] + (q[0] === 'brain' ? ' <span class="tagx">AI</span>' : '') + '</a></div>'; }); }
     else if (A.area === 'inventory') { var cur3 = curSub(); h += '<a class="small" href="start.html?in=inv" style="display:block;margin:2px 0 8px 12px;opacity:.75;color:inherit;text-decoration:none">← Inventory</a>'; [['materials', 'materials.html#overview', 'Raw materials'], ['packaging', 'packaging.html', 'Packaging materials']].filter(function (q) { return q[0] === A.page; }).forEach(function (q) { var on = q[0] === A.page; h += '<div class="part"><a class="p" href="' + q[1] + '"' + (on ? ' aria-current="page"' : '') + '>' + q[2] + '</a>' + (on && A.subs.length ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur3 ? ' aria-current="page"' : '') + '>' + esc(s.label) + (s.badge ? ' <span class="badge" id="sb_' + s.id + '"' + (s.badgeHidden ? ' hidden' : '') + '>' + esc(s.badge) + '</span>' : '') + '</a>'; }).join('') + '</div>' : '') + '</div>'; }); }
     else if (A.area !== 'production') { var cur2 = curSub(); h += '<div class="part"><a class="p" aria-current="page" href="' + location.pathname.split('/').pop() + '">' + esc((AREAS.filter(function (a) { return a.key === A.area; })[0] || {}).label || '') + '</a>' + (A.subs.length ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur2 ? ' aria-current="page"' : '') + '>' + esc(s.label) + '</a>'; }).join('') + '</div>' : '') + '</div>'; }
     h += '</nav><div class="userchip"><b>' + esc(p.full_name || p.username) + '</b><span style="opacity:.75;font-size:12px">' + (p.is_owner ? 'Creator' : ROLE[p.role]) + '</span>' + (areasOf(p).length > 1 ? '<a class="switch" href="start.html">⇄ Switch area</a>' : '') + '<div style="display:flex;gap:6px;align-items:center"><button id="signOut" type="button" style="flex:1">Sign out</button>' + (allowed(p, 'admin') ? '<a href="admin.html" style="color:inherit;font-size:12px;opacity:.8;text-decoration:none;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 9px"' + (A.page === 'admin' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</div></div>';
@@ -159,7 +162,7 @@
     try { localStorage.setItem('aticProfileCache', JSON.stringify(pr.data)); } catch (e) {}
     A.canWrite = pr.data.role === 'admin' || pr.data.role === 'editor';
     try { var ra = await sb.from('app_docs').select('data').eq('name', 'reports_access').maybeSingle(); REP = (ra.data && ra.data.data && ra.data.data.ids) || []; localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {}
-    if (A.area === 'brain') { if (!brainOK(A.profile)) { location.replace('start.html'); return null; } drawRail(); return A; } /* ATIC (the AI): Hasan, Dr. Hiyam, Muhammad */
+    if (A.area === 'brain') { if (!brainOK(A.profile)) { location.replace('start.html'); return null; } if (A.page === 'brainmap' && !brainMapOK(A.profile)) { location.replace('brain.html'); return null; } drawRail(); return A; } /* ATIC: everyone; her brain page: Hasan, Mohamad, Dr. Hiyam, Yasser */
     if (A.area !== 'start' && areasOf(A.profile).indexOf(A.area) < 0) { location.replace(areaHome(A.profile)); return null; }
     if (A.area === 'start') return A;
     drawRail();

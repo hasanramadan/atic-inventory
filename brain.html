@@ -17,7 +17,7 @@
   4. ANSWERS - tables, lists, links to the pages, follow-up buttons, click a row to ask about it.
   5. LEARNING- every question kept (planner_docs "brain_memory"); 👍 / 👎 / Teach = lessons.
   6. VOICE   - only on a call. Typing = silent.
-  Versions: window.ATIC_AI in js/assistant.js.  Who: Hasan, Dr. Hiyam, Muhammad (ATIC.brainOK).
+  Versions: window.ATIC_AI in js/assistant.js.  Who: everyone signed in; her brain page: Hasan, Mohamad, Dr. Hiyam, Yasser (ATIC.brainMapOK).
 -->
 <style>
 :root{--cy:#0891b2;--cy-soft:#e0f5f9;--hud:#0f4c3a}
@@ -108,7 +108,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       <div class="trace"><div class="lab">Live trace</div><ol id="trace"><li><i>›</i><span>standing by</span></li></ol></div>
     </section>
     <section class="panel2 chat">
-      <div class="ch2"><div class="t"><b>ATIC</b><span id="ver2">v3.1</span></div><div class="bt"><a class="sb" href="atic-brain.html">🧠 Her brain</a><button class="sb" id="new">＋ New</button><button class="sb" id="set" title="Settings">⚙</button></div></div>
+      <div class="ch2"><div class="t"><b>ATIC</b><span id="ver2">v3.1</span></div><div class="bt"><a class="sb" href="atic-brain.html" id="mapBtn" hidden>🧠 Her brain</a><button class="sb" id="new">＋ New</button><button class="sb" id="set" title="Settings">⚙</button></div></div>
       <div class="scr" id="scr"><div class="log" id="log"></div></div>
       <div class="dock"><form id="f"><input id="q" placeholder="Ask ATIC anything about the factory…" autocomplete="off"><button class="send" title="Send">➤</button></form></div>
     </section>
@@ -120,8 +120,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br2"></script>
-<script src="js/assistant.js?v=br12"></script>
+<script src="js/shell.js?v=br3"></script>
+<script src="js/assistant.js?v=br13"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -163,6 +163,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 (async function () {
   var A = await ATIC.boot({ page: 'brain', area: 'brain' }); if (!A) return;
   var sb = A.sb, P = A.profile || {}, $ = function (s) { return document.getElementById(s); };
+  if (ATIC.brainMapOK && ATIC.brainMapOK(P)) $('mapBtn').hidden = false;
   var V = window.ATIC_AI || { version: '3.2' }; $('ver').textContent = 'v' + V.version; $('ver2').textContent = 'v' + V.version;
   function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

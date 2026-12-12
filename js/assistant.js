@@ -734,7 +734,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.2', date: '2026-12-12', changelog: [
+  window.ATIC_AI = { version: '3.3', date: '2026-12-12', changelog: [
+    ['3.3', '2026-12-12', 'ATIC open to everyone. Her brain page only for Hasan, Mohamad, Dr. Hiyam and Yasser. Arabic listening on calls.'],
     ['3.2', '2026-12-12', 'Smarter: knows packaging stock and shortages, one-day view (today / yesterday), a router that picks the right data for each question (trucks, packaging, lab, plan...).'],
     ['3.1', '2026-12-12', 'Jarvis look inside the website, long memory of the whole history (month by month), versions.'],
     ['3.0', '2026-12-12', 'Tools: she reads any data herself (production, plan, finished goods, loadings, lab, receipts, materials, sales). Tables, links, follow-ups, learning (👍 👎 Teach her), voice only on calls, ATIC Brain page.'],
