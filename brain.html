@@ -1,246 +1,229 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ATIC Assistant</title>
+<title>ATIC</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css?v=202611291800">
 <!--
-  ATIC ASSISTANT v3  (12 Dec 2026)
-  1. LOOK   - a cute 3D girl (VRM model, her own colours) on a light pastel stage, drawn with three.js.
-              She blinks, breathes, looks at you; her mouth moves when she speaks.
-  2. BRAIN  - cloud: Supabase function "atic-brain" -> Groq open-source models (GPT-OSS 120B, Llama, Qwen).
-              She has TOOLS: she can read any data with full history (production, plan, finished goods,
-              loadings, lab results, receipts, materials, sales) - js/assistant.js -> window.ATIC_TOOLS.
-  3. ANSWERS - written chat with tables, lists, links to the pages and follow-up buttons.
-  4. LEARNING - every question is kept (planner_docs coll "brain_memory"); 👍 / 👎 and "Teach her"
-              save lessons that she reads before every answer. Progress: atic-brain.html.
-  5. VOICE  - only on a call (📞). Typing = silent.
-  Who can use her: Hasan, Dr. Hiyam, Muhammad (ATIC.brainOK in js/shell.js).
+  ATIC  v3.1  (12 Dec 2026) - the factory's AI, inside the website (same left menu, same white look).
+  1. CORE    - a Jarvis-style core drawn on a canvas: rotating rings and ticks that react to her state
+               (thinking, reading data, listening, speaking) and to the voice level.
+  2. BRAIN   - cloud: Supabase function "atic-brain" -> Groq open-source models (GPT-OSS 120B, Llama, Qwen).
+               TOOLS (js/assistant.js -> window.ATIC_TOOLS): long memory of the whole history (get_history),
+               production, plan, finished goods, loadings, lab results, receipts, materials, sales.
+  3. TRACE   - every step she takes is shown live (which data she opened, how long it took).
+  4. ANSWERS - tables, lists, links to the pages, follow-up buttons, click a row to ask about it.
+  5. LEARNING- every question kept (planner_docs "brain_memory"); 👍 / 👎 / Teach = lessons.
+  6. VOICE   - only on a call. Typing = silent.
+  Versions: window.ATIC_AI in js/assistant.js.  Who: Hasan, Dr. Hiyam, Muhammad (ATIC.brainOK).
 -->
-<script type="importmap">{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
-  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3/lib/three-vrm.module.min.js"
-} }</script>
 <style>
-:root{--ac:#7c5cff;--ac2:#f472b6;--ink:#1f2340;--mut:#6b6f8e;--line:#e6e3f5;--card:#fff;--soft:#f4f1ff}
-*{box-sizing:border-box}html,body{margin:0;height:100%;color:var(--ink);font-family:'IBM Plex Sans','IBM Plex Sans Arabic',sans-serif;overflow:hidden;background:linear-gradient(135deg,#f6f3ff 0%,#eef6ff 55%,#fff5fa 100%)}
-.side{position:fixed;left:0;top:0;bottom:0;width:340px;background:radial-gradient(420px 420px at 50% 42%,#ffffff 0,#efeaff 55%,#e7f1ff 100%);border-right:1px solid var(--line);z-index:3}
-#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
-.who{position:absolute;left:0;right:0;bottom:18px;text-align:center;z-index:4}
-.who .nm{font:700 22px Sora,sans-serif;letter-spacing:.01em}
-.pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font:500 12px 'IBM Plex Mono';color:var(--mut)}
-.pill i{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px #d1fae5}
-.pill.think i{background:#f59e0b;box-shadow:0 0 0 3px #fef3c7;animation:bl 1s infinite}.pill.listen i{background:#38bdf8;box-shadow:0 0 0 3px #e0f2fe;animation:bl .8s infinite}.pill.speak i{background:var(--ac2);box-shadow:0 0 0 3px #fce7f3;animation:bl .5s infinite}
-@keyframes bl{50%{opacity:.35}}
-.sbtn{display:flex;gap:8px;justify-content:center;margin-top:12px}
-.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:9px 14px;font:600 13px 'IBM Plex Sans';cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
-.btn:hover{border-color:var(--ac);color:var(--ac)}
-.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}.btn.pri:hover{filter:brightness(1.08);color:#fff}
-.btn.call{background:linear-gradient(135deg,#34d399,#10b981);border-color:#10b981;color:#fff}.btn.call.on{background:linear-gradient(135deg,#fb7185,#e11d48);border-color:#e11d48}
-.top{position:fixed;top:0;left:340px;right:0;height:62px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;z-index:5;background:rgba(255,255,255,.7);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top a.back{color:var(--mut);text-decoration:none;font-size:13.5px}.top a.back:hover{color:var(--ac)}
-.top .r{display:flex;gap:8px}
-.main{position:fixed;left:340px;right:0;top:62px;bottom:92px;overflow:auto;z-index:4;padding:22px 28px}
-.log{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.m{max-width:86%;padding:12px 16px;border-radius:18px;font-size:15px;line-height:1.6;animation:in .3s ease}
-@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.m.u{align-self:flex-end;background:var(--ac);color:#fff;border-bottom-right-radius:6px}
-.m.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px;box-shadow:0 6px 24px rgba(124,92,255,.07)}
+:root{--cy:#0891b2;--cy-soft:#e0f5f9;--hud:#0f4c3a}
+main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
+.jv{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;height:100%;min-height:0}
+.panel2{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.panel2:before,.panel2:after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--cy);pointer-events:none;opacity:.75}
+.panel2:before{left:-1px;top:-1px;border-right:0;border-bottom:0;border-top-left-radius:16px}
+.panel2:after{right:-1px;bottom:-1px;border-left:0;border-top:0;border-bottom-right-radius:16px}
+.lab{font:600 10.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.hud{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:16px}
+.core{position:relative;aspect-ratio:1;width:100%;max-width:300px;margin:0 auto}
+#orb{width:100%;height:100%;display:block}
+.core .c{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.core .c b{font:700 28px var(--f-display);letter-spacing:.2em;color:var(--hud);padding-left:.2em}
+.rd{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.rd div{background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0}
+.rd b{display:block;font:600 13.5px var(--f-mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rd b.live{color:var(--cy)}
+.callb{margin-top:12px;width:100%;border:1px solid var(--hud);background:var(--hud);color:#fff;border-radius:12px;padding:11px;font:600 14px var(--f-body);cursor:pointer;display:flex;gap:8px;justify-content:center;align-items:center}
+.callb:hover{filter:brightness(1.12)}.callb.on{background:#b42318;border-color:#b42318}
+.trace{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px;flex:1;min-height:90px}
+.trace ol{list-style:none;margin:8px 0 0;padding:0;font:500 12px var(--f-mono);color:var(--muted)}
+.trace li{display:flex;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line);animation:tin .25s ease}
+.trace li i{font-style:normal;color:var(--cy);flex:none}.trace li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trace li small{color:var(--faint)}
+.trace li.ok i{color:var(--green)}
+@keyframes tin{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.chat{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ch2{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.ch2 .t{display:flex;align-items:baseline;gap:10px}.ch2 .t b{font:700 18px var(--f-display);letter-spacing:.12em}.ch2 .t span{font:500 11.5px var(--f-mono);color:var(--cy)}
+.ch2 .bt{display:flex;gap:6px}
+.sb{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 11px;font:600 12.5px var(--f-body);cursor:pointer;text-decoration:none}.sb:hover{border-color:var(--cy);color:var(--cy)}
+.scr{flex:1;overflow:auto;padding:18px 22px;background-image:radial-gradient(rgba(8,145,178,.13) 1px,transparent 1px);background-size:22px 22px}
+.log{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.m{max-width:88%;padding:12px 16px;border-radius:14px;font-size:15px;line-height:1.6;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.m.u{align-self:flex-end;background:var(--hud);color:#fff;border-bottom-right-radius:4px}
+.m.a{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--cy);border-bottom-left-radius:4px;box-shadow:var(--shadow)}
+.m.a[dir=rtl]{border-left:1px solid var(--line);border-right:3px solid var(--cy)}
 .m[dir=rtl]{text-align:right}
 .m.a p{margin:0 0 8px}.m.a p:last-child{margin:0}
 .m.a ul,.m.a ol{margin:4px 0 8px;padding-inline-start:20px}.m.a li{margin:2px 0}
-.m.a b,.m.a strong{color:#4c1d95}
-.m.a h4{margin:10px 0 6px;font:600 14px Sora}
-.m.a a{color:var(--ac);font-weight:600;text-decoration:none;border-bottom:1px dashed #c4b5fd}.m.a a:hover{border-bottom-style:solid}
-.tw{overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:12px}
+.m.a b{color:var(--hud)}
+.m.a h4{margin:10px 0 6px;font:600 14px var(--f-display)}
+.m.a a{color:var(--cy);font-weight:600;text-decoration:none;border-bottom:1px dashed var(--cy)}
+.tw{overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:10px}
 .m.a table{border-collapse:collapse;width:100%;font-size:13.5px}
-.m.a th{background:var(--soft);font-weight:600;text-align:start;padding:7px 10px;white-space:nowrap}
-.m.a td{padding:6px 10px;border-top:1px solid var(--line)}
-.m.a tr.ck{cursor:pointer}.m.a tr.ck:hover td{background:#faf8ff}
-.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:#c4b5fd;animation:dt 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
-@keyframes dt{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-4px);opacity:1}}
-.step{font:500 12.5px 'IBM Plex Mono';color:var(--mut);margin-top:6px}
+.m.a th{background:var(--surface-2);font:600 11.5px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:start;padding:7px 10px;white-space:nowrap}
+.m.a td{padding:6px 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.m.a tr.ck{cursor:pointer}.m.a tr.ck:hover td{background:var(--cy-soft)}
+.scan{display:flex;align-items:center;gap:10px;font:500 12.5px var(--f-mono);color:var(--muted)}
+.scan i{width:90px;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:sc 1s linear infinite;background-color:var(--cy-soft)}
+@keyframes sc{from{background-position:-50% 0}to{background-position:150% 0}}
 .used{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.used a{font:500 11.5px 'IBM Plex Mono';background:var(--soft);color:#5b45c9;border:0;border-radius:999px;padding:4px 10px;text-decoration:none}.used a:hover{background:#e9e3ff}
-.chips{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start;max-width:86%}
-.chip{border:1px solid #d9d2ff;background:#fff;color:#5b45c9;border-radius:999px;padding:7px 13px;font:500 13px 'IBM Plex Sans','IBM Plex Sans Arabic';cursor:pointer}.chip:hover{background:var(--ac);color:#fff;border-color:var(--ac)}
+.used a{font:500 11px var(--f-mono)!important;background:var(--cy-soft);color:#0e7490!important;border:0!important;border-radius:6px;padding:3px 8px;text-decoration:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start;max-width:88%}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 12px;font:500 13px var(--f-body),'IBM Plex Sans Arabic';cursor:pointer}.chip:before{content:"› ";color:var(--cy);font-weight:700}.chip:hover{border-color:var(--cy);color:var(--cy)}
 .fb{display:flex;gap:4px;margin-top:8px;align-items:center}
-.fb button{border:0;background:transparent;cursor:pointer;font-size:14px;padding:3px 7px;border-radius:8px;color:var(--mut)}.fb button:hover{background:var(--soft)}.fb button.on{background:#ede9fe;color:var(--ac)}
-.fb small{color:var(--mut);font-size:11.5px;margin-inline-start:6px}
-.teach{display:flex;gap:6px;margin-top:8px}.teach input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:14px 'IBM Plex Sans','IBM Plex Sans Arabic'}
-.dock{position:fixed;left:340px;right:0;bottom:0;height:92px;display:flex;align-items:center;justify-content:center;z-index:6;padding:0 24px;background:linear-gradient(0deg,rgba(255,255,255,.95),rgba(255,255,255,.6))}
-.dock form{display:flex;gap:10px;width:min(860px,100%)}
-.dock input{flex:1;background:#fff;border:1px solid var(--line);border-radius:16px;color:var(--ink);padding:15px 18px;font:15px 'IBM Plex Sans','IBM Plex Sans Arabic';outline:none;box-shadow:0 6px 24px rgba(124,92,255,.08)}.dock input:focus{border-color:var(--ac)}
-.dock .send{width:54px;border-radius:16px;border:0;background:var(--ac);color:#fff;font-size:20px;cursor:pointer}
-.oncall{position:fixed;left:340px;right:0;top:62px;z-index:7;display:none;justify-content:center;padding:10px}
-.oncall div{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:999px;padding:8px 16px;font:600 13px 'IBM Plex Sans';display:flex;gap:10px;align-items:center}
-body.call .oncall{display:flex}
-.drw{position:fixed;top:0;right:0;bottom:0;width:min(420px,96vw);background:#fff;border-left:1px solid var(--line);z-index:30;padding:20px;overflow:auto;transform:translateX(100%);transition:transform .25s;box-shadow:-20px 0 60px rgba(31,35,64,.08)}
-.drw.open{transform:none}.drw h3{font:600 17px Sora;margin:4px 0 14px}.drw h4{font:600 12px 'IBM Plex Mono';letter-spacing:.12em;text-transform:uppercase;color:var(--ac);margin:22px 0 8px}
-.drw label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}.drw input,.drw select{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:9px 10px;font:14px 'IBM Plex Sans','IBM Plex Sans Arabic'}
-.drw .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.drw .pp{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.drw .pp b{font-size:14px}
-.drw .hint{font-size:12px;color:var(--mut);line-height:1.5}.drw .x{float:right}
-.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:12px;font-weight:600;z-index:40}
-@media (max-width:900px){.side{width:100%;bottom:auto;height:34vh;border-right:0;border-bottom:1px solid var(--line)}.who{bottom:6px}.who .nm{font-size:17px}.sbtn{display:none}.top{left:0;top:34vh;height:50px}.main{left:0;top:calc(34vh + 50px)}.dock{left:0}.oncall{left:0;top:calc(34vh + 50px)}}
+.fb button{border:0;background:transparent;cursor:pointer;font-size:13.5px;padding:3px 7px;border-radius:7px;color:var(--muted)}.fb button:hover{background:var(--surface-2)}.fb button.on{background:var(--cy-soft);color:var(--cy)}
+.fb small{color:var(--muted);font:500 11px var(--f-mono);margin-inline-start:6px}
+.teach{display:flex;gap:6px;margin-top:8px}.teach input{flex:1;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:14px var(--f-body),'IBM Plex Sans Arabic'}
+.dock{padding:12px 18px;border-top:1px solid var(--line)}
+.dock form{display:flex;gap:8px;max-width:900px;margin:0 auto}
+.dock input{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:13px 16px;font:15px var(--f-body),'IBM Plex Sans Arabic';outline:none}.dock input:focus{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy-soft)}
+.dock .send{width:50px;border-radius:12px;border:0;background:var(--cy);color:#fff;font-size:18px;cursor:pointer}
+.drw{position:fixed;top:0;right:0;bottom:0;width:min(420px,96vw);background:var(--surface);border-left:1px solid var(--line);z-index:30;padding:20px;overflow:auto;transform:translateX(100%);transition:transform .25s;box-shadow:-20px 0 60px rgba(16,38,31,.1)}
+.drw.open{transform:none}.drw h3{font:600 17px var(--f-display);margin:4px 0 14px}.drw h4{margin:22px 0 8px}
+.drw label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}.drw input,.drw select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:14px var(--f-body),'IBM Plex Sans Arabic';background:var(--surface);color:var(--ink)}
+.drw .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.drw .pp{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.drw .hint{font-size:12px;color:var(--muted);line-height:1.5}.drw .x{float:right}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-weight:600;z-index:40}
+@media (max-width:1000px){main{height:auto;overflow:visible}.jv{grid-template-columns:1fr;height:auto}.core{max-width:200px}.trace{display:none}.chat{height:75vh}}
 </style></head>
 <body>
-<div class="side"><canvas id="gl"></canvas>
-  <div class="who"><div class="nm" id="nm">ATIC</div><div class="pill" id="pill"><i></i><span id="st">Online</span></div>
-    <div class="sbtn"><button class="btn call" id="call">📞 Call her</button><a class="btn" href="atic-brain.html">🧠 Her brain</a></div></div></div>
-<div class="top"><a class="back" href="start.html">← Website</a><div class="r"><button class="btn" id="new" title="New chat">＋ New chat</button><button class="btn" id="set" title="Settings">⚙</button></div></div>
-<div class="oncall"><div>● On a call: just talk, she answers out loud <button class="btn call on" id="hang">Hang up</button></div></div>
-<div class="main" id="main"><div class="log" id="log"></div></div>
-<div class="dock"><form id="f"><input id="q" placeholder="Ask anything about the factory…" autocomplete="off"><button class="send" title="Send">➤</button></form></div>
+<div class="app"><aside class="rail" id="rail"></aside>
+<main id="main">
+  <div class="jv">
+    <section class="panel2 hud">
+      <div class="core"><canvas id="orb"></canvas><div class="c"><b>ATIC</b></div></div>
+      <div class="rd">
+        <div><div class="lab">Status</div><b class="live" id="st">online</b></div>
+        <div><div class="lab">Version</div><b id="ver">v3.1</b></div>
+        <div><div class="lab">Model</div><b id="rModel">GPT-OSS 120B</b></div>
+        <div><div class="lab">Last answer</div><b id="rMs">–</b></div>
+        <div><div class="lab">Memory since</div><b id="rSince">–</b></div>
+        <div><div class="lab">Learned</div><b id="rLes">0</b></div>
+      </div>
+      <button class="callb" id="call">📞 Call ATIC</button>
+      <div class="trace"><div class="lab">Live trace</div><ol id="trace"><li><i>›</i><span>standing by</span></li></ol></div>
+    </section>
+    <section class="panel2 chat">
+      <div class="ch2"><div class="t"><b>ATIC</b><span id="ver2">v3.1</span></div><div class="bt"><a class="sb" href="atic-brain.html">🧠 Her brain</a><button class="sb" id="new">＋ New</button><button class="sb" id="set" title="Settings">⚙</button></div></div>
+      <div class="scr" id="scr"><div class="log" id="log"></div></div>
+      <div class="dock"><form id="f"><input id="q" placeholder="Ask ATIC anything about the factory…" autocomplete="off"><button class="send" title="Send">➤</button></form></div>
+    </section>
+  </div>
+</main></div>
 <aside class="drw" id="drw"></aside>
 <div class="toast" id="toast" hidden></div>
 
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br1"></script>
-<script src="js/assistant.js?v=br9"></script>
+<script src="js/shell.js?v=br2"></script>
+<script src="js/assistant.js?v=br10"></script>
 
-<!-- ======================= 1. HER LOOK: a cute 3D girl on a light stage ======================= -->
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-
-/* the 3D model: a free sample girl (VRM format) in her own colours. Later we can swap in our own one made in VRoid Studio. */
-const MODEL = 'https://cdn.jsdelivr.net/gh/pixiv/three-vrm@dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm';
-const COLORS = { idle: 0xa78bfa, listen: 0x38bdf8, think: 0xf59e0b, speak: 0xf472b6 };
-const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
-const clock = new THREE.Clock();
-scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.6, 2, 2.5); scene.add(sun);
-
-/* a soft round stage under her feet with a ring that changes colour (thinking = amber, speaking = pink) */
-const base = new THREE.Group(); scene.add(base);
-const disc = new THREE.Mesh(new THREE.CircleGeometry(0.5, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); disc.rotation.x = -Math.PI / 2; base.add(disc);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.008, 8, 160), new THREE.MeshBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.8 })); ring.rotation.x = Math.PI / 2; base.add(ring);
-/* little floating sparkles */
-const N = 160, pp = new Float32Array(N * 3), ps = new Float32Array(N); for (let i = 0; i < N; i++) ps[i] = Math.random();
-const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.03, map: dot, transparent: true, depthWrite: false, color: COLORS.idle, opacity: 0.7 })); scene.add(pts);
-
-let vrm = null, head = new THREE.Vector3(0, 1.35, 0), mode = 'idle', level = 0, target = 0, blinkT = 2, blink = 0, wave = 0;
-window.HOLO = { set(m) { mode = m; }, level(v) { target = v; }, wave() { wave = 1; } };
-
-new GLTFLoader().register(p => new VRMLoaderPlugin(p)).load(MODEL, (gltf) => {
-  vrm = gltf.userData.vrm; VRMUtils.removeUnnecessaryVertices(gltf.scene); VRMUtils.combineSkeletons(gltf.scene); VRMUtils.rotateVRM0(vrm);
-  vrm.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-  scene.add(vrm.scene);
-  vrm.scene.updateMatrixWorld(true); vrm.humanoid.getNormalizedBoneNode('head').getWorldPosition(head);
-  const B = n => vrm.humanoid.getNormalizedBoneNode(n);
-  B('leftUpperArm').rotation.z = -1.2; B('rightUpperArm').rotation.z = 1.2; B('leftLowerArm').rotation.z = -0.12; B('rightLowerArm').rotation.z = 0.12;
-  if (vrm.lookAt) vrm.lookAt.target = cam;
-  resize(); window.HOLO.ready = true; wave = 1;
-}, undefined, (e) => console.warn('model', e));
-
-function resize() {
-  const w = canvas.clientWidth || 340, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
-  const tall = h / w > 1.3;
-  cam.position.set(0, head.y - (tall ? 0.25 : 0.05), tall ? 3.3 : 1.6); cam.lookAt(0, head.y - (tall ? 0.42 : 0.12), 0); cam.updateProjectionMatrix();
-}
-addEventListener('resize', resize); resize();
-
-(function loop() {
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  if (mode === 'think') target = 0.3 + 0.15 * Math.sin(t * 6);
-  if (mode === 'idle') target = 0.05;
-  level += (target - level) * 0.25;
-  const col = new THREE.Color(COLORS[mode] || COLORS.idle);
-  ring.material.color.lerp(col, 0.08); pts.material.color.lerp(col, 0.05); ring.scale.setScalar(1 + level * 0.06 + Math.sin(t * 2) * 0.01);
-  for (let i = 0; i < N; i++) { const s = ps[i], a = s * 40 + t * (0.15 + s * 0.2), r = 0.45 + s * 0.35, y = ((s * 7.3 + t * 0.08 * (0.5 + s)) % 1.8); pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = y; pp[i * 3 + 2] = Math.sin(a) * r - 0.2; }
-  pg.attributes.position.needsUpdate = true;
-  if (vrm) {
-    const em = vrm.expressionManager, B = n => vrm.humanoid.getNormalizedBoneNode(n);
-    const mouth = mode === 'speak' ? Math.min(1, level * 1.1) : 0;
-    em.setValue('aa', mouth * 0.8); em.setValue('oh', mouth * 0.25 * (0.5 + 0.5 * Math.sin(t * 9)));
-    blinkT -= dt; if (blinkT < 0) { blink = 1; blinkT = 2 + Math.random() * 3.5; } blink = Math.max(0, blink - dt * 7); em.setValue('blink', blink > 0.5 ? 1 - (blink - 0.5) * 2 : blink * 2);
-    em.setValue('happy', mode === 'speak' ? 0.45 : mode === 'think' ? 0.1 : 0.3); /* she smiles */
-    B('chest').rotation.x = Math.sin(t * 1.6) * 0.02; B('spine').rotation.x = mode === 'listen' ? 0.06 : 0;
-    B('neck').rotation.y = Math.sin(t * 0.5) * 0.06; B('neck').rotation.x = mode === 'think' ? -0.08 : Math.sin(t * 0.7) * 0.02;
-    B('head').rotation.z = mode === 'think' ? 0.1 : Math.sin(t * 0.4) * 0.04;
-    /* hello wave with the right hand */
-    if (wave > 0) { wave = Math.max(0, wave - dt * 0.45); const k = Math.sin(Math.min(1, (1 - wave) * 3) * Math.PI / 2) * (wave > 0.15 ? 1 : wave / 0.15); B('rightUpperArm').rotation.z = 1.2 - k * 2.3; B('rightLowerArm').rotation.z = 0.12 - k * 0.5 * (1 + Math.sin(t * 9) * 0.6); }
-    vrm.scene.position.y = Math.sin(t * 1.1) * 0.006;
-    vrm.update(dt);
-  }
-  renderer.render(scene, cam); requestAnimationFrame(loop);
+<!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
+<script>
+(function () {
+  var cv = document.getElementById('orb'), g = cv.getContext('2d'), mode = 'idle', level = 0, target = 0, flash = 0;
+  var COL = { idle: [8, 145, 178], think: [217, 119, 6], tool: [124, 58, 237], listen: [14, 165, 233], speak: [15, 118, 110] };
+  var cur = COL.idle.slice();
+  window.HOLO = { set: function (m) { mode = m; if (m === 'tool') flash = 1; }, level: function (v) { target = v; } };
+  function size() { var r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.max(10, r.width * d); cv.height = Math.max(10, r.height * d); }
+  addEventListener('resize', size); size();
+  var t0 = performance.now();
+  function rgba(a) { return 'rgba(' + cur.map(Math.round).join(',') + ',' + a + ')'; }
+  function arc(r, a0, a1, w, a) { g.beginPath(); g.arc(0, 0, r, a0, a1); g.lineWidth = w; g.strokeStyle = rgba(a); g.stroke(); }
+  (function loop() {
+    var t = (performance.now() - t0) / 1000, W = cv.width, R = W / 2;
+    if (W < 20) size();
+    if (mode === 'think' || mode === 'tool') target = 0.35 + 0.2 * Math.sin(t * 7);
+    if (mode === 'idle') target = 0.06;
+    level += (target - level) * 0.18; flash *= 0.94;
+    var want = COL[mode] || COL.idle; for (var i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * 0.08;
+    var sp = mode === 'idle' ? 1 : 2.6;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.translate(R, R);
+    var gr = g.createRadialGradient(0, 0, R * 0.05, 0, 0, R * 0.62); gr.addColorStop(0, rgba(0.16 + level * 0.3)); gr.addColorStop(1, rgba(0)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * 0.62, 0, 7); g.fill();
+    g.save(); g.rotate(t * 0.05 * sp); for (var k = 0; k < 120; k++) { var a = k / 120 * Math.PI * 2, L = k % 10 === 0 ? 0.06 : 0.025; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.94, Math.sin(a) * R * 0.94); g.lineTo(Math.cos(a) * R * (0.94 - L), Math.sin(a) * R * (0.94 - L)); g.lineWidth = k % 10 === 0 ? 2 : 1; g.strokeStyle = rgba(k % 10 === 0 ? 0.6 : 0.28); g.stroke(); } g.restore();
+    g.save(); g.rotate(-t * 0.35 * sp); for (var s = 0; s < 6; s++) arc(R * 0.8, s * Math.PI / 3, s * Math.PI / 3 + 0.75, R * 0.022, 0.55); g.restore();
+    g.save(); g.rotate(t * 0.6 * sp); arc(R * 0.7, 0, 1.6, R * 0.012, 0.8); arc(R * 0.7, 2.2, 3.1, R * 0.012, 0.5); arc(R * 0.7, 3.8, 5.6, R * 0.012, 0.7); g.restore();
+    g.save(); g.rotate(-t * 1.1 * sp); for (var s2 = 0; s2 < 24; s2++) arc(R * 0.6, s2 * Math.PI / 12, s2 * Math.PI / 12 + 0.16, R * 0.04, 0.12 + (s2 % 3 === 0 ? 0.3 : 0)); g.restore();
+    g.beginPath(); for (var j = 0; j <= 180; j++) { var b = j / 180 * Math.PI * 2, n = Math.sin(b * 6 + t * 5) * 0.5 + Math.sin(b * 11 - t * 7) * 0.5, rr = R * (0.47 + level * 0.07 * n); j ? g.lineTo(Math.cos(b) * rr, Math.sin(b) * rr) : g.moveTo(Math.cos(b) * rr, Math.sin(b) * rr); } g.closePath(); g.lineWidth = 1.5; g.strokeStyle = rgba(0.7); g.stroke();
+    arc(R * 0.4, 0, 7, 1, 0.35);
+    if (flash > 0.02) arc(R * (0.5 + (1 - flash) * 0.45), 0, 7, 2, flash * 0.8);
+    g.save(); g.rotate(t * 1.4 * sp); var sw = g.createLinearGradient(0, 0, R * 0.9, 0); sw.addColorStop(0, rgba(0)); sw.addColorStop(1, rgba(0.3)); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.9, -0.25, 0); g.closePath(); g.fillStyle = sw; g.globalAlpha = mode === 'idle' ? 0.35 : 0.8; g.fill(); g.restore(); g.globalAlpha = 1;
+    requestAnimationFrame(loop);
+  })();
 })();
 </script>
 
-<!-- ======================= 2-5. HER BRAIN, ANSWERS, LEARNING, VOICE ======================= -->
+<!-- ======================= 2-6. BRAIN, TRACE, ANSWERS, LEARNING, VOICE ======================= -->
 <script>
 (async function () {
-  var A = await ATIC.boot({ page: 'brain', area: 'start' }); if (!A) return;
+  var A = await ATIC.boot({ page: 'brain', area: 'brain' }); if (!A) return;
   var sb = A.sb, P = A.profile || {}, $ = function (s) { return document.getElementById(s); };
-  if (!(ATIC.brainOK && ATIC.brainOK(P))) { location.replace('start.html'); return; } /* Hasan, Dr. Hiyam, Muhammad */
+  var V = window.ATIC_AI || { version: '3.1' }; $('ver').textContent = 'v' + V.version; $('ver2').textContent = 'v' + V.version;
   function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var holo = function () { return window.HOLO || { set: function () {}, level: function () {}, wave: function () {} }; };
-  function state(m, txt) { holo().set(m); $('pill').className = 'pill ' + (m === 'idle' ? '' : m); $('st').textContent = txt || (m === 'think' ? 'Thinking' : m === 'listen' ? 'Listening' : m === 'speak' ? 'Speaking' : (CALL ? 'On call' : 'Online')); }
   var isAr = function (t) { return /[؀-ۿ]/.test(t || ''); };
+  var CALL = false, Q = [], talking = false, tick = 0, busy = false;
+  function state(m, txt) { window.HOLO.set(m); $('st').textContent = txt || ({ think: 'thinking', tool: 'reading data', listen: 'listening', speak: 'speaking' }[m] || (CALL ? 'on call' : 'online')); }
+  function trace(t, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = '<i>' + (cls === 'ok' ? '✓' : '›') + '</i><span>' + esc(t) + '</span><small>' + new Date().toTimeString().slice(0, 8) + '</small>'; var ol = $('trace'); ol.prepend(li); while (ol.children.length > 14) ol.lastChild.remove(); return li; }
 
-  /* ---- who she is talking to: cards in app_docs 'brain_people'; how she greets the three people by default ---- */
+  /* who ATIC talks to */
   var DEF = { 'c84f3a90-fbcc-45da-818b-4ab2dc8e25bc': { name_en: 'Hasan', name_ar: 'حسن', gender: 'm' }, '9dda02b5-973a-4111-b118-9bce11c9e9a4': { title_en: 'Dr.', title_ar: 'دكتورة', name_en: 'Hiyam', name_ar: 'هيام', gender: 'f' }, 'aac52f75-8a65-4edf-bf8c-b2db5539beba': { name_en: 'Muhammad', name_ar: 'محمد', gender: 'm' } };
-  var CFG = { name: 'ATIC', people: {} };
+  var CFG = { people: {} };
   try { var r = await sb.from('app_docs').select('data').eq('name', 'brain_people').maybeSingle(); if (r.data && r.data.data) CFG = Object.assign(CFG, r.data.data); } catch (e) {}
   CFG.people = CFG.people || {};
   function me() { var c = Object.assign({}, DEF[P.id] || {}, CFG.people[P.id] || {}); var first = String(P.full_name || P.username || '').split(' ')[0]; return { name_en: c.name_en || first, name_ar: c.name_ar || c.name_en || first, title_en: c.title_en || '', title_ar: c.title_ar || '', g: c.gender || '' }; }
-  function setName() { $('nm').textContent = CFG.name || 'ATIC'; document.title = (CFG.name || 'ATIC') + ' · ATIC assistant'; }
-  setName();
   function hello(ar) { var m = me(); return ar ? 'أهلا ' + (m.title_ar ? m.title_ar + ' ' : '') + m.name_ar : 'Hello ' + (m.title_en ? m.title_en + ' ' : '') + m.name_en; }
 
-  /* ---- 4. LEARNING: everything she is asked, the feedback and the lessons (planner_docs coll 'brain_memory') ---- */
+  /* learning memory */
   var MEM = [];
   try { MEM = (await A.planner.list('brain_memory')).map(function (r) { return Object.assign({ id: r.id }, r.data); }); } catch (e) { console.warn('memory', e); }
   function lessons() { return MEM.filter(function (x) { return x.kind === 'lesson'; }).sort(function (a, b) { return (b.t || '').localeCompare(a.t || ''); }).slice(0, 30); }
-  async function remember(id, data) { data.who = P.id; data.name = me().name_en; var i = MEM.findIndex(function (x) { return x.id === id; }); if (i >= 0) MEM[i] = Object.assign(MEM[i], data); else MEM.push(Object.assign({ id: id }, data)); try { var cur = MEM.find(function (x) { return x.id === id; }), d = Object.assign({}, cur); delete d.id; await A.planner.set('brain_memory', id, d); } catch (e) { console.warn('remember', e); } }
+  function readouts() { $('rLes').textContent = lessons().length + ' lessons · ' + MEM.filter(function (x) { return x.kind === 'q'; }).length + ' q'; }
+  readouts();
+  async function remember(id, data) { data.who = P.id; data.name = me().name_en; var i = MEM.findIndex(function (x) { return x.id === id; }); if (i >= 0) MEM[i] = Object.assign(MEM[i], data); else MEM.push(Object.assign({ id: id }, data)); readouts(); try { var d = Object.assign({}, MEM.find(function (x) { return x.id === id; })); delete d.id; await A.planner.set('brain_memory', id, d); } catch (e) { console.warn('remember', e); } }
+  /* long memory: how far back the data goes */
+  (async function () { try { trace('loading long memory (whole history)…'); await window.ATIC_TOOLS.run('get_history', {}); var f = window.ATIC_HISTORY_FIRST || {}, d = Object.keys(f).map(function (k) { return f[k]; }).sort()[0]; $('rSince').textContent = d || '–'; trace('long memory ready · since ' + (d || '?'), 'ok'); } catch (e) { trace('long memory not loaded'); } })();
 
-  /* ---- 5. VOICE: only on a call ---- */
-  var CALL = false, Q = [], talking = false, tick = 0, busy = false;
+  /* voice only on a call */
   var FEM = /female|ava|emma|michelle|jenny|aria|sonia|libby|maisie|natasha|clara|zira|samantha|victoria|karen|moira|tessa|susan|hazel|hoda|laila|layla|salma|zariyah|amira|hala|noura|mariam|fatima|sara/i;
   function voiceFor(l) { var vs = speechSynthesis.getVoices(), want = l === 'ar' ? /^ar/i : /^en/i, saved = null; try { saved = localStorage.getItem('brainVoice_' + l); } catch (e) {} var nat = function (x) { return /natural|online|neural/i.test(x.name); };
     return vs.find(function (x) { return x.name === saved; }) || vs.find(function (x) { return want.test(x.lang) && nat(x) && FEM.test(x.name); }) || vs.find(function (x) { return want.test(x.lang) && nat(x); }) || vs.find(function (x) { return want.test(x.lang) && FEM.test(x.name); }) || vs.find(function (x) { return want.test(x.lang); }) || null; }
   function clean(t) { return String(t || '').replace(/<[^>]+>/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|#+ |\|/g, ' ').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✦•◉⌂·→←]/gu, ' ').replace(/\s+/g, ' ').trim(); }
   function say(sentence) { if (!CALL) return; var t = clean(sentence); if (!t) return; Q.push(t); if (!talking) next(); }
   function next() {
-    var t = Q.shift(); if (!t) { talking = false; clearInterval(tick); holo().level(0); if (!busy) { state('idle'); if (CALL) setTimeout(listen, 350); } return; }
+    var t = Q.shift(); if (!t) { talking = false; clearInterval(tick); window.HOLO.level(0); if (!busy) { state('idle'); if (CALL) setTimeout(listen, 350); } return; }
     talking = true; var u = new SpeechSynthesisUtterance(t), ar = isAr(t), v = voiceFor(ar ? 'ar' : 'en');
     u.lang = ar ? 'ar-SA' : 'en-GB'; if (v) { u.voice = v; u.lang = v.lang; } u.rate = ar ? 0.95 : 1.0;
-    u.onstart = function () { state('speak'); clearInterval(tick); tick = setInterval(function () { holo().level(0.3 + Math.random() * 0.6); }, 85); };
+    u.onstart = function () { state('speak'); clearInterval(tick); tick = setInterval(function () { window.HOLO.level(0.3 + Math.random() * 0.6); }, 85); };
     u.onend = u.onerror = function () { next(); };
     speechSynthesis.speak(u);
   }
   function stopTalking() { Q.length = 0; try { speechSynthesis.cancel(); } catch (e) {} talking = false; clearInterval(tick); }
 
-  /* ---- 2. what she knows before every answer ---- */
+  /* what ATIC knows before every answer */
   var PAGES = '[Today](today.html), [Factory plan](materials.html?p=plan#forecast), [Raw materials](materials.html#overview), [Line Planner](line.html), [Finished goods & loadings](finished.html), [Lab](lab.html), [Packaging](packaging.html), [Reports](reports.html)';
   async function systemPrompt(spoken) {
     var m = me(), data = '';
     try { data = await window.ATIC_ASK_CONTEXT(); } catch (e) { data = '(the summary could not be read just now: use the tools)'; }
-    var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons();
-    return 'You are ' + (CFG.name || 'ATIC') + ', the AI assistant of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). You live inside the factory\'s website.\n' +
-      'You are a young woman: warm, cheerful, smart and precise. In Arabic speak about yourself in the feminine (أنا جاهزة، شفتلك). You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
-      'TOOLS: you can read ALL the factory data with full history using your tools: production actuals (Line Planner), the factory plan, finished goods stock, loadings / delivery notes, lab results (each test with its values and pass/fail), raw-material receipts, one material in detail, and sales. ALWAYS use a tool when the question needs details, past dates, lists or numbers that are not in the SUMMARY. Dates are YYYY-MM-DD. You may call several tools. Never say you cannot access data before trying the tools.\n' +
+    var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons(), f = window.ATIC_HISTORY_FIRST || {};
+    return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise, a little warm.\n' +
+      'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
+      'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
+      'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the SUMMARY. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question (Arabic -> friendly Levantine/Gulf Arabic, English -> simple English). Product names in Arabic: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: batch = one tank prepared; ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
       (spoken ? 'FORMAT: your answer is SPOKEN on a call: 1-3 short natural sentences, no tables, no markdown, no lists, no links.\n'
-              : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then, only if it helps, a small markdown table (max 8 rows) or a short list. When it helps, link the page with a markdown link: ' + PAGES + '. Keep it short and clear, no long paragraphs.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
+              : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then, only if it helps, a small markdown table (max 10 rows) or a short list. When it helps, link the page with a markdown link: ' + PAGES + '. Keep it short and clear.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
       (L.length ? 'LESSONS people taught you (always follow them):\n' + L.map(function (x) { return '- ' + x.text; }).join('\n') + '\n' : '') +
       '\nSUMMARY (live from the website):\n' + data;
   }
 
-  /* ---- 3. ANSWERS: a small markdown reader (tables, lists, bold, links) ---- */
+  /* answers: a small markdown reader */
   function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) { var ok = /^(https:\/\/|[a-z-]+\.html)/i.test(u.replace(/&amp;/g, '&')); return ok ? '<a href="' + u + '"' + (/^https/.test(u) ? ' target="_blank" rel="noopener"' : '') + '>' + t + '</a>' : t; }); }
   function md(src) {
     var L = String(src || '').replace(/\r/g, '').split('\n'), h = '', i = 0;
@@ -248,7 +231,7 @@ addEventListener('resize', resize); resize();
       var l = L[i].trim();
       if (!l) { i++; continue; }
       if (/^\|/.test(l)) { var rows = []; while (i < L.length && /^\|/.test(L[i].trim())) { var c = L[i].trim().replace(/^\||\|$/g, '').split('|').map(function (x) { return x.trim(); }); if (!c.every(function (x) { return /^:?-{2,}:?$/.test(x); })) rows.push(c); i++; }
-        if (rows.length) h += '<div class="tw"><table><tr>' + rows[0].map(function (x) { return '<th>' + inline(x) + '</th>'; }).join('') + '</tr>' + rows.slice(1).map(function (r) { return '<tr class="ck" title="Ask about this row">' + r.map(function (x) { return '<td>' + inline(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; continue; }
+        if (rows.length) h += '<div class="tw"><table><tr>' + rows[0].map(function (x) { return '<th>' + inline(x) + '</th>'; }).join('') + '</tr>' + rows.slice(1).map(function (r) { return '<tr class="ck" title="Ask about this row">' + r.map(function (x) { return '<td dir="auto">' + inline(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; continue; }
       if (/^([-*•]|\d+[.)])\s+/.test(l)) { var ol = /^\d/.test(l), it = []; while (i < L.length && /^([-*•]|\d+[.)])\s+/.test(L[i].trim())) { it.push(L[i].trim().replace(/^([-*•]|\d+[.)])\s+/, '')); i++; } h += (ol ? '<ol>' : '<ul>') + it.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + (ol ? '</ol>' : '</ul>'); continue; }
       if (/^#{1,6}\s/.test(l)) { h += '<h4>' + inline(l.replace(/^#+\s*/, '')) + '</h4>'; i++; continue; }
       var para = [l]; i++; while (i < L.length && L[i].trim() && !/^(\||[-*•]\s|\d+[.)]\s|#)/.test(L[i].trim())) { para.push(L[i].trim()); i++; }
@@ -257,24 +240,25 @@ addEventListener('resize', resize); resize();
     return h;
   }
 
-  /* ---- the chat ---- */
+  /* the chat */
   var HIST = [];
-  var TOOLNAME = { get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
-  function scroll() { $('main').scrollTop = 1e9; }
-  function addUser(t) { var el = document.createElement('div'); el.className = 'm u'; el.textContent = t; if (isAr(t)) el.dir = 'rtl'; $('log').appendChild(el); scroll(); }
+  var TOOLNAME = { get_history: ['Long memory', 'atic-brain.html'], get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
+  function scroll() { $('scr').scrollTop = 1e9; }
+  function addUser(t) { var el = document.createElement('div'); el.className = 'm u'; el.textContent = t; el.dir = isAr(t) ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); }
   function addHer(html, ar) { var el = document.createElement('div'); el.className = 'm a'; el.innerHTML = html; el.dir = ar ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); return el; }
-  function chips(list) { if (!list || !list.length) return; var c = document.createElement('div'); c.className = 'chips'; list.forEach(function (q) { var b = document.createElement('button'); b.className = 'chip'; b.textContent = q; if (isAr(q)) b.dir = 'rtl'; b.onclick = function () { c.remove(); ask(q); }; c.appendChild(b); }); $('log').appendChild(c); scroll(); }
-  function feedback(el, id, q, ans) {
-    var f = document.createElement('div'); f.className = 'fb'; f.innerHTML = '<button data-v="1" title="Good answer">👍</button><button data-v="-1" title="Wrong or not helpful">👎</button><button data-t title="Teach her something">✎ Teach her</button><small></small>'; el.appendChild(f);
-    function teachBox(ph) { if (el.querySelector('.teach')) return; var t = document.createElement('form'); t.className = 'teach'; t.innerHTML = '<input placeholder="' + esc(ph) + '"><button class="btn pri">Save</button>'; el.appendChild(t); t.querySelector('input').focus(); scroll();
-      t.onsubmit = async function (e) { e.preventDefault(); var v = t.querySelector('input').value.trim(); if (!v) return; await remember('lesson_' + Date.now(), { kind: 'lesson', t: new Date().toISOString(), text: v, q: q }); t.remove(); f.querySelector('small').textContent = 'Learned ✓'; toast('She learned it. She will use it from now on.'); }; }
+  function chips(list) { if (!list || !list.length) return; var c = document.createElement('div'); c.className = 'chips'; list.forEach(function (q) { var b = document.createElement('button'); b.className = 'chip'; b.textContent = q; b.dir = isAr(q) ? 'rtl' : 'ltr'; b.onclick = function () { c.remove(); ask(q); }; c.appendChild(b); }); $('log').appendChild(c); scroll(); }
+  function feedback(el, id, q) {
+    var f = document.createElement('div'); f.className = 'fb'; f.innerHTML = '<button data-v="1" title="Good answer">👍</button><button data-v="-1" title="Wrong or not helpful">👎</button><button data-t title="Teach ATIC something">✎ Teach</button><small></small>'; el.appendChild(f);
+    function teachBox(ph) { if (el.querySelector('.teach')) return; var t = document.createElement('form'); t.className = 'teach'; t.innerHTML = '<input placeholder="' + esc(ph) + '"><button class="sb">Save</button>'; el.appendChild(t); t.querySelector('input').focus(); scroll();
+      t.onsubmit = async function (e) { e.preventDefault(); var v = t.querySelector('input').value.trim(); if (!v) return; await remember('lesson_' + Date.now(), { kind: 'lesson', t: new Date().toISOString(), text: v, q: q }); t.remove(); f.querySelector('small').textContent = 'LEARNED ✓'; trace('new lesson saved', 'ok'); }; }
     f.onclick = async function (e) { var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.t != null) return teachBox('Tell her what to remember, e.g. "Iraqi dates are not used any more"');
+      if (b.dataset.t != null) return teachBox('What should ATIC remember? e.g. "IRN Dates = Irani dates"');
       f.querySelectorAll('[data-v]').forEach(function (x) { x.classList.toggle('on', x === b); });
       await remember(id, { fb: Number(b.dataset.v) });
-      if (b.dataset.v === '-1') teachBox('What is the right answer? She will learn it'); else f.querySelector('small').textContent = 'Thanks ✓'; };
+      if (b.dataset.v === '-1') teachBox('What is the right answer? ATIC will learn it'); else f.querySelector('small').textContent = 'THANKS ✓'; };
   }
   function lastFollow(t) { var m = String(t).match(/\n?\s*NEXT\s*[:：]\s*(.+)\s*$/i); if (!m) return { text: t, next: [] }; return { text: t.slice(0, m.index).trim(), next: m[1].split('|').map(function (x) { return x.replace(/^[\s"'“]+|[\s"'”]+$/g, ''); }).filter(function (x) { return x && !/follow-up question|^question \d/i.test(x); }).slice(0, 3) }; }
+  function nice(m) { return String(m || '').replace(/^(openai|meta-llama|qwen)\//, '').replace('gpt-oss-120b', 'GPT-OSS 120B').replace('gpt-oss-20b', 'GPT-OSS 20B').replace('llama-3.3-70b-versatile', 'Llama 3.3 70B').replace('qwen3-32b', 'Qwen 3 32B'); }
 
   var CFGX = window.ATIC_CONFIG || {}, CLOUD = CFGX.brainUrl || (CFGX.url + '/functions/v1/atic-brain');
   async function cloud(messages, tools) {
@@ -286,22 +270,25 @@ addEventListener('resize', resize); resize();
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true; stopTalking();
     var ar = isAr(q), spoken = CALL, t0 = Date.now(), used = [];
-    addUser(q); var her = addHer('<span class="dots"><i></i><i></i><i></i></span><div class="step"></div>', ar); state('think');
+    addUser(q); var her = addHer('<div class="scan"><i></i><span class="step">' + (ar ? 'عم فكّر…' : 'analysing…') + '</span></div>', ar); state('think'); trace('question received');
     function step(t) { var s = her.querySelector('.step'); if (s) s.textContent = t; }
     var answer = '', model = '';
     try {
       var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-8), [{ role: 'user', content: q + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
       var defs = (window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || [];
       for (var round = 0; round < 5; round++) {
-        var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model;
+        trace('thinking (round ' + (round + 1) + ')…'); state('think');
+        var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
         if (j.tool_calls && j.tool_calls.length) {
           msgs.push({ role: 'assistant', content: j.answer || '', tool_calls: j.tool_calls });
           for (var k = 0; k < j.tool_calls.length; k++) {
             var tc = j.tool_calls[k], fn = (tc.function || {}).name, args = {};
             try { args = JSON.parse((tc.function || {}).arguments || '{}') || {}; } catch (e) {}
-            step((ar ? 'عم شوف ' : 'Checking ') + ((TOOLNAME[fn] || [fn])[0]).toLowerCase() + (args.from ? ' ' + args.from + (args.to && args.to !== args.from ? ' → ' + args.to : '') : '') + (args.name ? ' · ' + args.name : '') + '…');
+            var label = ((TOOLNAME[fn] || [fn])[0]) + (args.from || args.to ? ' ' + (args.from || 'start') + ' → ' + (args.to || 'today') : '') + (args.name ? ' · ' + args.name : '') + (args.product ? ' · ' + args.product : '');
+            step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
             used.push({ fn: fn, args: args });
             var out = await window.ATIC_TOOLS.run(fn, args);
+            li.className = 'ok'; li.querySelector('i').textContent = '✓'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
             msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 7000) });
           }
           continue;
@@ -310,74 +297,70 @@ addEventListener('resize', resize); resize();
       }
       if (!answer) throw new Error('no answer');
     } catch (e) {
-      console.warn('brain', e);
-      /* the cloud is not reachable: the website's own answer engine still answers with exact numbers */
+      console.warn('brain', e); trace('cloud error: ' + (e.message || e));
       try { var a = window.ATIC_ASK_TYPED ? await window.ATIC_ASK_TYPED(q) : null; if (a && (a.h || a.t)) { her.innerHTML = (a.t ? '<p>' + esc(a.t) + '</p>' : '') + (a.h || ''); busy = false; state('idle'); return; } } catch (e2) {}
       answer = (ar ? 'ما قدرت جاوب هلق، جرّب كمان شوي.' : 'I could not answer just now, please try again in a moment.') + ' (' + (e.message || e) + ')';
     }
-    var nx = lastFollow(answer), text = nx.text;
-    her.innerHTML = md(text); her.dir = ar ? 'rtl' : 'ltr'; /* direction follows the question's language */
+    var nx = lastFollow(answer), text = nx.text, ms = Date.now() - t0;
+    her.innerHTML = md(text); her.dir = ar ? 'rtl' : 'ltr';
     if (used.length) { var u = document.createElement('div'); u.className = 'used'; var seen = {}; used.forEach(function (x) { var n = TOOLNAME[x.fn] || [x.fn, '#']; if (seen[n[0]]) return; seen[n[0]] = 1; u.insertAdjacentHTML('beforeend', '<a href="' + n[1] + '" title="Open the page">↗ ' + esc(n[0]) + '</a>'); }); her.appendChild(u); }
     her.querySelectorAll('tr.ck').forEach(function (tr) { tr.onclick = function () { ask((ar ? 'احكيلي أكتر عن: ' : 'Tell me more about: ') + Array.from(tr.cells).map(function (c) { return c.textContent; }).join(' · ')); }; });
     var id = 'q_' + t0 + '_' + Math.random().toString(36).slice(2, 6);
-    feedback(her, id, q, text);
+    feedback(her, id, q);
     if (!spoken) chips(nx.next);
+    $('rMs').textContent = (ms / 1000).toFixed(1) + ' s'; trace('answer ready · ' + (ms / 1000).toFixed(1) + ' s', 'ok');
     HIST.push({ role: 'user', content: q }, { role: 'assistant', content: text });
-    remember(id, { kind: 'q', t: new Date(t0).toISOString(), q: q, a: text.slice(0, 600), tools: used.map(function (x) { return x.fn; }), ms: Date.now() - t0, model: model, call: spoken, lang: ar ? 'ar' : 'en' });
+    remember(id, { kind: 'q', t: new Date(t0).toISOString(), q: q, a: text.slice(0, 600), tools: used.map(function (x) { return x.fn; }), ms: ms, model: model, call: spoken, lang: ar ? 'ar' : 'en', v: V.version });
     busy = false;
     if (spoken) text.split(/(?<=[.!?؟])\s+/).forEach(say);
     if (!talking) { state('idle'); if (CALL && !spoken) listen(); }
   }
   $('f').onsubmit = function (e) { e.preventDefault(); var v = $('q').value; $('q').value = ''; ask(v); };
 
-  /* ---- 5. the call: she listens, answers out loud, listens again, until you hang up ---- */
+  /* the call */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, live = false, LANG = 'en';
   try { LANG = localStorage.getItem('brainLang') || 'en'; } catch (e) {}
   function listen() {
     if (!CALL || live || busy || talking) return;
     rec = new SR(); rec.lang = LANG === 'ar' ? 'ar-AE' : 'en-US'; rec.interimResults = true; rec.continuous = false;
     rec.onstart = function () { live = true; state('listen'); };
-    rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; $('q').value = t; if (e.results[e.results.length - 1].isFinal) rec.finalText = t; };
+    rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; $('q').value = t; window.HOLO.level(0.6); if (e.results[e.results.length - 1].isFinal) rec.finalText = t; };
     rec.onerror = function (e) { if (e.error === 'not-allowed') { toast('Allow the microphone for this page.'); endCall(); } };
     rec.onend = function () { live = false; if (!CALL) return; if (rec.finalText) { $('q').value = ''; ask(rec.finalText); } else setTimeout(listen, 250); };
     try { rec.start(); } catch (e) {}
   }
   function startCall() {
     if (!SR) { toast('This browser cannot listen. Use Chrome or Edge.'); return; }
-    CALL = true; document.body.classList.add('call'); $('call').classList.add('on'); $('call').textContent = '📞 Hang up';
-    var g = hello(LANG === 'ar') + (LANG === 'ar' ? '، أنا معك. شو بدك نشوف؟' : ', I\'m here. What would you like to know?');
+    CALL = true; $('call').classList.add('on'); $('call').textContent = '■ Hang up'; trace('call started', 'ok'); state('idle');
+    var g = hello(LANG === 'ar') + (LANG === 'ar' ? '، أنا معك. شو بدك نشوف؟' : '. ATIC online. What would you like to know?');
     addHer(md(g), LANG === 'ar'); say(g);
   }
-  function endCall() { CALL = false; document.body.classList.remove('call'); $('call').classList.remove('on'); $('call').textContent = '📞 Call her'; stopTalking(); if (rec) try { rec.abort(); } catch (e) {} live = false; state('idle'); }
+  function endCall() { CALL = false; $('call').classList.remove('on'); $('call').textContent = '📞 Call ATIC'; stopTalking(); if (rec) try { rec.abort(); } catch (e) {} live = false; state('idle'); trace('call ended'); }
   $('call').onclick = function () { CALL ? endCall() : startCall(); };
-  $('hang').onclick = endCall;
   $('new').onclick = function () { HIST = []; $('log').innerHTML = ''; greet(); };
 
-  /* ---- hello ---- */
   function greet() {
-    var hr = new Date().getHours(), m = me();
-    addHer(md('**' + hello(false) + '** 👋\nI\'m ' + (CFG.name || 'ATIC') + '. I can look at everything: production, the plan, finished goods, loadings, lab results, receipts, materials' + (A.profile && (P.is_owner || (ATIC.repAccess && ATIC.repAccess().indexOf(P.id) >= 0)) ? ', sales' : '') + '. Type a question, or press **📞 Call her** to talk.'));
-    holo().wave && holo().wave();
-    chips(["What did we produce yesterday?", "What's running today?", "Which materials run out soon?", "Lab results this week", "Loadings this week"]);
+    var sales = P.is_owner || (ATIC.repAccess && ATIC.repAccess().indexOf(P.id) >= 0);
+    addHer(md('**' + hello(false) + '.** ATIC v' + V.version + ' online.\nI know the factory\'s whole history: production, the plan, finished goods, loadings, lab results, receipts, materials' + (sales ? ', sales' : '') + '. Ask me anything, or press **📞 Call ATIC** to talk.'));
+    chips(["What did we produce yesterday?", "Compare production month by month", "Which materials run out soon?", "Lab results this week", "Loadings this week"]);
   }
   greet();
 
-  /* ---- settings: her name, voice, how she calls each person ---- */
+  /* settings */
   async function people() { var r = await sb.from('profiles').select('id,full_name,username').order('full_name'); return (r.data || []).filter(function (p) { return ATIC.brainOK({ id: p.id }) || p.id === P.id; }); }
   function voiceOpts(l) { var want = l === 'ar' ? /^ar/i : /^en/i, cur = voiceFor(l); return speechSynthesis.getVoices().filter(function (v) { return want.test(v.lang); }).map(function (v) { return '<option' + (cur && cur.name === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') || '<option>(no voice for this language on this device)</option>'; }
   function pcard(id, nm, c) {
-    c = Object.assign({}, DEF[id] || {}, c || {}); return '<div class="pp" data-id="' + id + '"><b>' + esc(nm) + '</b><div class="row"><div><label>Title (EN)</label><input data-k="title_en" value="' + esc(c.title_en || '') + '" placeholder="Dr. (or empty)"></div><div><label>اللقب (AR)</label><input data-k="title_ar" dir="rtl" value="' + esc(c.title_ar || '') + '" placeholder="دكتورة"></div></div>' +
+    c = Object.assign({}, DEF[id] || {}, c || {}); return '<div class="pp" data-id="' + id + '"><b>' + esc(nm) + '</b><div class="row"><div><label>Title (EN)</label><input data-k="title_en" value="' + esc(c.title_en || '') + '" placeholder="Dr. (or empty)"></div><div><label>اللقب (AR)</label><input data-k="title_ar" dir="rtl" value="' + esc(c.title_ar || '') + '"></div></div>' +
       '<div class="row"><div><label>Name (EN)</label><input data-k="name_en" value="' + esc(c.name_en || '') + '"></div><div><label>الاسم (AR)</label><input data-k="name_ar" dir="rtl" value="' + esc(c.name_ar || '') + '"></div></div>' +
       '<label>Man / woman</label><select data-k="gender"><option value="">–</option><option value="m"' + (c.gender === 'm' ? ' selected' : '') + '>Man</option><option value="f"' + (c.gender === 'f' ? ' selected' : '') + '>Woman</option></select></div>';
   }
   $('set').onclick = async function () {
     var d = $('drw'), owner = !!P.is_owner, list = owner ? await people() : [{ id: P.id, full_name: P.full_name || P.username }];
-    d.innerHTML = '<button class="btn x" id="dx">✕</button><h3>Settings</h3>' +
-      (owner ? '<h4>Her</h4><div class="row"><div><label>Her name (EN)</label><input id="hn" value="' + esc(CFG.name || '') + '"></div><div><label>اسمها (AR)</label><input id="hna" dir="rtl" value="' + esc(CFG.name_ar || '') + '"></div></div>' : '') +
-      '<h4>On a call</h4><label>Language I speak in</label><select id="cl"><option value="en"' + (LANG !== 'ar' ? ' selected' : '') + '>English</option><option value="ar"' + (LANG === 'ar' ? ' selected' : '') + '>العربية</option></select>' +
-      '<label>English voice</label><select id="ve">' + voiceOpts('en') + '</select><label>Arabic voice</label><select id="va">' + voiceOpts('ar') + '</select><p class="hint">Arabic voices: Windows Settings → Time & language → Speech → Add voices → Arabic. Edge has the clearest "Natural" voices.</p>' +
-      '<h4>' + (owner ? 'How she greets each person' : 'How she greets you') + '</h4>' + list.map(function (p) { return pcard(p.id, p.full_name || p.username, CFG.people[p.id]); }).join('') +
-      '<button class="btn pri" id="sv" style="width:100%;justify-content:center;margin-top:10px;padding:12px">Save</button>';
+    d.innerHTML = '<button class="sb x" id="dx">✕</button><h3>ATIC settings</h3>' +
+      '<h4 class="lab">On a call</h4><label>Language</label><select id="cl"><option value="en"' + (LANG !== 'ar' ? ' selected' : '') + '>English</option><option value="ar"' + (LANG === 'ar' ? ' selected' : '') + '>العربية</option></select>' +
+      '<label>English voice</label><select id="ve">' + voiceOpts('en') + '</select><label>Arabic voice</label><select id="va">' + voiceOpts('ar') + '</select><p class="hint">Edge has the clearest "Natural" voices. Arabic voices: Windows Settings → Time & language → Speech → Add voices.</p>' +
+      '<h4 class="lab">' + (owner ? 'How ATIC greets each person' : 'How ATIC greets you') + '</h4>' + list.map(function (p) { return pcard(p.id, p.full_name || p.username, CFG.people[p.id]); }).join('') +
+      '<button class="callb" id="sv">Save</button>';
     d.classList.add('open');
     $('dx').onclick = function () { d.classList.remove('open'); };
     $('cl').onchange = function () { LANG = this.value; try { localStorage.setItem('brainLang', LANG); } catch (e) {} };
@@ -385,11 +368,10 @@ addEventListener('resize', resize); resize();
     $('va').onchange = function () { try { localStorage.setItem('brainVoice_ar', this.value); } catch (e) {} };
     $('sv').onclick = async function () {
       var nx = JSON.parse(JSON.stringify(CFG)); nx.people = nx.people || {};
-      if (owner) { nx.name = $('hn').value.trim() || 'ATIC'; nx.name_ar = $('hna').value.trim(); }
       d.querySelectorAll('.pp').forEach(function (el) { var c = {}; el.querySelectorAll('[data-k]').forEach(function (i) { c[i.dataset.k] = i.value.trim(); }); nx.people[el.dataset.id] = c; });
       var r = await sb.from('app_docs').upsert({ name: 'brain_people', data: nx });
       if (r.error) { toast('Could not save: ' + r.error.message); return; }
-      CFG = nx; setName(); d.classList.remove('open'); toast('Saved');
+      CFG = nx; d.classList.remove('open'); toast('Saved');
     };
   };
 })();

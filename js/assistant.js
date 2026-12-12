@@ -631,20 +631,34 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   window.ATIC_ASK_CONTEXT = context; /* the whole-system summary her brain reads */
   /* ---------- her tools (12 Dec 2026): the AI assistant asks for exactly the data she needs, with full history ---------- */
   var TOOL_DEFS = [
+    ['get_history', 'Her long memory: the WHOLE history of the factory since the first record, month by month: production (days, cartons and batches per product), loadings (cartons per destination), lab (sessions, samples, out-of-limit results per product) and receipts. Use it for trends, totals, comparisons between months, records, "ever", "since", "last year".', {}],
     ['get_overview', 'Raw materials now (stock, use per day, run-out dates, what to order), the factory plan, recipes, Line Planner actuals of the last 3 weeks and open purchase orders. Start here for general questions.', {}],
-    ['get_production', 'What was really produced (Line Planner actuals) between two dates: per day and line: product, size, cartons, batches, filling and stop minutes, lot, notes.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
-    ['get_factory_plan', 'The factory plan per day and line (product, size, batches) between two dates, and the Line Planner forecasts saved for those days.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_production', 'What was really produced (Line Planner actuals) between two dates: per day and line: product, size, cartons, batches, filling and stop minutes, lot, notes.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
+    ['get_factory_plan', 'The factory plan per day and line (product, size, batches) between two dates, and the Line Planner forecasts saved for those days.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_finished_goods', 'Finished goods in the warehouse now, by product, size and lot, with production and expiry dates and destinations (DN).', {}],
-    ['get_loadings', 'Loadings / trucks / containers (delivery notes, DN): date, destination, status (loaded or planned), cartons, pallets and items, between two dates.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
-    ['get_lab', 'Lab quality-control results between two dates: sessions and samples with every test result and whether it is out of limits. Optional product (e.g. GM, LS, water) to filter.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD', product: 'optional text' }],
-    ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }],
+    ['get_loadings', 'Loadings / trucks / containers (delivery notes, DN): date, destination, status (loaded or planned), cartons, pallets and items, between two dates.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
+    ['get_lab', 'Lab quality-control results between two dates: sessions and samples with every test result and whether it is out of limits. Optional product (e.g. GM, LS, water) to filter.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)', product: 'optional text' }],
+    ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_material', 'One raw material in detail: stock, counts, daily use and closing stock day by day, deliveries, run-out date.', { name: 'material name, e.g. sugar' }],
-    ['get_sales', 'Sales (invoices and sales support / credit notes, before VAT, by invoice date) between two dates: per invoice client, net OMR and cartons, with totals. Only for people allowed to see reports.', { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }]
+    ['get_sales', 'Sales (invoices and sales support / credit notes, before VAT, by invoice date) between two dates: per invoice client, net OMR and cartons, with totals. Only for people allowed to see reports.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }]
   ].map(function (t) { var props = {}, req = []; Object.keys(t[2]).forEach(function (k) { props[k] = { type: 'string', description: t[2][k] }; if (!/optional/.test(t[2][k])) req.push(k); }); return { type: 'function', function: { name: t[0], description: t[1], parameters: { type: 'object', properties: props, required: req } } }; });
   function inR(d, a) { d = String(d || '').slice(0, 10); return (!a.from || d >= a.from) && (!a.to || d <= a.to); }
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
   async function docsAll() { return (await A.docs.loadAll()).data; }
   var TOOLS = {
+    get_history: async function () {
+      var M = {}, first = {}, mk = function (d) { return String(d || '').slice(0, 7); }, g = function (m) { return M[m] || (M[m] = { pd: {}, days: 0, ctn: {}, bt: {}, load: {}, lab: {}, labS: 0, labBad: 0, rec: 0 }); }, fst = function (k, d) { if (d && (!first[k] || d < first[k])) first[k] = d; };
+      var act = (await A.planner.list('actuals').catch(function () { return []; })).map(function (x) { var o = x.data || {}; o.id = x.id; return o; });
+      act.forEach(function (o) { var d = String(o.date || o.id).slice(0, 10), m = g(mk(d)); fst('production', d); if (!m.pd[d]) { m.pd[d] = 1; m.days++; } (o.runs && o.runs.length ? o.runs : [o]).forEach(function (q) { var k = (q.product || '?') + ' ' + (q.size || ''); m.ctn[k] = (m.ctn[k] || 0) + (Number(q.boxes) || 0); m.bt[k] = (m.bt[k] || 0) + (Number(q.batches) || 0); }); });
+      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=br1'); var fs = await window.ATICFinished.summary(A); (fs ? fs.loads : []).forEach(function (x) { if (!x.date || x.status !== 'loaded') return; fst('loadings', x.date); var m = g(mk(x.date)); m.load[x.dest || '?'] = (m.load[x.dest || '?'] || 0) + (Number(x.cartons) || 0); }); } catch (e) {}
+      try { var L = await labLoad(); L.ses.forEach(function (se) { if (!se.date) return; fst('lab', se.date); var m = g(mk(se.date)), p = L.prod[se.productId] || { name: se.productId, tests: [] }, sm = L.sam.filter(function (x) { return x.sessionId === se.id; }); m.lab[p.name] = (m.lab[p.name] || 0) + 1; m.labS += sm.length; sm.forEach(function (x) { (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) { if (o.bad) m.labBad++; }); }); }); }); } catch (e) {}
+      try { var d = await docsAll(); ((d.packaging || {}).receipts || []).concat(((d.inventory || {}).moves || []).filter(function (x) { return x.kind === 'receipt'; })).forEach(function (r) { var dt = String(r.date || r.at || '').slice(0, 10); if (!dt) return; fst('receipts', dt); g(mk(dt)).rec++; }); } catch (e) {}
+      var top = function (o, n) { return Object.keys(o).filter(function (k) { return o[k]; }).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n || 9).map(function (k) { return k.trim() + ' ' + Math.round(o[k]); }).join(', '); };
+      var out = ['History starts: ' + Object.keys(first).map(function (k) { return k + ' ' + first[k]; }).join(' · ')];
+      Object.keys(M).sort().forEach(function (m) { var x = M[m], t = 0; Object.keys(x.ctn).forEach(function (k) { t += x.ctn[k]; }); out.push(m + ': production ' + x.days + ' days, ' + Math.round(t) + ' ctn [' + top(x.ctn) + '] batches [' + top(x.bt) + '] · loaded [' + (top(x.load) || 'none') + '] · lab ' + Object.keys(x.lab).reduce(function (a, k) { return a + x.lab[k]; }, 0) + ' sessions, ' + x.labS + ' samples, ' + x.labBad + ' out of limit [' + top(x.lab) + '] · receipts ' + x.rec); });
+      window.ATIC_HISTORY_FIRST = first;
+      return cut(out.join('\n'), 9000);
+    },
     get_overview: async function () { return await context(); },
     get_production: async function (a) {
       var r = (await A.planner.list('actuals')).map(function (x) { var o = x.data || {}; o.id = x.id; return o; }).filter(function (o) { return inR(o.date || o.id, a); }).sort(function (x, y) { return x.id < y.id ? -1 : 1; });
@@ -702,13 +716,20 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       return rows.length ? cut('Report updated ' + (D.asOf || '') + '. Total ' + Math.round(tot) + ' OMR net, ' + Math.round(ctn) + ' cartons, ' + rows.length + ' documents.\n' + lines.join('\n'), 9000) : 'No invoices between those dates.';
     }
   };
+  /* her versions: every big change gets a number (shown on her pages) */
+  window.ATIC_AI = { version: '3.1', date: '2026-12-12', changelog: [
+    ['3.1', '2026-12-12', 'Jarvis look inside the website, long memory of the whole history (month by month), versions.'],
+    ['3.0', '2026-12-12', 'Tools: she reads any data herself (production, plan, finished goods, loadings, lab, receipts, materials, sales). Tables, links, follow-ups, learning (👍 👎 Teach her), voice only on calls, ATIC Brain page.'],
+    ['2.0', '2026-12-12', 'Cloud brain on Groq (GPT-OSS 120B and others), Arabic and English, hologram.'],
+    ['1.0', '2026-12-11', 'First version: website answer engine (Ask ATIC) and an AI inside the browser.']
+  ] };
   window.ATIC_TOOLS = { defs: TOOL_DEFS, run: async function (name, args) { var f = TOOLS[name]; if (!f) return 'Unknown tool ' + name; try { return await f(args || {}); } catch (e) { return 'Could not read it: ' + (e.message || e); } } };
   function mount() {
     if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;
     /* 12 Dec 2026: the old "Ask ATIC" chat button is hidden. Only her button stays, for the people allowed to talk to her. */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-    if (window.ATIC && ATIC.brainOK && ATIC.brainOK(A.profile)) { var cb = document.createElement('a'); cb.className = 'asst-btn'; cb.href = 'brain.html'; cb.innerHTML = '✦ ATIC assistant'; cb.title = 'Ask her anything about the factory'; document.body.appendChild(cb); }
+    if (window.ATIC && ATIC.brainOK && ATIC.brainOK(A.profile)) { var cb = document.createElement('a'); cb.className = 'asst-btn'; cb.href = 'brain.html'; cb.innerHTML = '◉ ATIC'; cb.title = 'ATIC, the factory AI'; document.body.appendChild(cb); }
     return;
     var b = document.createElement('button');
     var w = null;
