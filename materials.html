@@ -468,10 +468,10 @@ function vForecast(fc) {
   h += '</div>';
   // P and E from the factory plan
   (function () {
-    var pe = (S.saved.plan && S.saved.plan.pe) || {}, ds = Object.keys(pe).filter(function (d) { return d >= U.addDays(TODAY, -7); }).sort().slice(0, 40);
+    var pe = (S.saved.plan && S.saved.plan.pe) || {}, ds = Object.keys(pe).filter(function (d) { return d >= TODAY; }).sort().slice(0, 40);
     if (!ds.length) { h += '<div class="panel"><h3 style="font-size:17px;margin-bottom:4px">P and E from the factory plan</h3><p class="small muted" style="margin:0">Import the factory manager\'s Excel (Import factory plan) to bring the production (P) and expiry (E) date of every day. The Line Planner then fills them in by itself when an actual is entered.</p></div>'; return; }
-    h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px;margin-bottom:4px">P and E from the factory plan</h3><span class="small muted">The day is the filling date. P and E are what is printed on the product, and can be older than the filling date.</span></div><div class="tablewrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>Filling day</th><th>Line</th><th>Product</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th>Destination</th><th>Remarks</th></tr></thead><tbody>' +
-      ds.map(function (d) { return ['SEC-1', 'SEC-2'].map(function (sc) { return ((pe[d] || {})[sc] || []).map(function (x) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<tr' + (d === TODAY ? ' style="background:#fff8e6"' : '') + '><td>' + DAYS[w] + ' ' + U.nice(d) + '</td><td>' + LINES[sc] + '</td><td><span class="pc pc-' + x.product + '">' + x.product + '</span> ' + esc(x.size || '') + '</td><td><b>' + (x.p ? U.nice(x.p) + ' ' + x.p.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td><b>' + (x.e ? U.nice(x.e) + ' ' + x.e.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td class="n">' + (x.qty ? fmtN(x.qty) : '<span class="small muted">' + esc(x.qtyText || '') + '</span>') + '</td><td>' + esc(x.dest || '') + '</td><td class="small">' + esc(x.note || '') + '</td></tr>'; }).join(''); }).join(''); }).join('') + '</tbody></table></div></div>';
+    h += '<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px;margin-bottom:4px">P and E from the factory plan</h3><span class="small muted">The day is the filling date. P and E are what is printed on the product, and can be older than the filling date.</span></div><div class="tablewrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>Filling day</th><th>Line</th><th>Lot</th><th>Product</th><th>P (production)</th><th>E (expiry)</th><th class="n">Cartons</th><th>Destination</th><th>Remarks</th></tr></thead><tbody>' +
+      ds.map(function (d) { return ['SEC-1', 'SEC-2'].map(function (sc) { return ((pe[d] || {})[sc] || []).map(function (x) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<tr' + (d === TODAY ? ' style="background:#fff8e6"' : '') + '><td>' + DAYS[w] + ' ' + U.nice(d) + '</td><td>' + LINES[sc] + '</td><td><b style="font-family:var(--f-mono)">' + (typeof lotOf === 'function' ? lotOf(d, sc) : '') + '</b></td><td><span class="pc pc-' + x.product + '">' + x.product + '</span> ' + esc(x.size || '') + '</td><td><b>' + (x.p ? U.nice(x.p) + ' ' + x.p.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td><b>' + (x.e ? U.nice(x.e) + ' ' + x.e.slice(0, 4) : '<span style="color:var(--red)">missing</span>') + '</b></td><td class="n">' + (x.qty ? fmtN(x.qty) : '<span class="small muted">' + esc(x.qtyText || '') + '</span>') + '</td><td>' + esc(x.dest || '') + '</td><td class="small">' + esc(x.note || '') + '</td></tr>'; }).join(''); }).join(''); }).join('') + '</tbody></table></div></div>';
   })();
   // changeovers
   if (dv.changeovers.length) {
@@ -917,7 +917,7 @@ function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, ''
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
 <script src="js/stock-visual.js?v=sv1"></script>
-<script src="js/materials-page.js?v=ln10"></script>
+<script src="js/materials-page.js?v=ln11"></script>
 <script src="js/packaging.js?v=sv2"></script>
 <script src="js/line-engine.js?v=cal1"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>

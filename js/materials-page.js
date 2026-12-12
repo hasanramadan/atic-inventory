@@ -1788,13 +1788,13 @@ window.vRecHist = function (fc) {
     '.lanes .lh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(135deg,#f6faf8,#eef5f1);border-bottom:1px solid var(--line)}.lanes .lh b{font:600 15px Sora,sans-serif}' +
     '.lanes .lane{padding:12px 16px 14px;border-top:1px solid #eef2ef}.lanes .lane:first-of-type{border-top:0}.lanes .ln{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.lanes .ln b{font:700 14px Sora,sans-serif}.lanes .ln span{font-size:12px;color:var(--muted)}' +
     '.lanes .scr{overflow-x:auto;padding-bottom:4px}.lanes .grid{display:grid;gap:6px;min-width:max-content}' +
-    '.lanes .seg{border-radius:10px;color:#fff;padding:7px 10px;font-size:12.5px;line-height:1.3;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}.lanes .seg .st{position:sticky;left:8px;display:inline-block}.lanes .seg b{font-size:13.5px}.lanes .seg small{opacity:.85;display:block}' +
+    '.lanes .seg{border-radius:10px;color:#fff;padding:9px 12px;font-size:13px;line-height:1.3;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}.lanes .seg .st{position:sticky;left:8px;display:inline-block}.lanes .seg b{font-size:13.5px}.lanes .seg small{opacity:.85;display:block}' +
     '.lanes .seg.gap{background:repeating-linear-gradient(135deg,#f3f5f4,#f3f5f4 6px,#e9edeb 6px,#e9edeb 12px);color:#7a8780;box-shadow:none}' +
-    '.lanes .day{width:118px;border:1px solid #e6ece8;border-radius:10px;padding:7px 8px;font-size:12px;background:#fff;position:relative;min-height:86px}' +
-    '.lanes .day .dd{display:flex;justify-content:space-between;color:#6b7b72;font-size:11.5px;margin-bottom:4px}.lanes .day .dd b{color:#1b2a22}' +
-    '.lanes .day .lot{display:inline-block;margin:-1px 0 4px;padding:1px 6px;border-radius:6px;background:#eef3f0;color:#2b3b33;font:600 10.5px var(--f-mono)}.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.lanes .day{width:158px;border:1px solid #e3e9e5;border-top:5px solid var(--pc,#d9dfdc);border-radius:12px;padding:9px 10px 10px;font-size:12.5px;background:#fff;position:relative;min-height:150px;display:flex;flex-direction:column;gap:3px}.lanes .day .dd{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#1b2a22}.lanes .day .dd b{font:700 13px Sora,sans-serif}.lanes .day .tp{background:#2f9e6c;color:#fff;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:999px}.lanes .day .it{margin-top:4px}.lanes .day .nm{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:#13201a;line-height:1.2}.lanes .day .nm .dot{width:10px;height:10px;border-radius:3px;background:var(--pc);flex:none}.lanes .day .sz{font-weight:600;color:#5b6b62;font-size:12px}.lanes .day .big{font:700 22px Sora,sans-serif;color:#13201a;line-height:1.15;margin-top:2px}.lanes .day .big small{font:500 11.5px var(--f-body,sans-serif);color:#6b7b72}.lanes .day .warn{color:#b42318;font-size:11.5px;font-weight:600}.lanes .day .rm{color:#8a5a00}' +
+    '' +
+    '.lanes .day .lot{align-self:flex-start;margin:0 0 2px;padding:1px 6px;border-radius:6px;background:#eef3f0;color:#2b3b33;font:600 10.5px var(--f-mono)}.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
-    '.lanes .day.today{border:2px solid #2f9e6c;box-shadow:0 0 0 3px rgba(47,158,108,.15)}.lanes .day.today:before{content:"Today";position:absolute;top:-9px;right:8px;background:#2f9e6c;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}' +
+    '.lanes .day.today{border-color:#2f9e6c;border-width:2px 2px 2px;border-top:5px solid var(--pc);box-shadow:0 0 0 3px rgba(47,158,108,.18)}' +
     '.lanes .day.past{opacity:.62}.lanes .day.made{opacity:1;background:#f3faf6;border-color:#cfe6d9}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
     '.lanes .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.lanes .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}</style>';
   function actualOn(d, s) {
@@ -1811,10 +1811,11 @@ window.vRecHist = function (fc) {
   function lanesHTML() {
     var runs = planRuns(); if (!runs.length) return '';
     var dv = deriveDays(runs), pl = S.saved.plan || {}, pe = pl.pe || {};
-    var start = U.addDays(TODAY, -2), end = dv.to && dv.to > U.addDays(TODAY, 10) ? dv.to : U.addDays(TODAY, 10);
+    var start = U.addDays(TODAY, -1), end = dv.to && dv.to > U.addDays(TODAY, 10) ? dv.to : U.addDays(TODAY, 10);
+    while (new Date(start + 'T00:00:00Z').getUTCDay() === 5) start = U.addDays(start, -1); /* yesterday was Friday: show the last working day */
     if (U.diffDays(start, end) > 45) end = U.addDays(start, 45);
     var days = []; for (var d = start; d <= end; d = U.addDays(d, 1)) days.push(d);
-    var cols = 'grid-template-columns:repeat(' + days.length + ',118px)';
+    var cols = 'grid-template-columns:repeat(' + days.length + ',158px)';
     var h = css + '<div class="lanes"><div class="lh"><b>How each line will run</b><div class="lg">' +
       Object.keys(COLS).filter(function (p) { return PN[p]; }).map(function (p) { return '<span><i style="background:' + COLS[p] + '"></i>' + esc(PN[p]) + '</span>'; }).join('') + '<span>⇄ changeover · green cards = what was really made (Line Planner)</span></div></div>';
     ['SEC-1', 'SEC-2'].forEach(function (s) {
@@ -1846,27 +1847,31 @@ window.vRecHist = function (fc) {
       });
       days.forEach(function (d) {
         var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
-        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + U.nice(d).replace(/^\d+ /, '') + '</span></div>' + (w === 5 ? '' : '<div class="lot">Lot ' + lotOf(d, s) + '</div>');
-        if (w === 5) { h += '<div class="' + cls + ' off">' + head + '<div class="none">Day off</div></div>'; return; }
+        var date = '<div class="dd"><b>' + DAYS[w] + ' ' + U.nice(d) + '</b>' + (d === TODAY ? '<span class="tp">Today</span>' : '') + '</div>';
+        if (w === 5) { h += '<div class="' + cls + ' off">' + date + '<div class="none">Friday · day off</div></div>'; return; }
         var mk = d <= TODAY ? madeOn(d, s) : null, L = (dv.lineDays[d] || {})[s] || [], info = (pe[d] || {})[s] || [];
-        h += '<div class="' + cls + (mk ? ' made' : '') + '">' + head;
+        var first = (mk || L)[0], col = first ? (COLS[first.product] || '#555') : '#d9dfdc';
+        h += '<div class="' + cls + (mk ? ' made' : '') + '" style="--pc:' + col + '">' + date + '<div class="lot">Lot ' + lotOf(d, s) + '</div>';
         if (mk) {
           mk.forEach(function (x) {
-            h += '<div class="pr"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span><b>' + esc(x.product) + '</b> ' + esc(x.size || '') + '</div>' +
-              (x.prep ? '<div class="sub">prepared only · ' + fmtN(x.batches) + ' batch' + (x.batches === 1 ? '' : 'es') + '</div>' : '<div><span class="bt">' + fmtN(x.ctn) + '</span> <span class="sub">ctn made</span></div>' + (x.batches ? '<div class="sub">' + fmtN(x.batches) + ' batches prepared</div>' : ''));
+            h += '<div class="it"><div class="nm"><span class="dot"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
+              (x.prep ? '<div class="sub">Prepared only · ' + fmtN(x.batches) + ' batch' + (x.batches === 1 ? '' : 'es') + '</div>'
+                : '<div class="big">' + fmtN(x.ctn) + '<small> ctn made</small></div>' + (x.batches ? '<div class="sub">' + fmtN(x.batches) + ' batches prepared</div>' : ''));
+            h += '</div>';
           });
-          h += '<div class="act">✓ Line Planner actual</div></div>'; return;
+          h += '<div class="act">✓ Made · Line Planner</div></div>'; return;
         }
-        if (!L.length) h += '<div class="none">' + (d < TODAY ? 'No actual entered' : 'No plan') + '</div>';
-        if (d < TODAY && L.length) h += '<div class="sub" style="color:#b42318">No actual entered · plan was:</div>';
-        L.forEach(function (x, k) {
+        if (!L.length) { h += '<div class="none">' + (d < TODAY ? 'No actual entered' : 'Nothing planned') + '</div></div>'; return; }
+        if (d < TODAY) h += '<div class="warn">No actual entered · plan was:</div>';
+        L.forEach(function (x) {
           var b = bpbOf(x.product, x.size), ctn = b && x.batches ? Math.round(x.batches * b) : 0, inf = info.filter(function (y) { return y.product === x.product; })[0];
-          h += '<div class="pr"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span><b>' + esc(x.product) + '</b> ' + esc(x.size || '') + '</div>' +
-            '<div><span class="bt">' + fmtN(x.batches || 0) + '</span> <span class="sub">batches' + (x.est ? ' (est.)' : '') + '</span></div>' +
-            (ctn ? '<div class="sub">≈ ' + fmtN(ctn) + ' ctn</div>' : '') +
-            (inf && (inf.dest || inf.p) ? '<div class="sub">' + (inf.dest ? esc(inf.dest) : '') + (inf.dest && inf.p ? ' · ' : '') + (inf.p ? 'P ' + U.nice(inf.p) : '') + '</div>' : '');
+          h += '<div class="it"><div class="nm"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
+            '<div class="big">' + (ctn ? '≈ ' + fmtN(ctn) : '–') + '<small> ctn</small></div>' +
+            '<div class="sub">' + fmtN(x.batches || 0) + ' batches' + (x.est ? ' · estimate' : '') + '</div>' +
+            (inf && inf.p ? '<div class="sub">P ' + U.nice(inf.p) + (inf.e ? ' · E ' + U.nice(inf.e) + ' ' + String(inf.e).slice(0, 4) : '') + '</div>' : '') +
+            (inf && inf.dest ? '<div class="sub rm" title="' + esc(inf.dest) + '">' + esc(inf.dest) + '</div>' : '') + '</div>';
         });
-        if (L.co) h += '<span class="co">⇄ ' + L.co.kinds.map(function (k) { return { size: 'size', product: 'product', both: 'product + size' }[k]; }).join(', ') + ' change</span>';
+        if (L.co) h += '<span class="co">⇄ ' + L.co.kinds.map(function (k) { return { size: 'Size', product: 'Product', both: 'Product + size' }[k]; }).join(', ') + ' change</span>';
         h += '</div>';
       });
       h += '</div></div></div>';
