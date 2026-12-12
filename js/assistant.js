@@ -633,7 +633,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     if (onLab && !labAllowed()) return; /* the lab account does not get the assistant */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var b = document.createElement('button'); b.className = 'asst-btn'; b.type = 'button'; b.innerHTML = '✦ Ask ATIC'; b.title = 'Ask about production, stock, the plan' + (labAllowed() ? ', the lab' : ''); document.body.appendChild(b);
-    var cb = document.createElement('a'); cb.className = 'asst-btn asst-call'; cb.href = 'brain.html'; cb.innerHTML = '◉ Talk'; cb.title = 'Talk to the ATIC assistant (voice)'; document.body.appendChild(cb);
+    if ((A.profile || {}).is_owner) { var cb = document.createElement('a'); cb.className = 'asst-btn asst-call'; cb.href = 'brain.html'; cb.innerHTML = '◉ Talk'; cb.title = 'Talk to the ATIC assistant (voice)'; document.body.appendChild(cb); } /* the voice assistant: the owner only for now (12 Dec 2026) */
     var w = null;
     b.onclick = function () {
       if (w) { w.remove(); w = null; return; }
