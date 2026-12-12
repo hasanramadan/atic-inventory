@@ -151,7 +151,7 @@ new GLTFLoader().register(p => new VRMLoaderPlugin(p)).load(MODEL, (gltf) => {
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
   const wide = w > 900, x = wide ? 0.22 : 0; /* she stands left of the cards on a wide screen */
-  cam.position.set(x, head.y - 0.12, wide ? 1.55 : 2.0); cam.lookAt(x, head.y - 0.2, 0); cam.updateProjectionMatrix();
+  cam.position.set(x, head.y - 0.05, wide ? 2.3 : 3.0); cam.lookAt(x, head.y - 0.22, 0); cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
