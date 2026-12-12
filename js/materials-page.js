@@ -1779,3 +1779,84 @@ window.vRecHist = function (fc) {
   } catch (e) {}
   setTimeout(shareExtras, 60000);
 })();
+
+/* ---------- Factory plan: "How each line will run" (12 Dec 2026). Only a picture of the plan above it:
+   it reads the same runs and days (deriveDays) and changes nothing in the plan, the Excel import or the forecast. ---------- */
+(function () {
+  var COLS = { GM: '#8A2B3A', RW: '#C0577A', BW: '#C7882E', LS: '#7A8F1F', WV: '#4F6B78', FC: '#5b4a9e' };
+  var css = '<style>.lanes{margin:14px 0 6px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff}' +
+    '.lanes .lh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(135deg,#f6faf8,#eef5f1);border-bottom:1px solid var(--line)}.lanes .lh b{font:600 15px Sora,sans-serif}' +
+    '.lanes .lane{padding:12px 16px 14px;border-top:1px solid #eef2ef}.lanes .lane:first-of-type{border-top:0}.lanes .ln{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.lanes .ln b{font:700 14px Sora,sans-serif}.lanes .ln span{font-size:12px;color:var(--muted)}' +
+    '.lanes .scr{overflow-x:auto;padding-bottom:4px}.lanes .grid{display:grid;gap:6px;min-width:max-content}' +
+    '.lanes .seg{border-radius:10px;color:#fff;padding:7px 10px;font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 14px -10px rgba(0,0,0,.5)}.lanes .seg b{font-size:13.5px}.lanes .seg small{opacity:.85;display:block}' +
+    '.lanes .seg.gap{background:repeating-linear-gradient(135deg,#f3f5f4,#f3f5f4 6px,#e9edeb 6px,#e9edeb 12px);color:#7a8780;box-shadow:none}' +
+    '.lanes .day{width:118px;border:1px solid #e6ece8;border-radius:10px;padding:7px 8px;font-size:12px;background:#fff;position:relative;min-height:86px}' +
+    '.lanes .day .dd{display:flex;justify-content:space-between;color:#6b7b72;font-size:11.5px;margin-bottom:4px}.lanes .day .dd b{color:#1b2a22}' +
+    '.lanes .day .pr{display:flex;align-items:center;gap:5px;margin:2px 0}.lanes .day .dot{width:9px;height:9px;border-radius:3px;flex:none}.lanes .day .bt{font:700 15px Sora,sans-serif;color:#13201a}.lanes .day .sub{color:#6b7b72;font-size:11px;line-height:1.3}' +
+    '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
+    '.lanes .day.today{border:2px solid #2f9e6c;box-shadow:0 0 0 3px rgba(47,158,108,.15)}.lanes .day.today:before{content:"Today";position:absolute;top:-9px;right:8px;background:#2f9e6c;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}' +
+    '.lanes .day.past{opacity:.62}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
+    '.lanes .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.lanes .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}</style>';
+  function actualOn(d, s) {
+    var sec = s === 'SEC-1' ? 'S1' : 'S2', a = (LP.list || []).filter(function (x) { return x.date === d && x.sec === sec; })[0]; if (!a) return null;
+    var ctn = (a.runs || []).reduce(function (t, r) { return t + (r.prepOnly ? 0 : (Number(r.boxes) || 0)); }, 0) || Number(a.boxes) || 0;
+    return { ctn: ctn };
+  }
+  function lanesHTML() {
+    var runs = planRuns(); if (!runs.length) return '';
+    var dv = deriveDays(runs), pl = S.saved.plan || {}, pe = pl.pe || {};
+    var start = U.addDays(TODAY, -3), end = dv.to && dv.to > U.addDays(TODAY, 10) ? dv.to : U.addDays(TODAY, 10);
+    if (U.diffDays(start, end) > 45) end = U.addDays(start, 45);
+    var days = []; for (var d = start; d <= end; d = U.addDays(d, 1)) days.push(d);
+    var cols = 'grid-template-columns:repeat(' + days.length + ',118px)';
+    var h = css + '<div class="lanes"><div class="lh"><b>How each line will run</b><div class="lg">' +
+      Object.keys(COLS).filter(function (p) { return PN[p]; }).map(function (p) { return '<span><i style="background:' + COLS[p] + '"></i>' + esc(PN[p]) + '</span>'; }).join('') + '<span>⇄ changeover · ✓ made (Line Planner)</span></div></div>';
+    ['SEC-1', 'SEC-2'].forEach(function (s) {
+      /* bands: the same product and size on consecutive working days = one bar */
+      var segs = [], cur = null, totB = 0, totC = 0;
+      days.forEach(function (d, i) {
+        var w = new Date(d + 'T00:00:00Z').getUTCDay(), L = (dv.lineDays[d] || {})[s] || [];
+        if (w === 5) { if (cur) cur.to = i; return; } /* Friday off sits inside a bar */
+        var main = L.filter(function (x) { return x.batches > 0; }), last = main[main.length - 1] || L[L.length - 1];
+        main.forEach(function (x) { var b = bpbOf(x.product, x.size); if (d >= TODAY) { totB += x.batches; totC += b ? x.batches * b : 0; } });
+        var key = last ? last.product + '|' + last.size : null;
+        if (cur && cur.key === key) { cur.to = i; main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } }); return; }
+        if (cur && cur.key && !key && w === 6) { cur.to = i; return; }
+        cur = { key: key, p: last && last.product, z: last && last.size, from: i, to: i, b: 0, c: 0 };
+        main.forEach(function (x) { if (x.product + '|' + x.size === key) { cur.b += x.batches; cur.c += (bpbOf(x.product, x.size) || 0) * x.batches; } });
+        segs.push(cur);
+      });
+      h += '<div class="lane"><div class="ln"><b>' + LINES[s] + '</b><span>' + (totB ? 'from today: ≈ ' + fmtN(totB) + ' batches · ≈ ' + fmtN(Math.round(totC)) + ' cartons' : 'nothing planned from today') + '</span></div><div class="scr"><div class="grid" style="' + cols + '">';
+      segs.forEach(function (g) {
+        var span = 'grid-column:' + (g.from + 1) + '/' + (g.to + 2);
+        if (!g.key) { h += '<div class="seg gap" style="' + span + '"><b>No plan</b><small>recent average pace</small></div>'; return; }
+        h += '<div class="seg" style="' + span + ';background:' + (COLS[g.p] || '#555') + '" title="' + esc(PN[g.p] + ' ' + g.z) + '"><b>' + esc(g.p) + ' ' + esc(g.z) + '</b> · ' + U.nice(days[g.from]) + (g.to > g.from ? ' – ' + U.nice(days[g.to]) : '') + '<small>' + (g.b ? '≈ ' + fmtN(g.b) + ' batches' + (g.c ? ' · ≈ ' + fmtN(Math.round(g.c)) + ' ctn' : '') : '') + '</small></div>';
+      });
+      days.forEach(function (d) {
+        var w = new Date(d + 'T00:00:00Z').getUTCDay(), cls = 'day' + (d === TODAY ? ' today' : '') + (d < TODAY ? ' past' : '');
+        var head = '<div class="dd"><b>' + DAYS[w] + ' ' + d.slice(8).replace(/^0/, '') + '</b><span>' + U.nice(d).replace(/^\d+ /, '') + '</span></div>';
+        if (w === 5) { h += '<div class="' + cls + ' off">' + head + '<div class="none">Day off</div></div>'; return; }
+        var L = (dv.lineDays[d] || {})[s] || [], act = d <= TODAY ? actualOn(d, s) : null, info = (pe[d] || {})[s] || [];
+        h += '<div class="' + cls + '">' + head;
+        if (!L.length) h += '<div class="none">No plan</div>';
+        L.forEach(function (x, k) {
+          var b = bpbOf(x.product, x.size), ctn = b && x.batches ? Math.round(x.batches * b) : 0, inf = info.filter(function (y) { return y.product === x.product; })[0];
+          h += '<div class="pr"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span><b>' + esc(x.product) + '</b> ' + esc(x.size || '') + '</div>' +
+            '<div><span class="bt">' + fmtN(x.batches || 0) + '</span> <span class="sub">batches' + (x.est ? ' (est.)' : '') + '</span></div>' +
+            (ctn ? '<div class="sub">≈ ' + fmtN(ctn) + ' ctn</div>' : '') +
+            (inf && (inf.dest || inf.p) ? '<div class="sub">' + (inf.dest ? esc(inf.dest) : '') + (inf.dest && inf.p ? ' · ' : '') + (inf.p ? 'P ' + U.nice(inf.p) : '') + '</div>' : '');
+        });
+        if (L.co) h += '<span class="co">⇄ ' + L.co.kinds.map(function (k) { return { size: 'size', product: 'product', both: 'product + size' }[k]; }).join(', ') + ' change</span>';
+        if (act && act.ctn) h += '<div class="act">✓ made ' + fmtN(act.ctn) + ' ctn</div>';
+        h += '</div>';
+      });
+      h += '</div></div></div>';
+    });
+    return h + '</div>';
+  }
+  var _vFL = vForecast;
+  vForecast = function (fc) {
+    var h = _vFL(fc), x; try { x = lanesHTML(); } catch (e) { x = ''; console.warn('lanes', e); }
+    var i = h.indexOf('<div class="addrun">'); return !x || i < 0 ? h : h.slice(0, i) + x + h.slice(i);
+  };
+})();
