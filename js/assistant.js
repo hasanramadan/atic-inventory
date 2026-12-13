@@ -631,6 +631,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   window.ATIC_ASK_CONTEXT = context; /* the whole-system summary her brain reads */
   /* ---------- her tools (12 Dec 2026): the AI assistant asks for exactly the data she needs, with full history ---------- */
   var TOOL_DEFS = [
+    ['get_full_report', 'FULL REPORT of one day or one lot (factory only, no sales): production per section with P/E groups, batches (opening, prepared, closing, used), raw materials used in kg, packaging used, stoppages, trucks loaded or planned, receipts, lab results, and for a lot the warehouse stock and destinations. Use it whenever the person asks for a full report / everything about a day or a lot.', { date: 'YYYY-MM-DD (for a day report)', lot: 'lot number, e.g. 26346 or 26346-2 (for a lot report)' }],
     ['get_packaging', 'Packaging materials (bottles, caps, labels, cartons, shrink, sleeves...): stock now in pieces, use per production day, days left, lead time, what is on order, and the status: ORDER NOW / ORDER SOON / ON ORDER / OK. Use for packaging shortage, what to order, \"are we short on packaging\".', { name: 'optional: one item or group, e.g. labels, caps, GM 750' }],
     ['get_day', 'Everything about ONE day in one call: what was produced (actuals), the plan, trucks loaded or planned that day, lab tests and receipts. Use for \"today\", \"yesterday\", \"what happened on 10 Dec\".', { date: 'YYYY-MM-DD' }],
     ['get_history', 'Her long memory: the WHOLE history of the factory since the first record, month by month: production (days, cartons and batches per product), loadings (cartons per destination), lab (sessions, samples, out-of-limit results per product) and receipts. Use it for trends, totals, comparisons between months, records, "ever", "since", "last year".', {}],
@@ -648,6 +649,59 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
   async function docsAll() { return (await A.docs.loadAll()).data; }
   var TOOLS = {
+    get_full_report: async function (a) {
+      var d = await docsAll(), out = [], lot = String(a.lot || '').trim(), date = a.date || '';
+      var act = (await A.planner.list('actuals')).map(function (x) { var o = x.data || {}; o.id = x.id; return o; });
+      var rows = act.filter(function (o) { return lot ? String(o.lot || '').indexOf(lot) === 0 : String(o.date || o.id).slice(0, 10) === date; }).sort(function (x, y) { return x.id < y.id ? -1 : 1; });
+      if (!rows.length && !date) return 'No production found for lot ' + lot + '.';
+      var dates = {}; rows.forEach(function (o) { dates[String(o.date || o.id).slice(0, 10)] = 1; }); if (date) dates[date] = 1; var D = Object.keys(dates).sort();
+      out.push('FULL REPORT · ' + (lot ? 'LOT ' + lot : 'DAY ' + date) + (lot ? ' · produced on ' + D.join(', ') : ''));
+      /* recipes: the one in use for each product, per section */
+      var R = d.recipes || {}, base = (d.baseline || {}).materials || [], KG = { iraqi: 25, uae: 25, irani: 25, sugar: 50, citric: 25, citricmono: 25, turbid: 10 };
+      var mname = function (k) { var m = base.filter(function (b) { return b.id === k; })[0]; return k === 'citricmono' ? 'Citric acid monohydrate' : k === 'inv-color' ? 'Colour' : m ? m.name : k; };
+      var munit = function (k) { var m = base.filter(function (b) { return b.id === k; })[0]; return k === 'citricmono' ? 'bag' : m ? (m.recipeUnit || m.unit) : 'kg'; };
+      var recipeOf = function (prod, sec) { var iu = (R.inUse || {})[prod], v = iu && ((R.variants || {})[prod] || {})[iu.recipe]; var x = (v && v[sec]) || ((R.recipes || {})[prod] || {})[sec] || {}; return x; };
+      var rawTot = {}, pkTot = {}, P = null;
+      try { if (!window.ATICPackaging || !window.ATICPackaging.forecastData) await loadScript('js/packaging.js?v=br3'); P = await window.ATICPackaging.forecastData(A.sb); } catch (e) {}
+      out.push('\n== PRODUCTION ==');
+      rows.forEach(function (o) {
+        var sec = o.sec || String(o.id).slice(11), S = sec === 'S2' ? 'SEC-2' : 'SEC-1';
+        out.push(String(o.date || o.id).slice(0, 10) + ' · Section ' + sec.replace('S', '') + ' · lot ' + (o.lot || '') + ' · work ' + (o.workMin || '') + ' min · filling ' + (o.fillMin || '') + ' min · operational stop ' + (o.opMin == null ? '' : o.opMin) + ' · technical ' + (o.techMin == null ? '' : o.techMin) + (o.lastBox ? ' · last box ' + o.lastBox : '') + (o.speed && o.speed.ctnPerHour ? ' · ' + o.speed.ctnPerHour + ' ctn/h' : ''));
+        (o.runs && o.runs.length ? o.runs : [o]).forEach(function (q) {
+          var used = (q.opening != null || q.closing != null) ? (Number(q.opening) || 0) + (Number(q.batches) || 0) - (Number(q.closing) || 0) : Number(q.batches) || 0; used = Math.round(used * 100) / 100;
+          out.push('  RUN ' + q.product + ' ' + (q.size || '') + (q.prepOnly ? ' (prepared only)' : '') + ' · ' + (q.boxes || 0) + ' ctn · BATCHES opening ' + (q.opening == null ? '–' : q.opening) + ', prepared ' + (q.batches == null ? '–' : q.batches) + ', closing ' + (q.closing == null ? '–' : q.closing) + ', USED ' + used + (used && q.boxes ? ' · ' + Math.round(q.boxes / used * 100) / 100 + ' ctn/batch' : ''));
+          (q.pe || []).forEach(function (g) { out.push('    P ' + g.p + ' / E ' + g.e + ' = ' + g.ctn + ' ctn'); });
+          /* raw materials used = batches used × recipe of that section */
+          var rc = recipeOf(q.product, S); Object.keys(rc).forEach(function (k) { var v = Number(rc[k]) || 0; if (!v || typeof rc[k] !== 'number') return; rawTot[k] = (rawTot[k] || 0) + v * used; });
+          /* packaging used = cartons × per-carton recipe */
+          if (P && q.boxes > 0) { var key = Object.keys(P.recipes || {}).filter(function (k) { return k.indexOf(q.product + '|' + q.size + '|') === 0; }).sort(function (a2, b2) { return (b2.indexOf('Yamama') >= 0) - (a2.indexOf('Yamama') >= 0); })[0]; var pr = key ? P.recipes[key] : null; if (pr) Object.keys(pr).forEach(function (k) { pkTot[k] = (pkTot[k] || 0) + pr[k] * q.boxes; }); }
+        });
+        if (o.reasons) out.push('  STOPPAGES: ' + String(o.reasons).slice(0, 900));
+        if (o.notes) out.push('  NOTES: ' + String(o.notes).slice(0, 700));
+      });
+      if (!rows.length) out.push('No production saved in the Line Planner for this day.');
+      out.push('\n== RAW MATERIALS USED (batches used × recipe in use) ==');
+      Object.keys(rawTot).forEach(function (k) { var v = rawTot[k], u = munit(k), kg = KG[k] ? v * KG[k] : (u === 'kg' ? v : null); out.push(mname(k) + ': ' + Math.round(v * 100) / 100 + ' ' + u + (kg != null && u !== 'kg' ? ' = ' + Math.round(kg) + ' kg' : '')); });
+      if (!Object.keys(rawTot).length) out.push('none');
+      out.push('\n== PACKAGING USED (cartons × packaging recipe) ==');
+      var pname = function (k) { var it = P && (P.items || []).filter(function (x) { return x.id === k; })[0]; return it ? it.name : k; };
+      Object.keys(pkTot).forEach(function (k) { out.push(pname(k) + ': ' + Math.round(pkTot[k]).toLocaleString('en-US') + ' pcs'); });
+      if (!Object.keys(pkTot).length) out.push('none or no packaging recipe');
+      /* trucks */
+      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=br4'); var fs = await window.ATICFinished.summary(A);
+        out.push('\n== TRUCKS / LOADINGS ==');
+        var ld = (fs ? fs.loads : []).filter(function (x) { return lot ? String(x.items || '').indexOf('lot ' + lot) >= 0 : (x.date === date || x.planned === date); });
+        out.push(ld.map(function (x) { return 'DN ' + x.dn + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED ' + (x.loadedOn || x.date) : 'PLANNED ' + (x.planned || '')) + ' · ' + x.cartons + ' ctn' + (lot ? ' · ' + String(x.items).split('; ').filter(function (i) { return i.indexOf('lot ' + lot) >= 0; }).join('; ') : ' · ' + x.items); }).join('\n') || 'none');
+        if (lot) { out.push('\n== WAREHOUSE NOW (this lot) =='); out.push((fs ? fs.stock : []).filter(function (x) { return String(x.lot).indexOf(lot) === 0; }).map(function (x) { return x.item + ' lot ' + x.lot + ' · P ' + x.prod + ' / E ' + x.exp + ' · ' + x.cartons + ' ctn left' + (x.destinations ? ' · destinations: ' + x.destinations : ' · no destination'); }).join('\n') || 'nothing left in the warehouse'); }
+      } catch (e) { out.push('trucks: could not read'); }
+      /* receipts and lab on the day(s) */
+      var rr = []; for (var i = 0; i < D.length; i++) { try { rr.push(await TOOLS.get_receipts({ from: D[i], to: D[i] })); } catch (e) {} }
+      out.push('\n== RECEIPTS ==\n' + (rr.join('\n') || 'none'));
+      var lb = []; for (var j = 0; j < D.length; j++) { try { lb.push(await TOOLS.get_lab({ from: D[j], to: D[j] })); } catch (e) {} }
+      var labTxt = lb.join('\n'); if (lot) { var only = labTxt.split('\n').filter(function (l2) { return l2.indexOf(lot) >= 0; }); if (only.length) labTxt = only.join('\n') + '\n(lab lines that name this lot)'; }
+      out.push('\n== LAB ==\n' + (labTxt.slice(0, 2500) || 'none'));
+      return cut(out.join('\n'), 9000);
+    },
     get_packaging: async function (a) {
       if (!window.ATICPackaging || !window.ATICPackaging.forecastData) await loadScript('js/packaging.js?v=br1');
       var D = await window.ATICPackaging.forecastData(A.sb); if (!D) return 'Packaging is not set up.';
@@ -744,7 +798,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.6', date: '2026-12-13', changelog: [
+  window.ATIC_AI = { version: '3.7', date: '2026-12-13', changelog: [
+    ['3.7', '2026-12-13', 'Full report of a day or a lot: production, batches, raw materials and packaging used, stoppages, trucks, receipts, lab, warehouse. Full sales report for the 3 sales users. Lighter questions (fewer rate limits).'],
     ['3.6', '2026-12-13', 'Read, receive, confirm: prepares packaging and raw-material receipts, destinations for finished-goods lots, trucks loaded; every change waits for Confirm. Sales filter by client and type.'],
     ['3.5', '2026-12-13', 'Knows who is who (general manager, financial manager, factory manager, industrial engineer, data analyst). Sales only for Mohamad, Bashar and Hasan. The Lab account asks only about the lab.'],
     ['3.4', '2026-12-13', 'Says hello back. Interactive answers: number cards, charts, sortable tables. Actions: she prepares a packaging receipt and you press Confirm. Remove questions on her brain page.'],

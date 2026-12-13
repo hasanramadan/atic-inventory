@@ -126,7 +126,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=br5"></script>
-<script src="js/assistant.js?v=br21"></script>
+<script src="js/assistant.js?v=br22"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -237,6 +237,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       'PEOPLE at ATIC (number · name · role): #1 Hasan Ramadan, data analyst (he built the website and you); #2 Mohamad, general manager; #3 Bashar Haidar, financial manager; #4 Dr. Hiyam El Kojok, factory manager; #5 Yasser Mansour, industrial engineer; #6 the Lab account, laboratory team.\n' +
       'SALES RULE: only Mohamad, Bashar and Hasan (with their own accounts) can see sales. ' + (SALES ? 'This person may see sales.' : 'This person may NOT see sales: never give sales, invoices, clients or revenue; say politely that sales are only for the general manager, the financial manager and the data analyst.') + '\n' +
       (LABONLY ? 'LAB ACCOUNT: this is the Lab account. Answer ONLY questions about the lab (tests, results, samples, limits, lab stock). For anything else, say politely that the Lab account can ask only about the lab.\n' : '') +
+      'FULL REPORT: when asked for a full report of a day or a lot (factory), use get_full_report and show EVERY section with headings and small tables: Production (per section, P/E groups), Batches (opening, prepared, closing, used, cartons per batch), Raw materials used (with kg), Packaging used, Stoppages, Trucks, Receipts, Lab' + ' and for a lot: Warehouse now and destinations. Never put sales in a factory full report. A FULL SALES REPORT (only for Mohamad, Bashar, Hasan) uses get_sales: totals, invoices, sales support, net, by client, and every document.\n' +
       'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings. A truck LOADED on a day counts for that day even if it was planned for another day; PLANNED means not loaded yet. Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
       'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the DATA you already have. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question. English question -> 100% English: not one Arabic word or letter, product names in English (grenadine molasses, rose water, blossom water, lemon substitute, white vinegar or GM, RW, BW, LS, WV). Arabic question -> friendly Levantine/Gulf Arabic, and only then use the Arabic product names: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: SALES SUPPORT = credit notes (RINV/...), money given back to a client, shown as negative OMR; when asked about sales support list EVERY credit note from the data with its total; batch = one tank prepared; P/E = production and expiry dates (one lot can have SEVERAL P/E groups: always list every group with its cartons); ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
@@ -267,6 +268,13 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
     if (/short|shortage|نقص|ناقص/i.test(q) && /packag|تغليف|pack\b/i.test(q)) { t = t.filter(function (x) { return x !== 'get_packaging' && x !== 'get_overview'; }); t.unshift('get_packaging'); }
     var day = /today|اليوم|هلق|now\b/i.test(q) ? today : /yesterday|مبارح|امبارح|البارحة/i.test(q) ? y : null;
+    var dm = q.match(/\b(20\d\d-\d\d-\d\d)\b/); if (dm) day = dm[1];
+    var dd = q.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if (dd && !dm) { var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1, yr = new Date().getFullYear(); day = yr + '-' + String(mo).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); }
+    var lotm = q.match(/\b(26\d{3}(?:-[12])?)\b/);
+    if (/full report|complete report|everything about|all (the )?details|تقرير كامل|كل شي|تقرير شامل/i.test(q)) {
+      if (/sale|invoice|مبيعات/i.test(q)) return { tools: ['get_sales'], day: day, full: 'sales' };
+      return { tools: ['get_full_report'], day: day, lot: lotm ? lotm[1] : null, full: 'factory' };
+    }
     return { tools: t.slice(0, 2), day: day };
   }
   /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
@@ -275,11 +283,11 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     if (R.day && !R.tools.length) R.tools = ['get_day'];
     R.tools = R.tools.filter(allowed); if (LABONLY && /lab|test|sample|result|عينة|فحص|مختبر/i.test(q) && R.tools.indexOf('get_lab') < 0) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
-      var fn = R.tools[i], args = fn === 'get_sales' ? { question: q } : {}; if (R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      var fn = R.tools[i], args = fn === 'get_sales' ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
       var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
       li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
-      used.push({ fn: fn, args: args }); out.push('== ' + fn + JSON.stringify(args) + ' ==\n' + String(r).slice(0, fn === 'get_day' || fn === 'get_production' || fn === 'get_sales' ? 6000 : 3200));
+      used.push({ fn: fn, args: args }); out.push('== ' + fn + JSON.stringify(args) + ' ==\n' + String(r).slice(0, fn === 'get_full_report' ? 8000 : fn === 'get_day' || fn === 'get_production' || fn === 'get_sales' ? 6000 : 3200));
     }
     var sm = q.match(/\b(?:sec(?:tion)?|line|s)\s*-?\s*([12])\b|\b26\d{3}-([12])\b|(?:سكشن|خط|قسم)\s*([12١٢])/i), sn = sm ? (sm[1] || sm[2] || ({'١':'1','٢':'2'}[sm[3]] || sm[3])) : null;
     return { section: sn, text: (sn ? '\n(The question is ONLY about Section ' + sn + ' / Line ' + sn + ', lot suffix -' + sn + ': do not show the other section.)' : '') + (out.length ? '\n\nDATA already read for you (use it; call other tools only if something is missing):\n' + out.join('\n\n') : ''), day: R.day };
@@ -430,7 +438,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   /* the chat */
   var HIST = [];
-  var TOOLNAME = { get_history: ['Long memory', 'atic-brain.html'], get_packaging: ['Packaging', 'packaging.html'], propose_packaging_receipt: ['Prepared change', 'packaging.html'], propose_destination: ['Prepared change', 'finished.html'], propose_raw_receipt: ['Prepared change', 'materials.html#overview'], propose_truck_loaded: ['Prepared change', 'finished.html'], get_day: ['The day', 'today.html'], get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
+  var TOOLNAME = { get_full_report: ['Full report', 'line.html'], get_history: ['Long memory', 'atic-brain.html'], get_packaging: ['Packaging', 'packaging.html'], propose_packaging_receipt: ['Prepared change', 'packaging.html'], propose_destination: ['Prepared change', 'finished.html'], propose_raw_receipt: ['Prepared change', 'materials.html#overview'], propose_truck_loaded: ['Prepared change', 'finished.html'], get_day: ['The day', 'today.html'], get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
   function scroll() { $('scr').scrollTop = 1e9; }
   function addUser(t) { var el = document.createElement('div'); el.className = 'm u'; el.textContent = t; el.dir = isAr(t) ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); }
   function addHer(html, ar) { var el = document.createElement('div'); el.className = 'm a'; el.innerHTML = html; el.dir = ar ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); return el; }
@@ -450,7 +458,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   var CFGX = window.ATIC_CONFIG || {}, CLOUD = CFGX.brainUrl || (CFGX.url + '/functions/v1/atic-brain');
   async function cloud(messages, tools) {
-    try { return await cloud1(messages, tools); } catch (e) { trace('busy, trying again…'); await new Promise(function (r) { setTimeout(r, 4000); }); return await cloud1(messages, tools); } /* one retry before the website's own engine answers */
+    for (var t = 0; t < 3; t++) { try { return await cloud1(messages, tools); } catch (e) { var m = String(e.message || e).match(/try again in ([\d.]+)s/), w = m ? Math.min(30, Math.ceil(+m[1]) + 1) : 4; if (t === 2) throw e; trace('free limit busy · waiting ' + w + ' s'); $('st').textContent = 'waiting ' + w + ' s'; await new Promise(function (r) { setTimeout(r, w * 1000); }); } } /* waits the time the AI host asks, then tries again (twice) */
   }
   async function cloud1(messages, tools) {
     var tok = ((((await sb.auth.getSession()).data || {}).session || {}).access_token) || '';
@@ -469,7 +477,11 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       step(ar ? 'عم شوف الداتا…' : 'reading the data…');
       var pre = await prefetch(q, used);
       var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
-      var defs = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).concat(LABONLY ? [] : ACTION_DEFS).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
+      var want = route(q).tools, isAct = /\b(add|give|assign|put|set|receiv|arriv|came|got|loaded|mark|record|enter)\b|أضف|ضيف|سجّل|سجل|استلم|وصل|وصلت|حمّل|حملنا/i.test(q);
+      var ACT = LABONLY || !isAct ? [] : ACTION_DEFS.filter(function (d) { var n = d.function.name; return n === 'propose_destination' ? /destin|give|assign|ksa|uae|gulf|kuwait|lebanon|client|وجهة/i.test(q) : n === 'propose_truck_loaded' ? /load|truck|dn|حمّل|حملنا|تريلا|شاحنة/i.test(q) : n === 'propose_raw_receipt' ? !/bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|قناني|غطا|ليبل/i.test(q) : /bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|packag|قناني|غطا|ليبل/i.test(q); });
+      /* only the tools that fit the question: fewer words for the AI, fewer free-limit errors */
+      var READ = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).filter(function (d) { var n = d.function.name; return !want.length || want.indexOf(n) >= 0 || ['get_day', 'get_history', 'get_overview'].indexOf(n) >= 0 || (n === 'get_finished_goods' && isAct) || (n === 'get_loadings' && /truck|dn|load/i.test(q)); });
+      var defs = READ.concat(ACT).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
       for (var round = 0; round < 5; round++) {
         trace('thinking (round ' + (round + 1) + ')…'); state('think');
         var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
