@@ -631,6 +631,30 @@
         loads: allLoads(L).map(function (x) { var t = 0; (x.picks || []).forEach(function (q) { t += q.qty || 0; }); return { dn: x.dn || '', dest: x.dest || '', date: (x.status === 'loaded' ? (x.loadedOn || x.date) : x.date) || '', planned: x.date || '', loadedOn: x.loadedOn || '', status: x.status || '', cartons: t, pallets: x.pallets || '', items: (x.picks || []).map(function (q) { return name(q.line) + ' ' + q.qty; }).join('; ') }; })
       };
     },
+    /* for ATIC actions (13 Dec 2026): find lots, and give cartons of one lot a destination (called only after a person presses Confirm) */
+    findLines: async function (A0, q) {
+      if (A0) A = A0; await load(); if (!F) return [];
+      var lot = String(q.lot || '').trim(), it = String(q.item || '').toLowerCase().replace(/\s+/g, '');
+      return lines().filter(function (l) { return l.left > 0 && (!lot || String(l.lot).indexOf(lot) === 0) && (!q.prod || l.prod === q.prod) && (!it || shortName(l.k).toLowerCase().replace(/\s+/g, '').indexOf(it) >= 0); })
+        .map(function (l) { return { id: l.id, lot: l.lot || '', item: shortName(l.k), prod: l.prod || '', exp: l.exp || '', left: Math.round(l.left), free: Math.max(0, Math.round(l.left - l.dq)), dests: l.alloc.map(function (x) { return (x.dest || '') + (x.dn ? ' DN ' + x.dn : '') + ' ' + (x.qty || 0); }).join('; ') }; });
+    },
+    addDestination: async function (A0, id, x) {
+      if (A0) A = A0; await load(); if (!F) throw new Error('Finished goods not loaded');
+      var l = lines().filter(function (z) { return z.id === id; })[0]; if (!l) throw new Error('Lot line not found');
+      F.alloc = F.alloc || {}; if (!F.alloc[id]) F.alloc[id] = l.alloc.map(function (y) { return Object.assign({}, y); });
+      var al = F.alloc[id], others = al.reduce(function (t, y) { return t + (y.qty || 0); }, 0), q = Math.round(Number(x.qty));
+      if (!(q > 0) || q > l.left - others) throw new Error('Cartons must be between 1 and ' + Math.round(l.left - others));
+      al.push({ dest: String(x.dest || '').trim(), qty: q, dn: String(x.dn || '').trim(), loadDate: x.loadDate || null, note: x.note || 'added through ATIC', by: who(), at: new Date().toISOString() });
+      if (F.assign && F.assign[id]) F.assign[id].dest = '';
+      await A.docs.save('finished', F); return { lot: l.lot, item: shortName(l.k), qty: q };
+    },
+    openTrucksList: async function (A0) { if (A0) A = A0; await load(); if (!F) return []; var L = lines(); return openTrucks(L).map(function (t) { var I = loadInfo(t, L); return { id: t.id, dn: t.dn, dest: t.dest, date: t.date || '', cartons: Math.round(I.ctn), pallets: Math.round(I.pal * 10) / 10, cap: I.cap }; }); },
+    markLoaded: async function (A0, id, d) {
+      if (A0) A = A0; await load(); var L = lines(), t = allLoads(L).filter(function (x) { return x.id === id; })[0]; if (!t || t.status === 'loaded') throw new Error('Truck not found or already loaded');
+      if (t.auto) F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: t.dest, dn: t.dn, date: t.date, pallets: t.pallets, picks: withSamples(t.picks, t), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true, via: 'ATIC' }]);
+      else { var ld = (F.loads || []).filter(function (x) { return x.id === id; })[0], pk = t.picks.filter(function (p) { return !p.sample; }); if (!pk.length) throw new Error('This truck has no lots yet'); ld.picks = withSamples(pk, ld); ld.status = 'loaded'; ld.loadedOn = d; ld.loadedBy = who(); ld.via = 'ATIC'; }
+      await A.docs.save('finished', F); return { dn: t.dn, dest: t.dest };
+    },
     start: async function () {
       A = await ATIC.boot({ page: 'finished', area: 'finished', subs: [] }); if (!A) return;
       await load();
