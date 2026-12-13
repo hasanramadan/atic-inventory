@@ -491,7 +491,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   /* settings */
   async function people() { var r = await sb.from('profiles').select('id,full_name,username').order('full_name'); return (r.data || []).filter(function (p) { return ATIC.brainOK({ id: p.id }) || p.id === P.id; }); }
-  function voiceOpts(l) { var want = l === 'ar' ? /^ar/i : /^en/i, cur = voiceFor(l); return speechSynthesis.getVoices().filter(function (v) { return want.test(v.lang) && !MALE.test(v.name); }).map(function (v) { return '<option' + (cur && cur.name === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') || '<option>(no voice for this language on this device)</option>'; }
+  function voiceOpts(l) { var want = l === 'ar' ? /^ar/i : /^en/i, cur = voiceFor(l), k = 0; /* no voice names shown: Voice 1, Voice 2... (value = the real voice) */ return speechSynthesis.getVoices().filter(function (v) { return want.test(v.lang) && !MALE.test(v.name); }).map(function (v) { k++; return '<option value="' + esc(v.name) + '"' + (cur && cur.name === v.name ? ' selected' : '') + '>' + (l === 'ar' ? 'Arabic' : 'English') + ' voice ' + k + (/natural|online|neural/i.test(v.name) ? ' (clear)' : '') + '</option>'; }).join('') || '<option value="">(no voice for this language on this computer)</option>'; }
   function pcard(id, nm, c) {
     c = Object.assign({}, DEF[id] || {}, c || {}); return '<div class="pp" data-id="' + id + '"><b>' + esc(nm) + '</b><div class="row"><div><label>Title (EN)</label><input data-k="title_en" value="' + esc(c.title_en || '') + '" placeholder="Dr. (or empty)"></div><div><label>اللقب (AR)</label><input data-k="title_ar" dir="rtl" value="' + esc(c.title_ar || '') + '"></div></div>' +
       '<div class="row"><div><label>Name (EN)</label><input data-k="name_en" value="' + esc(c.name_en || '') + '"></div><div><label>الاسم (AR)</label><input data-k="name_ar" dir="rtl" value="' + esc(c.name_ar || '') + '"></div></div>' +
@@ -501,7 +501,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var d = $('drw'), owner = !!P.is_owner, list = owner ? await people() : [{ id: P.id, full_name: P.full_name || P.username }];
     d.innerHTML = '<button class="sb x" id="dx">' + ICON.x + '</button><h3>ATIC settings</h3>' +
       '<h4 class="lab">On a call</h4><label>Language</label><select id="cl"><option value="en"' + (LANG !== 'ar' ? ' selected' : '') + '>English</option><option value="ar"' + (LANG === 'ar' ? ' selected' : '') + '>العربية</option></select>' +
-      '<label>English voice</label><select id="ve">' + voiceOpts('en') + '</select><label>Arabic voice</label><select id="va">' + voiceOpts('ar') + '</select><p class="hint">Edge has the clearest "Natural" voices. Arabic voices: Windows Settings → Time & language → Speech → Add voices.</p>' +
+      '<label>English voice</label><select id="ve">' + voiceOpts('en') + '</select><label>Arabic voice</label><select id="va">' + voiceOpts('ar') + '</select><p class="hint">She picks a clear woman\'s voice by herself. Microsoft Edge has the clearest Arabic and English voices. More voices: Windows Settings → Time & language → Speech → Add voices.</p>' +
       '<h4 class="lab">' + (owner ? 'How ATIC greets each person' : 'How ATIC greets you') + '</h4>' + list.map(function (p) { return pcard(p.id, p.full_name || p.username, CFG.people[p.id]); }).join('') +
       '<button class="callb" id="sv">Save</button>';
     d.classList.add('open');
