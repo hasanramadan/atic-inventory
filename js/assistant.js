@@ -603,7 +603,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   }
 
   /* ---------- the chat window ---------- */
-  var css = '.asst-btn{position:fixed;left:18px;bottom:18px;z-index:60;border:0;border-radius:999px;padding:12px 18px;font:600 15px var(--f-body);color:#fff;background:linear-gradient(135deg,#18374B,#2a7a5b);box-shadow:0 10px 24px rgba(8,42,32,.35);cursor:pointer}' +
+  var css = '.asst-btn{position:fixed;left:18px;bottom:18px;z-index:60;border:0;border-radius:999px;padding:12px 18px;font:600 15px var(--f-body);color:#fff;background:linear-gradient(135deg,#18374B,#2B79A8);box-shadow:0 10px 24px rgba(20,38,58,.3);display:inline-flex;align-items:center;gap:8px;text-decoration:none;letter-spacing:.08em;cursor:pointer}' +
     '.asst{position:fixed;left:18px;bottom:76px;z-index:61;width:min(480px,calc(100vw - 36px));height:min(640px,calc(100vh - 110px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}' +
     '.asst header{padding:12px 14px;background:linear-gradient(135deg,#18374B,#2a7a5b);color:#fff;display:flex;justify-content:space-between;align-items:center}.asst header b{font:600 15px var(--f-display)}.asst header button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;margin-left:6px}' +
     '.asst .log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}.asst .log>*{flex:none}.asst.big{width:min(820px,calc(100vw - 36px));height:calc(100vh - 100px)}.asst .m{max-width:90%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap}.asst .u{align-self:flex-end;background:var(--brand);color:var(--brand-ink)}.asst .a{align-self:flex-start;background:var(--surface-2)}.asst .e{align-self:flex-start;background:var(--red-soft);color:var(--red)}' +
@@ -667,7 +667,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var M = {}, first = {}, mk = function (d) { return String(d || '').slice(0, 7); }, g = function (m) { return M[m] || (M[m] = { pd: {}, days: 0, ctn: {}, bt: {}, load: {}, lab: {}, labS: 0, labBad: 0, rec: 0 }); }, fst = function (k, d) { if (d && (!first[k] || d < first[k])) first[k] = d; };
       var act = (await A.planner.list('actuals').catch(function () { return []; })).map(function (x) { var o = x.data || {}; o.id = x.id; return o; });
       act.forEach(function (o) { var d = String(o.date || o.id).slice(0, 10), m = g(mk(d)); fst('production', d); if (!m.pd[d]) { m.pd[d] = 1; m.days++; } (o.runs && o.runs.length ? o.runs : [o]).forEach(function (q) { var k = (q.product || '?') + ' ' + (q.size || ''); m.ctn[k] = (m.ctn[k] || 0) + (Number(q.boxes) || 0); m.bt[k] = (m.bt[k] || 0) + (Number(q.batches) || 0); }); });
-      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=br2'); var fs = await window.ATICFinished.summary(A); (fs ? fs.loads : []).forEach(function (x) { if (!x.date || x.status !== 'loaded') return; fst('loadings', x.date); var m = g(mk(x.date)); m.load[x.dest || '?'] = (m.load[x.dest || '?'] || 0) + (Number(x.cartons) || 0); }); } catch (e) {}
+      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=br3'); var fs = await window.ATICFinished.summary(A); (fs ? fs.loads : []).forEach(function (x) { if (!x.date || x.status !== 'loaded') return; fst('loadings', x.date); var m = g(mk(x.date)); m.load[x.dest || '?'] = (m.load[x.dest || '?'] || 0) + (Number(x.cartons) || 0); }); } catch (e) {}
       try { var L = await labLoad(); L.ses.forEach(function (se) { if (!se.date) return; fst('lab', se.date); var m = g(mk(se.date)), p = L.prod[se.productId] || { name: se.productId, tests: [] }, sm = L.sam.filter(function (x) { return x.sessionId === se.id; }); m.lab[p.name] = (m.lab[p.name] || 0) + 1; m.labS += sm.length; sm.forEach(function (x) { (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) { if (o.bad) m.labBad++; }); }); }); }); } catch (e) {}
       try { var d = await docsAll(); ((d.packaging || {}).receipts || []).concat(((d.inventory || {}).moves || []).filter(function (x) { return x.kind === 'receipt'; })).forEach(function (r) { var dt = String(r.date || r.at || '').slice(0, 10); if (!dt) return; fst('receipts', dt); g(mk(dt)).rec++; }); } catch (e) {}
       var top = function (o, n) { return Object.keys(o).filter(function (k) { return o[k]; }).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n || 9).map(function (k) { return k.trim() + ' ' + Math.round(o[k]); }).join(', '); };
@@ -692,13 +692,13 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       return out.length ? cut(out.join('\n'), 8000) : 'No plan saved for those dates (plan covers ' + (pl.from || '?') + ' to ' + (pl.to || '?') + ').';
     },
     get_finished_goods: async function () {
-      if (!window.ATICFinished) await loadScript('js/finished.js?v=br2');
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=br3');
       var s = await window.ATICFinished.summary(A); if (!s) return 'Finished goods are not set up.';
       var t = 0; s.stock.forEach(function (x) { t += x.cartons; });
       return cut('Warehouse now (count ' + s.countDate + ' + production after it − loaded): ' + t + ' cartons\n' + s.stock.map(function (x) { return x.item + ' · lot ' + x.lot + ' · ' + x.cartons + ' ctn · P ' + x.prod + ' E ' + x.exp + (x.destinations ? ' · for: ' + x.destinations : ' · free'); }).join('\n'), 9000);
     },
     get_loadings: async function (a) {
-      if (!window.ATICFinished) await loadScript('js/finished.js?v=br2');
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=br3');
       var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
       var L = s.loads.filter(function (x) { return x.date ? inR(x.date, a) : x.status !== 'loaded'; });
       return L.length ? cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED on ' + (x.loadedOn || x.date) + (x.planned && x.planned !== x.loadedOn ? ' (was planned for ' + x.planned + ')' : '') : 'PLANNED, not loaded yet' + (x.planned ? ', loading date ' + x.planned : '')) + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
@@ -752,7 +752,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     if (document.querySelector('.asst-btn')) return;
     /* 12 Dec 2026: the old "Ask ATIC" chat button is hidden. Only her button stays, for the people allowed to talk to her. */
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-    if (window.ATIC && ATIC.brainOK && ATIC.brainOK(A.profile)) { var cb = document.createElement('a'); cb.className = 'asst-btn'; cb.href = 'brain.html'; cb.innerHTML = '◉ ATIC'; cb.title = 'ATIC, the factory AI'; document.body.appendChild(cb); }
+    if (window.ATIC && ATIC.brainOK && ATIC.brainOK(A.profile)) { var cb = document.createElement('a'); cb.className = 'asst-btn'; cb.href = 'brain.html'; cb.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>ATIC'; cb.title = 'ATIC, the factory AI'; document.body.appendChild(cb); }
     return;
     var b = document.createElement('button');
     var w = null;
