@@ -237,7 +237,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   /* the router: from the words of the question, tell her which data to open first (so she never guesses) */
   var ROUTES = [
     [/truck|load|lorr|container|shipment|dispatch|deliver|\bdn\b|delivery note|شحن|شحنة|تحميل|حمّل|حملنا|تريلا|كونتينر|سيارة|سيارات/i, 'get_loadings'],
-    [/packag|carton|box(es)?\b|label|cap|lid|bottle|shrink|sleeve|preform|tape|تغليف|كرتون|ليبل|ملصق|غطا|أغطية|قناني|قنينة|علب/i, 'get_packaging'],
+    [/packag|empty carton|label|\bcaps?\b|\blids?\b|bottle|shrink|sleeve|preform|tape|partition|تغليف|كرتون|ليبل|ملصق|غطا|أغطية|قناني|قنينة|علب/i, 'get_packaging'],
     [/lab|test|brix|ph\b|micro|e\.? ?coli|sample|quality|qc|مختبر|فحص|عينة|عينات|جودة/i, 'get_lab'],
     [/plan|schedule|tomorrow|next week|خطة|بكرا|الأسبوع الجاي/i, 'get_factory_plan'],
     [/finished|warehouse|stock of (gm|rw|bw|ls|wv)|expiry|lot\b|مستودع|بضاعة جاهزة|انتهاء/i, 'get_finished_goods'],
@@ -313,6 +313,13 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       if (w.dataset.w === 'kpi' && Array.isArray(j)) w.outerHTML = '<div class="kpis">' + j.slice(0, 4).map(function (k) { return '<div class="kp"><small>' + esc(k.label || '') + '</small><b>' + esc(k.value == null ? '' : k.value) + '</b>' + (k.note ? '<em>' + esc(k.note) + '</em>' : '') + '</div>'; }).join('') + '</div>';
       else if (w.dataset.w === 'chart' && j && j.labels) w.outerHTML = chartSVG(j); else w.remove();
     });
+    el.querySelectorAll('.tw').forEach(function (tw) { var tb = tw.querySelector('table'); if (!tb || tb.rows.length < 3 || tw.previousElementSibling && tw.previousElementSibling.classList.contains('cbt')) return;
+      var hd = Array.prototype.map.call(tb.rows[0].cells, function (c) { return c.textContent.trim(); }), rows = Array.prototype.slice.call(tb.rows, 1), num = function (t) { var n = parseFloat(String(t).replace(/[, ]/g, '').replace(/[–-]$/, '')); return isNaN(n) ? null : n; };
+      var cols = []; for (var ci = 1; ci < hd.length; ci++) { var ok = rows.filter(function (r) { return r.cells[ci] && num(r.cells[ci].textContent) != null; }).length; if (ok >= Math.max(2, rows.length * 0.6)) cols.push(ci); }
+      if (!cols.length) return; var b = document.createElement('button'); b.className = 'sb cbt'; b.textContent = '📊 Chart'; b.style.cssText = 'margin:6px 0 0;font-size:12px'; tw.parentNode.insertBefore(b, tw);
+      b.onclick = function () { var nx = b.nextElementSibling; if (nx && nx.classList.contains('chw')) { nx.remove(); b.textContent = '📊 Chart'; return; } var rs = Array.prototype.slice.call(tb.rows, 1), use = cols.length > 4 ? cols.slice(1, 5) : cols;
+        var c = { type: rs.length > 8 ? 'line' : 'bar', labels: rs.map(function (r) { return r.cells[0].textContent.trim(); }), series: use.map(function (ci) { return { name: hd[ci], values: rs.map(function (r) { return num(r.cells[ci] ? r.cells[ci].textContent : '') || 0; }) }; }) };
+        b.insertAdjacentHTML('afterend', chartSVG(c)); b.textContent = '✕ Hide chart'; scroll(); }; });
     el.querySelectorAll('table').forEach(function (tb) { var ths = tb.rows[0] ? tb.rows[0].cells : []; Array.prototype.forEach.call(ths, function (th, ci) { th.title = 'Sort'; th.style.cursor = 'pointer'; th.onclick = function (e) { e.stopPropagation(); var rows = Array.prototype.slice.call(tb.rows, 1), dir = th.dataset.d === 'a' ? -1 : 1; th.dataset.d = dir > 0 ? 'a' : 'd'; var num = function (t) { var n = parseFloat(String(t).replace(/[, ]/g, '')); return isNaN(n) ? null : n; };
       rows.sort(function (a, b) { var x = a.cells[ci] ? a.cells[ci].textContent : '', y = b.cells[ci] ? b.cells[ci].textContent : '', nx = num(x), ny = num(y); return (nx != null && ny != null ? nx - ny : x.localeCompare(y)) * dir; }); rows.forEach(function (r) { tb.appendChild(r); }); }; }); });
   }
