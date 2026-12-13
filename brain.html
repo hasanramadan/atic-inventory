@@ -279,7 +279,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     return { tools: t.slice(0, 2), day: day };
   }
   /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
-  var FULLRPT = '';
+  var FULLRPT = '', LASTQ = '';
   async function prefetch(q, used) {
     var R = route(q), out = [];
     if (R.day && !R.tools.length) R.tools = ['get_day'];
@@ -354,7 +354,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   /* ---- ACTIONS: she PREPARES a change, you press Confirm (only people who can edit). Add more actions here later. ---- */
   var CARDS = [];
   var ACTION_DEFS = [{ type: 'function', function: { name: 'propose_packaging_receipt', description: 'Prepare a packaging receipt (bottles, caps, labels, cartons... that arrived) for the person to confirm. Nothing is saved until they press Confirm.', parameters: { type: 'object', properties: { item: { type: 'string', description: 'item name, e.g. "Glass bottle 300 ml"' }, qty: { type: 'number', description: 'how many, in the unit below' }, unit: { type: 'string', enum: ['pcs', 'pallet', 'box'], description: 'pcs, pallet or box' }, date: { type: 'string', description: 'YYYY-MM-DD, the day it arrived' }, ref: { type: 'string', description: 'short note: supplier, truck, PO' } }, required: ['item', 'qty', 'unit', 'date'] } } },
-    { type: 'function', function: { name: 'propose_destination', description: 'Prepare giving cartons of a finished-goods lot a destination (client country / customer), optionally with a DN and loading date, for the person to confirm. Nothing is saved until they press Confirm.', parameters: { type: 'object', properties: { lot: { type: 'string', description: 'lot, e.g. 26346-2' }, item: { type: 'string', description: 'optional product, e.g. GM 750ml' }, prod: { type: 'string', description: 'optional production date YYYY-MM-DD when the lot has several P/E groups' }, dest: { type: 'string', description: 'destination, e.g. KSA, UAE, Gulf Technical' }, qty: { type: 'number', description: 'cartons' }, dn: { type: 'string', description: 'optional DN number' }, load_date: { type: 'string', description: 'optional loading date YYYY-MM-DD' } }, required: ['lot', 'dest', 'qty'] } } },
+    { type: 'function', function: { name: 'propose_destination', description: 'Prepare giving cartons of a finished-goods lot a destination (client country / customer), optionally with a DN and loading date, for the person to confirm. Nothing is saved until they press Confirm.', parameters: { type: 'object', properties: { lot: { type: 'string', description: 'lot, e.g. 26346-2' }, item: { type: 'string', description: 'optional product, e.g. GM 750ml' }, prod: { type: 'string', description: 'production date YYYY-MM-DD: fill it whenever the person names the production date (e.g. "produced on 12 Dec" = 2026-12-12)' }, dest: { type: 'string', description: 'destination, e.g. KSA, UAE, Gulf Technical' }, qty: { type: 'number', description: 'cartons' }, dn: { type: 'string', description: 'optional DN number' }, load_date: { type: 'string', description: 'optional loading date YYYY-MM-DD' } }, required: ['lot', 'dest', 'qty'] } } },
     { type: 'function', function: { name: 'propose_raw_receipt', description: 'Prepare a raw-material receipt (sugar, salt, dates, citric, acetic acid, caramel, pomegranate, flavours...) for the person to confirm. If an open purchase order matches, the receipt is added to it.', parameters: { type: 'object', properties: { material: { type: 'string', description: 'e.g. acetic acid, sugar, salt, Iraqi dates' }, qty: { type: 'number', description: 'how many, in the unit below' }, unit: { type: 'string', description: 'can, bag, bucket, drum, kg or gal' }, date: { type: 'string', description: 'YYYY-MM-DD it arrived' }, note: { type: 'string', description: 'optional: supplier, truck, PO' } }, required: ['material', 'qty', 'unit', 'date'] } } },
     { type: 'function', function: { name: 'propose_truck_loaded', description: 'Prepare marking a planned truck (DN) as LOADED on a day, for the person to confirm.', parameters: { type: 'object', properties: { dn: { type: 'string', description: 'DN number, e.g. 778' }, date: { type: 'string', description: 'YYYY-MM-DD it was loaded' } }, required: ['dn', 'date'] } } }];
   async function pkgDoc() { var r = await sb.from('app_docs').select('data').eq('name', 'packaging').maybeSingle(); return (r.data && r.data.data) || null; }
@@ -403,6 +403,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       if (!window.ATICFinished || !window.ATICFinished.findLines) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/finished.js?v=br4'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       var L = await window.ATICFinished.findLines(A, { lot: a.lot, item: a.item, prod: a.prod });
       if (!L.length) return 'No cartons left in the warehouse for lot ' + a.lot + (a.item ? ' ' + a.item : '') + '. Ask the person to check the lot.';
+      if (L.length > 1 && !a.prod) { var qd = String(LASTQ || ''), dm = qd.match(/\b(20\d\d-\d\d-\d\d)\b/), dd = qd.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i), ds = qd.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/), pd = null;
+        if (dm) pd = dm[1]; else if (dd) pd = '-' + String('janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); else if (ds) pd = '-' + String(ds[2]).padStart(2, '0') + '-' + String(ds[1]).padStart(2, '0');
+        if (pd) { var byd = L.filter(function (l) { return pd.charAt(0) === '-' ? String(l.prod).slice(4) === pd : l.prod === pd; }); if (byd.length === 1) L = byd; } }
       if (L.length > 1) { var fit = L.filter(function (l) { return l.free >= a.qty; }); if (fit.length !== 1) return 'Lot ' + a.lot + ' has several lines: ' + L.map(function (l) { return l.item + ' P ' + l.prod + ' / E ' + l.exp + ': ' + l.left + ' ctn, ' + l.free + ' without destination' + (l.dests ? ' (' + l.dests + ')' : ''); }).join('; ') + '. Ask the person which one (production date), then call again with prod.'; L = fit; }
       var l = L[0]; if (a.qty > l.free) return 'Only ' + l.free + ' cartons of lot ' + l.lot + ' (' + l.item + ', P ' + l.prod + ') have no destination yet' + (l.dests ? ' (already: ' + l.dests + ')' : '') + '. Ask the person for a smaller number.';
       var card = document.createElement('div'); card.className = 'act';
@@ -483,7 +486,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true; stopTalking();
-    var ar = isAr(q), spoken = CALL, t0 = Date.now(), used = [];
+    var ar = isAr(q), spoken = CALL, t0 = Date.now(), used = []; LASTQ = (HIST.length ? HIST[HIST.length - 2].content + ' ' : '') + q;
     if (CALL && (ar ? 'ar' : 'en') !== LANG) setLang(ar ? 'ar' : 'en');
     addUser(q); var her = addHer('<div class="scan"><i></i><span class="step">' + (ar ? 'عم فكّر…' : 'analysing…') + '</span></div>', ar); state('think'); trace('question received');
     function step(t) { var s = her.querySelector('.step'); if (s) s.textContent = t; }
