@@ -509,6 +509,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
             step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
             used.push({ fn: fn, args: args });
             var out = !allowed(fn) ? 'Not allowed for this account.' : ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
+            if (fn === 'get_full_report' && !FULLRPT) FULLRPT = String(out);
             li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
             msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
           }
