@@ -1,10 +1,10 @@
 /* ATIC Oman · shared design (from the Raw Materials app). Layout: fixed left rail of sections on desktop, top scroller on phones. */
 :root{
-  --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#EAEFEA; --line:#D9E1DB; --ink:#16261F; --muted:#5C6E66; --faint:#8C9B94;
-  --brand:#0F4C3A; --brand-ink:#FFFFFF; --gold:#B7832F; --gold-soft:#F4E7CF;
+  --bg:#F5F7FA; --surface:#FFFFFF; --surface-2:#EDF2F7; --line:#DAE2EA; --ink:#14263A; --muted:#566779; --faint:#8A99A8;
+  --brand:#18374B; --brand-ink:#FFFFFF; --gold:#B7832F; --gold-soft:#F4E7CF; --accent:#2B79A8; --accent-soft:#E3F0F8;
   --red:#B42318; --red-soft:#FDE8E6; --amber:#B54708; --amber-soft:#FEF0DC; --green:#067647; --green-soft:#DDF3E6; --idle:#7A8781; --idle-soft:#ECEFED;
-  --shadow:0 1px 2px rgba(16,38,31,.06),0 4px 16px rgba(16,38,31,.05);
-  --f-display:"Sora",ui-sans-serif,system-ui,sans-serif; --f-body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --shadow:0 1px 2px rgba(20,38,58,.06),0 4px 16px rgba(20,38,58,.05);
+  --f-display:"Montserrat","Noto Sans Arabic",ui-sans-serif,system-ui,sans-serif; --f-body:"Noto Sans","Noto Sans Arabic",ui-sans-serif,system-ui,sans-serif; --f-mono:"Noto Sans","Noto Sans Arabic",ui-sans-serif,system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1714; --surface:#15211D; --surface-2:#1C2B26; --line:#2A3B35; --ink:#E7EFEB; --muted:#9DB0A8; --faint:#6F827A;
@@ -127,6 +127,7 @@ select,input[type=date]{padding:8px 10px;border:1px solid var(--line);border-rad
   .app{grid-template-columns:1fr}
   .rail{position:sticky;top:env(safe-area-inset-top,0px);height:auto;flex-direction:row;align-items:center;padding:10px max(16px,env(safe-area-inset-left,0px));gap:12px;z-index:5;overflow-x:auto}
   .rail .foot,.logo small{display:none}
+  .railback{align-self:center;flex:none}
   nav{flex-direction:row}
   nav a{white-space:nowrap;padding:7px 10px}
   body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--brand)}
@@ -195,3 +196,7 @@ html,body{min-height:100%}
 .rail .morebtn:hover{opacity:1;background:rgba(255,255,255,.08)}
 .rail .morebtn:focus-visible{outline:2px solid var(--gold)}
 .rail .morelist{padding-left:8px;border-left:1px solid rgba(255,255,255,.15);margin-left:10px}
+
+/* Back button on every page (13 Dec 2026) */
+.backbtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 12px;font:600 13px var(--f-body);cursor:pointer;text-decoration:none;box-shadow:var(--shadow)}.backbtn:hover{border-color:var(--brand);color:var(--brand)}.backbtn svg{width:16px;height:16px}
+.railback{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:9px;padding:6px 12px 6px 8px;font:600 13px var(--f-body);cursor:pointer}.railback:hover{background:rgba(255,255,255,.2)}.railback svg{width:16px;height:16px}

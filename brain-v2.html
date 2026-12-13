@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ATIC Assistant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
 <!--
   ATIC ASSISTANT  (12 Dec 2026)
   1. LOOK   - a 3D woman (VRM model) drawn as a hologram with three.js: see-through light, glowing edges, scan lines.
@@ -24,7 +24,7 @@
 } }</script>
 <style>
 :root{--c:#5ef0d0;--glow:rgba(94,240,208,.35);--ink:#e8fff7;--mut:rgba(214,245,235,.62);--line:rgba(120,255,214,.18);--panel:rgba(6,28,24,.55)}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#010806;color:var(--ink);font-family:'IBM Plex Sans','IBM Plex Sans Arabic',sans-serif;overflow:hidden}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#010806;color:var(--ink);font-family:'Noto Sans','Noto Sans Arabic',sans-serif;overflow:hidden}
 body:before{content:"";position:fixed;inset:0;background:radial-gradient(800px 640px at 38% 48%,rgba(20,110,90,.32),transparent 70%),radial-gradient(600px 400px at 80% 110%,rgba(212,160,23,.10),transparent 70%);pointer-events:none}
 body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;opacity:.16;mask-image:radial-gradient(circle at 40% 50%,#000 0,transparent 70%);pointer-events:none}
 .side{position:fixed;left:0;top:0;bottom:0;width:360px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(4,24,20,.6),rgba(1,8,6,.2));z-index:3}
@@ -38,35 +38,35 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(va
 .m[dir=rtl]{text-align:right}
 .top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px 22px;z-index:5}
 .brand{display:flex;align-items:center;gap:12px}.brand a{color:var(--mut);text-decoration:none;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:6px 12px}.brand a:hover{color:var(--ink)}
-.nm{font:600 18px Sora,sans-serif;letter-spacing:.04em}.nm small{display:block;font:500 11px 'IBM Plex Mono',monospace;color:var(--mut);letter-spacing:.14em;text-transform:uppercase}
-.tb{display:flex;gap:8px}.ib{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:8px 12px;font:600 13px 'IBM Plex Sans';cursor:pointer;backdrop-filter:blur(6px)}.ib:hover{border-color:var(--c)}
+.nm{font:600 18px Montserrat,sans-serif;letter-spacing:.04em}.nm small{display:block;font:500 11px 'Noto Sans',monospace;color:var(--mut);letter-spacing:.14em;text-transform:uppercase}
+.tb{display:flex;gap:8px}.ib{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:8px 12px;font:600 13px 'Noto Sans';cursor:pointer;backdrop-filter:blur(6px)}.ib:hover{border-color:var(--c)}
 .ib.on{background:var(--c);color:#022;border-color:var(--c)}
 .state{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);text-align:center;z-index:4;pointer-events:none}
-.state b{display:block;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.32em;text-transform:uppercase;color:var(--c);text-shadow:0 0 18px var(--glow)}
-.brain{position:absolute;left:16px;right:16px;bottom:16px;z-index:6;font:500 12px 'IBM Plex Mono';color:var(--mut);max-width:300px;line-height:1.5}
+.state b{display:block;font:600 12px 'Noto Sans',monospace;letter-spacing:.32em;text-transform:uppercase;color:var(--c);text-shadow:0 0 18px var(--glow)}
+.brain{position:absolute;left:16px;right:16px;bottom:16px;z-index:6;font:500 12px 'Noto Sans';color:var(--mut);max-width:300px;line-height:1.5}
 .brain b{color:var(--c)}.brain .bar{height:4px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:6px;overflow:hidden}.brain .bar i{display:block;height:100%;width:0;background:var(--c);box-shadow:0 0 10px var(--c)}
 .brain button{margin-top:8px}
 .you{position:fixed;left:38%;bottom:178px;transform:translateX(-50%);max-width:min(560px,60vw);text-align:center;font-size:15px;color:var(--mut);z-index:4;min-height:22px}
 .you i{font-style:normal;color:var(--ink)}
-.say{position:fixed;left:38%;bottom:100px;transform:translateX(-50%);width:min(640px,66vw);text-align:center;font:500 18px/1.55 'IBM Plex Sans','IBM Plex Sans Arabic';color:var(--ink);text-shadow:0 0 24px rgba(0,0,0,.9);z-index:4;max-height:22vh;overflow:auto;white-space:pre-line}
+.say{position:fixed;left:38%;bottom:100px;transform:translateX(-50%);width:min(640px,66vw);text-align:center;font:500 18px/1.55 'Noto Sans','Noto Sans Arabic';color:var(--ink);text-shadow:0 0 24px rgba(0,0,0,.9);z-index:4;max-height:22vh;overflow:auto;white-space:pre-line}
 .dock{position:fixed;left:calc(360px + (100vw - 360px)/2);bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;z-index:6;width:min(820px,calc(100vw - 420px))}
 .mic{flex:none;width:60px;height:60px;border-radius:50%;border:1px solid var(--c);background:radial-gradient(circle at 50% 40%,rgba(94,240,208,.35),rgba(6,40,32,.9));color:var(--ink);font-size:24px;cursor:pointer;box-shadow:0 0 30px var(--glow);transition:transform .15s}
 .mic:hover{transform:scale(1.05)}.mic.live{animation:pulse 1.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 var(--glow),0 0 30px var(--glow)}70%{box-shadow:0 0 0 18px transparent,0 0 30px var(--glow)}100%{box-shadow:0 0 0 0 transparent,0 0 30px var(--glow)}}
-.dock form{flex:1;display:flex}.dock input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:14px 16px;font:15px 'IBM Plex Sans','IBM Plex Sans Arabic';backdrop-filter:blur(8px);outline:none}.dock input:focus{border-color:var(--c)}
+.dock form{flex:1;display:flex}.dock input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:14px 16px;font:15px 'Noto Sans','Noto Sans Arabic';backdrop-filter:blur(8px);outline:none}.dock input:focus{border-color:var(--c)}
 .dock input::placeholder{color:var(--mut)}
 .card{max-width:92%;align-self:flex-start}
 .card{background:linear-gradient(160deg,rgba(10,48,40,.72),rgba(4,20,17,.72));border:1px solid var(--line);border-radius:16px;padding:14px 16px;backdrop-filter:blur(10px);box-shadow:0 0 40px rgba(94,240,208,.08) inset;animation:in .45s ease}
 @keyframes in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
-.card .q{font:500 11px 'IBM Plex Mono',monospace;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.card .q{font:500 11px 'Noto Sans',monospace;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
 .card,.card *{color:var(--ink)!important;border-color:var(--line)!important;background-color:transparent}
 .card table{width:100%;border-collapse:collapse;font-size:13px}.card th,.card td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 .card .rc-mut,.card small,.card .rc-note{color:var(--mut)!important}
 .gate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(1,8,6,.2),rgba(1,8,6,.85));cursor:pointer}
-.gate div{text-align:center}.gate b{display:block;font:600 28px Sora;letter-spacing:.02em}.gate span{display:block;margin-top:10px;color:var(--mut);font:500 13px 'IBM Plex Mono';letter-spacing:.28em;text-transform:uppercase}
+.gate div{text-align:center}.gate b{display:block;font:600 28px Montserrat;letter-spacing:.02em}.gate span{display:block;margin-top:10px;color:var(--mut);font:500 13px 'Noto Sans';letter-spacing:.28em;text-transform:uppercase}
 .drw{position:fixed;top:0;right:0;bottom:0;width:min(420px,96vw);background:rgba(3,18,15,.96);border-left:1px solid var(--line);z-index:30;padding:20px;overflow:auto;transform:translateX(100%);transition:transform .25s}
-.drw.open{transform:none}.drw h3{font:600 17px Sora;margin:4px 0 14px}.drw h4{font:600 13px 'IBM Plex Mono';letter-spacing:.12em;text-transform:uppercase;color:var(--c);margin:22px 0 8px}
-.drw label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}.drw input,.drw select{width:100%;background:#021411;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:9px 10px;font:14px 'IBM Plex Sans','IBM Plex Sans Arabic'}
+.drw.open{transform:none}.drw h3{font:600 17px Montserrat;margin:4px 0 14px}.drw h4{font:600 13px 'Noto Sans';letter-spacing:.12em;text-transform:uppercase;color:var(--c);margin:22px 0 8px}
+.drw label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}.drw input,.drw select{width:100%;background:#021411;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:9px 10px;font:14px 'Noto Sans','Noto Sans Arabic'}
 .drw .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.drw .pp{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.drw .pp b{font-size:14px}
 .drw .hint{font-size:12px;color:var(--mut);line-height:1.5}.drw .x{float:right}
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--c);color:#022;padding:8px 14px;border-radius:10px;font-weight:600;z-index:40}
@@ -85,8 +85,8 @@ body:after{content:"";position:fixed;inset:0;background-image:linear-gradient(va
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br4"></script>
-<script src="js/assistant.js?v=br17"></script>
+<script src="js/shell.js?v=br5"></script>
+<script src="js/assistant.js?v=br18"></script>
 
 <!-- ======================= 1. HER LOOK: the hologram woman ======================= -->
 <script type="module">

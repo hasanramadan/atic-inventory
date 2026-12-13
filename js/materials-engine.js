@@ -377,7 +377,7 @@
     var lab = { order: 'Order now', soon: 'Order soon', ok: 'OK' };
     var red = rows.filter(function (r) { return r.status === 'order'; }).length, amb = rows.filter(function (r) { return r.status === 'soon'; }).length;
     var h = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:680px;color:#1d2a26">';
-    h += '<h2 style="margin:0 0 4px;color:#0f4c3a">ATIC Oman · Raw material outlook</h2>';
+    h += '<h2 style="margin:0 0 4px;color:#18374B">ATIC Oman · Raw material outlook</h2>';
     h += '<p style="margin:0 0 16px;color:#5b6b66">Week starting ' + nice(fc.weekStart) + ' · ' + red + ' to order now · ' + amb + ' to order soon</p>';
     h += '<table style="border-collapse:collapse;width:100%;font-size:14px"><tr style="text-align:left;color:#5b6b66"><th style="padding:6px">Material</th><th>Status</th><th>Stock</th><th>Weeks cover</th><th>Order by</th></tr>';
     rows.forEach(function (r) {

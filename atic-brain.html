@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ATIC · Her brain</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=202611291800">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css?v=atic1">
 <!--
   ATIC BRAIN  (12 Dec 2026) - the assistant's brain, for Hasan, Mohamad, Dr. Hiyam and Yasser (ATIC.brainMapOK).
   - a 3D brain made of light points (three.js). Each part is one kind of knowledge; it glows more the more she uses it.
   - what she is thinking about: the latest questions and which data she opened for each.
-  - her progress: questions, 👍 rate, lessons, level.  - how she works, in 4 steps.
+  - her progress: questions, good-answer rate, lessons, level.  - how she works, in 4 steps.
   Data: planner_docs coll "brain_memory" (written by brain.html).
 -->
 <script type="importmap">{ "imports": {
@@ -18,8 +18,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
 } }</script>
 <style>
-:root{--ac:#0891b2;--mut:var(--muted);--soft:#e0f5f9;--hud:#0f4c3a}
-.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:9px 14px;font:600 13px 'IBM Plex Sans';cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}.btn:hover{border-color:var(--ac);color:var(--ac)}.btn.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+:root{--ac:#2B79A8;--mut:var(--muted);--soft:#E3F0F8;--hud:#18374B}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:9px 14px;font:600 13px 'Noto Sans';cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}.btn:hover{border-color:var(--ac);color:var(--ac)}.btn.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
 .wrap{max-width:1240px;width:100%}
 .pt{display:flex;justify-content:space-between;align-items:center}.pt h1{font:700 22px var(--f-display);letter-spacing:.06em;margin:0}.pt h1 small{font:500 11px var(--f-mono);color:var(--ac);letter-spacing:.14em;margin-left:10px}
 .card{position:relative}.card:before{content:'';position:absolute;left:-1px;top:-1px;width:14px;height:14px;border:2px solid var(--ac);border-right:0;border-bottom:0;border-top-left-radius:20px;opacity:.7}
@@ -27,40 +27,40 @@
 .memg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.memg div{background:var(--surface-2);border-radius:12px;padding:10px 12px}.memg b{display:block;font:700 19px var(--f-display)}.memg small{color:var(--mut);font-size:12px}
 .hero{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
 .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px 20px;box-shadow:0 8px 30px rgba(124,92,255,.06)}
-.card h2{font:600 15px Sora;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}.card h2 small{font:500 12px 'IBM Plex Sans';color:var(--mut)}
+.card h2{font:600 15px Montserrat;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}.card h2 small{font:500 12px 'Noto Sans';color:var(--mut)}
 .bwrap{position:relative;height:470px;padding:0;overflow:hidden;background:radial-gradient(500px 380px at 50% 50%,#ffffff 0,#f2f8f7 60%,#eaf5f8 100%)}
 #bg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
-.bwrap .lbl{position:absolute;left:18px;top:14px;font:600 15px Sora}.bwrap .lbl small{display:block;font:500 12px 'IBM Plex Sans';color:var(--mut);margin-top:2px}
+.bwrap .lbl{position:absolute;left:18px;top:14px;font:600 15px Montserrat}.bwrap .lbl small{display:block;font:500 12px 'Noto Sans';color:var(--mut);margin-top:2px}
 .thought{position:absolute;right:16px;top:14px;max-width:46%;background:#fff;border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:10px 13px;font-size:13.5px;line-height:1.45;box-shadow:0 8px 24px rgba(124,92,255,.10);transition:opacity .4s}
-.thought b{display:block;font:500 11px 'IBM Plex Mono';color:var(--ac);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
+.thought b{display:block;font:500 11px 'Noto Sans';color:var(--ac);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
 .legend{position:absolute;left:14px;bottom:12px;right:14px;display:flex;flex-wrap:wrap;gap:6px}
-.legend span{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font:500 12px 'IBM Plex Sans';display:inline-flex;gap:6px;align-items:center;cursor:default}
+.legend span{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font:500 12px 'Noto Sans';display:inline-flex;gap:6px;align-items:center;cursor:default}
 .legend i{width:9px;height:9px;border-radius:50%}
-.legend em{font-style:normal;color:var(--mut);font-family:'IBM Plex Mono'}
+.legend em{font-style:normal;color:var(--mut);font-family:'Noto Sans'}
 .lvl{display:flex;gap:16px;align-items:center}
 .ring{width:96px;height:96px;flex:none}
-.lvl b{font:700 26px Sora;display:block}.lvl small{color:var(--mut);font-size:13px}
-.xp{height:8px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:8px}.xp i{display:block;height:100%;background:linear-gradient(90deg,#0f4c3a,#0891b2);border-radius:6px}
+.lvl b{font:700 26px Montserrat;display:block}.lvl small{color:var(--mut);font-size:13px}
+.xp{height:8px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:8px}.xp i{display:block;height:100%;background:linear-gradient(90deg,#18374B,#2B79A8);border-radius:6px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
-.st{background:var(--soft);border-radius:14px;padding:11px 12px}.st b{display:block;font:700 22px Sora}.st small{color:var(--mut);font-size:12px}
+.st{background:var(--soft);border-radius:14px;padding:11px 12px}.st b{display:block;font:700 22px Montserrat}.st small{color:var(--mut);font-size:12px}
 .bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:6px}
-.bars div{flex:1;background:linear-gradient(180deg,#67c7da,#0891b2);border-radius:5px 5px 2px 2px;min-height:3px;position:relative}
+.bars div{flex:1;background:linear-gradient(180deg,#7fb3d3,#2B79A8);border-radius:5px 5px 2px 2px;min-height:3px;position:relative}
 .bars div.z{background:#ece9f8}
 .bars div:hover:after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:11px;padding:3px 7px;border-radius:6px;white-space:nowrap;margin-bottom:4px}
-.dl{display:flex;justify-content:space-between;font:500 10.5px 'IBM Plex Mono';color:var(--mut);margin-top:4px}
+.dl{display:flex;justify-content:space-between;font:500 10.5px 'Noto Sans';color:var(--mut);margin-top:4px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
 .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
 .fs{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;position:relative}
-.fs .n{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--ac);font:700 14px Sora;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
-.fs b{font:600 14.5px Sora;display:block;margin-bottom:4px}.fs p{margin:0;font-size:13px;color:var(--mut);line-height:1.5}
+.fs .n{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--ac);font:700 14px Montserrat;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.fs b{font:600 14.5px Montserrat;display:block;margin-bottom:4px}.fs p{margin:0;font-size:13px;color:var(--mut);line-height:1.5}
 .fs:not(:last-child):after{content:'→';position:absolute;right:-12px;top:42%;color:var(--ac);font-size:18px;z-index:2}
 .ql{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
 .ql li{padding:10px 2px;border-bottom:1px solid var(--line)}.ql li:last-child{border:0}
-.ql .q{font-size:14px}.ql .meta{font:500 11.5px 'IBM Plex Mono';color:var(--mut);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.tg{background:var(--soft);color:#0e7490;border-radius:999px;padding:2px 8px}
+.ql .q{font-size:14px}.ql .meta{font:500 11.5px 'Noto Sans';color:var(--mut);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tg{background:var(--soft);color:#1f5f86;border-radius:999px;padding:2px 8px}
 .ql .x{float:right;border:0;background:transparent;color:var(--mut);cursor:pointer}
 .empty{color:var(--mut);font-size:13.5px;padding:10px 0}
-.teach{display:flex;gap:8px;margin-top:10px}.teach input{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:14px 'IBM Plex Sans','IBM Plex Sans Arabic'}
+.teach{display:flex;gap:8px;margin-top:10px}.teach input{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:14px 'Noto Sans','Noto Sans Arabic'}
 @media (max-width:980px){.hero,.grid2{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}.fs:after{display:none}.stats{grid-template-columns:1fr 1fr}.thought{display:none}}
 </style></head>
 <body>
@@ -76,9 +76,9 @@
       <div class="legend" id="lg"></div></div>
     <div class="card">
       <h2>Her progress <small id="since"></small></h2>
-      <div class="lvl"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#f1edff" stroke-width="10"/><circle id="rg" cx="50" cy="50" r="42" fill="none" stroke="url(#gr)" stroke-width="10" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#0f4c3a"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs><text id="lv" x="50" y="56" text-anchor="middle" font-family="Sora" font-weight="700" font-size="22" fill="#1f2340">1</text></svg>
-        <div style="flex:1"><b id="lvt">Level 1</b><small id="lvs">Every question, 👍 and lesson makes her smarter.</small><div class="xp"><i id="xp" style="width:0"></i></div></div></div>
-      <div class="stats"><div class="st"><b id="s1">0</b><small>questions</small></div><div class="st"><b id="s2">0</b><small>this week</small></div><div class="st"><b id="s3">–</b><small>👍 good answers</small></div><div class="st"><b id="s4">0</b><small>lessons learned</small></div></div>
+      <div class="lvl"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e8eef4" stroke-width="10"/><circle id="rg" cx="50" cy="50" r="42" fill="none" stroke="url(#gr)" stroke-width="10" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#18374B"/><stop offset="1" stop-color="#2B79A8"/></linearGradient></defs><text id="lv" x="50" y="56" text-anchor="middle" font-family="Montserrat" font-weight="700" font-size="22" fill="#1f2340">1</text></svg>
+        <div style="flex:1"><b id="lvt">Level 1</b><small id="lvs">Every question, good answer and lesson makes her smarter.</small><div class="xp"><i id="xp" style="width:0"></i></div></div></div>
+      <div class="stats"><div class="st"><b id="s1">0</b><small>questions</small></div><div class="st"><b id="s2">0</b><small>this week</small></div><div class="st"><b id="s3">–</b><small>good answers</small></div><div class="st"><b id="s4">0</b><small>lessons learned</small></div></div>
       <h2 style="margin-top:18px">Questions per day <small>last 14 days</small></h2>
       <div class="bars" id="bars"></div><div class="dl" id="dl"></div>
     </div>
@@ -88,7 +88,7 @@
     <div class="fs"><div class="n">1</div><b>You ask</b><p>Type in the chat, or call her and talk. Arabic or English.</p></div>
     <div class="fs"><div class="n">2</div><b>She thinks</b><p>Her cloud brain (open-source AI, GPT-OSS 120B) reads the live summary, her long memory and her lessons, then picks what data she needs.</p></div>
     <div class="fs"><div class="n">3</div><b>She looks it up</b><p>She opens the real data with full history: production, plan, finished goods, loadings, lab results, receipts, materials, sales.</p></div>
-    <div class="fs"><div class="n">4</div><b>She answers and learns</b><p>Clear answer with tables and links. Your 👍 / 👎 and "Teach her" become lessons she uses every time.</p></div>
+    <div class="fs"><div class="n">4</div><b>She answers and learns</b><p>Clear answer with tables and links. Your thumbs up / down and "Teach" become lessons she uses every time.</p></div>
   </div>
 
   <div class="grid2">
@@ -106,8 +106,8 @@
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br4"></script>
-<script src="js/assistant.js?v=br17"></script>
+<script src="js/shell.js?v=br5"></script>
+<script src="js/assistant.js?v=br18"></script>
 
 <!-- the 3D brain -->
 <script type="module">
@@ -192,7 +192,7 @@ const clock = new THREE.Clock();
     if (Q.length) $('since').textContent = 'since ' + Q[Q.length - 1].t.slice(0, 10);
     /* level: questions, good answers and lessons all give her points */
     var xp = Q.length + good * 3 + Ls.length * 5, lv = Math.floor(Math.sqrt(xp / 4)) + 1, lo = 4 * (lv - 1) * (lv - 1), hi = 4 * lv * lv, pc = Math.min(1, (xp - lo) / (hi - lo));
-    $('lv').textContent = lv; $('lvt').textContent = 'Level ' + lv + ' · ' + xp + ' points'; $('lvs').textContent = (hi - xp) + ' points to level ' + (lv + 1) + ' (question = 1, 👍 = 3, lesson = 5)';
+    $('lv').textContent = lv; $('lvt').textContent = 'Level ' + lv + ' · ' + xp + ' points'; $('lvs').textContent = (hi - xp) + ' points to level ' + (lv + 1) + ' (question = 1, good answer = 3, lesson = 5)';
     $('xp').style.width = Math.round(pc * 100) + '%'; $('rg').setAttribute('stroke-dashoffset', String(264 * (1 - pc)));
     /* questions per day, last 14 days */
     var days = [], h = '', mx = 1; for (var i = 13; i >= 0; i--) { var d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); var c = Q.filter(function (x) { return (x.t || '').slice(0, 10) === d; }).length; days.push([d, c]); mx = Math.max(mx, c); }
@@ -205,10 +205,10 @@ const clock = new THREE.Clock();
     $('lg').querySelectorAll('span').forEach(function (s) { s.onmouseenter = function () { window.BRAIN3D.focus(+s.dataset.i); }; s.onmouseleave = function () { window.BRAIN3D.focus(-1); }; });
     /* what she is thinking about */
     $('qn').textContent = Q.length ? Q.length + ' in total' : '';
-    $('ql').innerHTML = Q.slice(0, 40).map(function (q) { return '<li><button class="x" data-q="' + esc(q.id) + '" title="Remove this question">✕</button><div class="q"' + (/[؀-ۿ]/.test(q.q) ? ' dir="rtl"' : '') + '>' + esc(q.q) + '</div><div class="meta"><span>' + esc(q.name || '') + ' · ' + ago(q.t) + '</span>' + (q.tools || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (f) { return '<span class="tg">' + esc(TN[f] || f) + '</span>'; }).join('') + (q.fb > 0 ? '<span>👍</span>' : q.fb < 0 ? '<span>👎</span>' : '') + (q.call ? '<span>📞</span>' : '') + '</div></li>'; }).join('') || '<li class="empty">No questions yet. Ask her something in the chat.</li>';
+    $('ql').innerHTML = Q.slice(0, 40).map(function (q) { return '<li><button class="x" data-q="' + esc(q.id) + '" title="Remove this question">✕</button><div class="q"' + (/[؀-ۿ]/.test(q.q) ? ' dir="rtl"' : '') + '>' + esc(q.q) + '</div><div class="meta"><span>' + esc(q.name || '') + ' · ' + ago(q.t) + '</span>' + (q.tools || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (f) { return '<span class="tg">' + esc(TN[f] || f) + '</span>'; }).join('') + (q.fb > 0 ? '<span class="tg">good</span>' : q.fb < 0 ? '<span class="tg" style="color:#b42318">wrong</span>' : '') + (q.call ? '<span class="tg">call</span>' : '') + '</div></li>'; }).join('') || '<li class="empty">No questions yet. Ask her something in the chat.</li>';
     $('ql').querySelectorAll('[data-q]').forEach(function (b) { b.onclick = async function () { if (!confirm('Remove this question from her memory?')) return; await A.planner.del('brain_memory', b.dataset.q); MEM = MEM.filter(function (x) { return x.id !== b.dataset.q; }); draw(); }; });
     $('qclr').hidden = !Q.length;
-    $('ll').innerHTML = Ls.map(function (l) { return '<li>' + (P.is_owner ? '<button class="x" data-id="' + esc(l.id) + '" title="Forget this lesson">✕</button>' : '') + '<div class="q"' + (/[؀-ۿ]/.test(l.text) ? ' dir="rtl"' : '') + '>' + esc(l.text) + '</div><div class="meta"><span>taught by ' + esc(l.name || '') + ' · ' + ago(l.t) + '</span></div></li>'; }).join('') || '<li class="empty">No lessons yet. Use 👎 or "Teach her" in the chat, or the box below.</li>';
+    $('ll').innerHTML = Ls.map(function (l) { return '<li>' + (P.is_owner ? '<button class="x" data-id="' + esc(l.id) + '" title="Forget this lesson">✕</button>' : '') + '<div class="q"' + (/[؀-ۿ]/.test(l.text) ? ' dir="rtl"' : '') + '>' + esc(l.text) + '</div><div class="meta"><span>taught by ' + esc(l.name || '') + ' · ' + ago(l.t) + '</span></div></li>'; }).join('') || '<li class="empty">No lessons yet. Use thumbs down or "Teach" in the chat, or the box below.</li>';
     $('ll').querySelectorAll('.x').forEach(function (b) { b.onclick = async function () { if (!confirm('Forget this lesson?')) return; await A.planner.del('brain_memory', b.dataset.id); MEM = MEM.filter(function (x) { return x.id !== b.dataset.id; }); draw(); }; });
     thoughts(Q);
   }

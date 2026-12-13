@@ -2,8 +2,8 @@
 <html lang="en"><head><link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png"><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ATIC Reports</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=202611291800">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css?v=atic1">
 <style>
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .rcard{position:relative;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;cursor:pointer;box-shadow:0 16px 34px -26px rgba(20,40,70,.45);transition:transform .2s,box-shadow .2s}
@@ -15,7 +15,7 @@
 .rcard .del{position:absolute;top:12px;right:12px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px}
 .viewer{position:fixed;inset:0;z-index:50;background:#f4f6f9;display:flex;flex-direction:column}
 .viewer .bar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#14284b;color:#fff}
-.viewer .bar b{flex:1;font:600 15px Sora,sans-serif}
+.viewer .bar b{flex:1;font:600 15px Montserrat,sans-serif}
 .viewer .bar button{font:inherit;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:9px;padding:6px 12px;cursor:pointer}
 .viewer iframe{flex:1;border:0;width:100%;background:#fff}
 .up{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:16px;margin-bottom:18px;display:grid;grid-template-columns:1fr 1fr 160px auto;gap:10px;align-items:end}
@@ -29,7 +29,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br4"></script>
+<script src="js/shell.js?v=br5"></script>
 <script>
 /* Reports (3 Dec 2026): private reports for the creator and the people he gives the Reports area to.
    Each report is a self-contained HTML page kept in the database (never in this public code), shown in a sandboxed frame. */

@@ -6,7 +6,7 @@
   --ok:#137a4a; --ok-soft:#dff3e8; --bad:#b4232c; --bad-soft:#fbe3e4; --warn:#9a5b00; --warn-soft:#fbefd9;
   --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
   --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-mono:"Noto Sans",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0f171b; --panel:#162228; --ink:#e3edf1; --muted:#93a7b0; --line:#2a3a42; --soft:#1d2c33;
