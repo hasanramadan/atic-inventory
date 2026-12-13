@@ -469,7 +469,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function greet() {
     if (LABONLY) { addHer(md('**ATIC** · Lab\nAsk me about the lab: tests, results, samples, out-of-limit flags. This account can ask only about the lab.')); chips(['Lab results today', 'Any out-of-limit results this week?', 'Which samples were tested yesterday?']); return; }
     var sales = SALES;
-    addHer(md('**ATIC**\nThe whole factory history: production, plan, finished goods, loadings, lab, receipts, materials, packaging' + (sales ? ', sales' : '') + '. Type a question, or press **📞 Call ATIC** to talk.'));
+    addHer(md('**ATIC**\nThe whole factory history: production, plan, finished goods, loadings, lab, receipts, materials, packaging' + (sales ? ', sales' : '') + '. Type a question, or press **📞 Call ATIC** to talk.' + (sales ? '\n*Note: sales appear only to Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst), with their own accounts.*' : '')));
     chips(["Did we load trucks today?", "Are we short on packaging?", "What did we produce yesterday?", "Compare production month by month", "Lab results this week"]);
   }
   greet();
