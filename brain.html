@@ -123,8 +123,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=br3"></script>
-<script src="js/assistant.js?v=br15"></script>
+<script src="js/shell.js?v=br4"></script>
+<script src="js/assistant.js?v=br16"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -167,6 +167,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   var A = await ATIC.boot({ page: 'brain', area: 'brain' }); if (!A) return;
   var sb = A.sb, P = A.profile || {}, $ = function (s) { return document.getElementById(s); };
   if (ATIC.brainMapOK && ATIC.brainMapOK(P)) $('mapBtn').hidden = false;
+  var SALES = !!(ATIC.salesOK && ATIC.salesOK(P)), LABONLY = !!(ATIC.labOnly && ATIC.labOnly(P));
+  function allowed(fn) { if (fn === 'get_sales' && !SALES) return false; if (LABONLY) return fn === 'get_lab'; return true; }
   var V = window.ATIC_AI || { version: '3.2' }; $('ver').textContent = 'v' + V.version; $('ver2').textContent = 'v' + V.version;
   function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -222,6 +224,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise. If the person greets you or makes small talk (hello, thanks, how are you), answer warmly and briefly, e.g. "Hello! How can I help you today?", and use no tools. For real questions, go straight to the answer without a greeting.\n' +
       'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
       'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
+      'PEOPLE at ATIC: Mohamad = general manager; Bashar Haidar = financial manager; Dr. Hiyam El Kojok = factory manager; Yasser Mansour = industrial engineer; Hasan Ramadan = data analyst (he built the website and you). The "Lab" account is the laboratory team.\n' +
+      'SALES RULE: only Mohamad, Bashar and Hasan (with their own accounts) can see sales. ' + (SALES ? 'This person may see sales.' : 'This person may NOT see sales: never give sales, invoices, clients or revenue; say politely that sales are only for the general manager, the financial manager and the data analyst.') + '\n' +
+      (LABONLY ? 'LAB ACCOUNT: this is the Lab account. Answer ONLY questions about the lab (tests, results, samples, limits, lab stock). For anything else, say politely that the Lab account can ask only about the lab.\n' : '') +
       'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings. A truck LOADED on a day counts for that day even if it was planned for another day; PLANNED means not loaded yet. Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
       'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the DATA you already have. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question. English question -> 100% English: not one Arabic word or letter, product names in English (grenadine molasses, rose water, blossom water, lemon substitute, white vinegar or GM, RW, BW, LS, WV). Arabic question -> friendly Levantine/Gulf Arabic, and only then use the Arabic product names: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: batch = one tank prepared; ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
@@ -258,6 +263,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   async function prefetch(q, used) {
     var R = route(q), out = [];
     if (R.day && !R.tools.length) R.tools = ['get_day'];
+    R.tools = R.tools.filter(allowed); if (LABONLY && /lab|test|sample|result|عينة|فحص|مختبر/i.test(q) && R.tools.indexOf('get_lab') < 0) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
       var fn = R.tools[i], args = {}; if (R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
@@ -390,7 +396,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       step(ar ? 'عم شوف الداتا…' : 'reading the data…');
       var pre = await prefetch(q, used);
       var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
-      var defs = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).concat(ACTION_DEFS); CARDS = [];
+      var defs = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).concat(LABONLY ? [] : ACTION_DEFS).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
       for (var round = 0; round < 5; round++) {
         trace('thinking (round ' + (round + 1) + ')…'); state('think');
         var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
@@ -402,7 +408,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
             var label = ((TOOLNAME[fn] || [fn])[0]) + (args.from || args.to ? ' ' + (args.from || 'start') + ' → ' + (args.to || 'today') : '') + (args.name ? ' · ' + args.name : '') + (args.product ? ' · ' + args.product : '');
             step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
             used.push({ fn: fn, args: args });
-            var out = ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
+            var out = !allowed(fn) ? 'Not allowed for this account.' : ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
             li.className = 'ok'; li.querySelector('i').textContent = '✓'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
             msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
           }
@@ -461,7 +467,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   $('new').onclick = function () { HIST = []; $('log').innerHTML = ''; greet(); };
 
   function greet() {
-    var sales = P.is_owner || (ATIC.repAccess && ATIC.repAccess().indexOf(P.id) >= 0);
+    if (LABONLY) { addHer(md('**ATIC** · Lab\nAsk me about the lab: tests, results, samples, out-of-limit flags. This account can ask only about the lab.')); chips(['Lab results today', 'Any out-of-limit results this week?', 'Which samples were tested yesterday?']); return; }
+    var sales = SALES;
     addHer(md('**ATIC**\nThe whole factory history: production, plan, finished goods, loadings, lab, receipts, materials, packaging' + (sales ? ', sales' : '') + '. Type a question, or press **📞 Call ATIC** to talk.'));
     chips(["Did we load trucks today?", "Are we short on packaging?", "What did we produce yesterday?", "Compare production month by month", "Lab results this week"]);
   }

@@ -58,8 +58,12 @@
   /* 12 Dec 2026 (16:06): ATIC (the chat) is open to everyone signed in; her brain page only to Hasan, Mohamad, Dr. Hiyam and Yasser */
   var MAP_IDS = ['aac52f75-8a65-4edf-bf8c-b2db5539beba', '9dda02b5-973a-4111-b118-9bce11c9e9a4', '4301f965-98b4-4fd3-8afe-eb79bd86f16c'];
   function brainOK(p) { return !!(p && p.id); }
+  /* 13 Dec 2026: in ATIC, sales only for Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst); the Lab account asks only about the lab */
+  var SALES_IDS = ['c84f3a90-fbcc-45da-818b-4ab2dc8e25bc', 'aac52f75-8a65-4edf-bf8c-b2db5539beba', '31127762-1640-4d1d-a518-93e563b6e331'], LAB_ID = '4076a8c6-39c6-41a3-b4c0-87d446d5b76a';
+  function salesOK(p) { return !!(p && SALES_IDS.indexOf(p.id) >= 0); }
+  function labOnly(p) { return !!(p && p.id === LAB_ID); }
   function brainMapOK(p) { return !!(p && (p.is_owner || MAP_IDS.indexOf(p.id) >= 0)); }
-  var A = { brainOK: brainOK, brainMapOK: brainMapOK, repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
+  var A = { brainOK: brainOK, brainMapOK: brainMapOK, salesOK: salesOK, labOnly: labOnly, repAccess: function () { return REP.slice(); }, setRepAccess: function (ids) { REP = ids.slice(); try { localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {} }, sb: sb, PAGES: PAGES, ROLE: ROLE, AREAS: AREAS, areasOf: areasOf, areaHome: areaHome, esc: esc, allowed: allowed, ordered: ordered, firstPage: firstPage, profile: null, canWrite: false, page: null, area: 'production', subs: [] };
 
   function toast(t) {
     var el = $('#toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.id = 'toast'; document.body.appendChild(el); }

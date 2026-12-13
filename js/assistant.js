@@ -725,7 +725,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       return cut(r.name + ' [' + r.unit + '] · counted ' + r.stockCounted + ' · now ≈ ' + Math.round(r.stockNow) + ' · ' + n(r.perDay) + '/working day · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use · received · closing:\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
     },
     get_sales: async function (a) {
-      var p = A.profile || {}; if (!(p.is_owner || (A.repAccess && A.repAccess().indexOf(p.id) >= 0))) return 'Sales are private: this person has no access to reports.';
+      var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
       var r = await A.sb.from('app_docs').select('data').eq('name', 'reports').single(), it = ((r.data && r.data.data && r.data.data.items) || []).filter(function (i) { return i.id === 'rsales'; })[0];
       if (!it) return 'No sales report saved.'; var h = it.html, i0 = h.indexOf('const D='), D = JSON.parse(h.slice(i0 + 8, h.indexOf('\n', i0)).replace(/;\s*$/, ''));
       var rows = (D.INV || []).filter(function (d) { return inR(d.d, a); }), tot = 0, ctn = 0;
@@ -734,7 +734,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.4', date: '2026-12-13', changelog: [
+  window.ATIC_AI = { version: '3.5', date: '2026-12-13', changelog: [
+    ['3.5', '2026-12-13', 'Knows who is who (general manager, financial manager, factory manager, industrial engineer, data analyst). Sales only for Mohamad, Bashar and Hasan. The Lab account asks only about the lab.'],
     ['3.4', '2026-12-13', 'Says hello back. Interactive answers: number cards, charts, sortable tables. Actions: she prepares a packaging receipt and you press Confirm. Remove questions on her brain page.'],
     ['3.3', '2026-12-12', 'ATIC open to everyone. Her brain page only for Hasan, Mohamad, Dr. Hiyam and Yasser. Arabic listening on calls.'],
     ['3.2', '2026-12-12', 'Smarter: knows packaging stock and shortages, one-day view (today / yesterday), a router that picks the right data for each question (trucks, packaging, lab, plan...).'],
