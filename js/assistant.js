@@ -641,6 +641,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     ['get_finished_goods', 'Finished goods in the warehouse now, by product, size and lot, with production and expiry dates and destinations (DN).', {}],
     ['get_loadings', 'Loadings / trucks / containers (delivery notes, DN): date, destination, status (loaded or planned), cartons, pallets and items, between two dates.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_lab', 'Lab quality-control results between two dates: sessions and samples with every test result and whether it is out of limits. Optional product (e.g. GM, LS, water) to filter.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)', product: 'optional text' }],
+    ['get_lab_specs', 'Lab specifications: every product the lab tests, its tests and the limits (min / max) of each result. Use for "what is the limit of pH for GM", "which tests do we do on water".', { product: 'optional product name or id' }],
+    ['get_lab_stock', 'Lab stock (apparatus, reagents and media, equipment): quantity, place, expiry date, and which items are EXPIRED, expiring within 90 days, finished, or hazardous.', { filter: 'optional: expired, soon, out, hazard, or a name to search' }],
     ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_material', 'One raw material in detail: stock, counts, daily use and closing stock day by day, deliveries, run-out date.', { name: 'material name, e.g. sugar' }],
     ['get_sales', 'Sales (invoices and sales support = credit notes, before VAT, by invoice date): totals, totals by client, and every document. Filter by client and type. Only for people allowed to see sales.', { client: 'optional: client name, e.g. Abudawood, Lebanese Fruits, Gulf Technical, Kuwait Proteins', type: 'optional: invoices, sales_support or all', from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }]
@@ -758,13 +760,52 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       return L.length ? cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED on ' + (x.loadedOn || x.date) + (x.planned && x.planned !== x.loadedOn ? ' (was planned for ' + x.planned + ')' : '') : 'PLANNED, not loaded yet' + (x.planned ? ', loading date ' + x.planned : '')) + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
     },
     get_lab: async function (a) {
-      var L = await labLoad(), q = String(a.product || '').toLowerCase(), out = [];
-      L.ses.filter(function (s) { if (!inR(s.date, a)) return false; var p = L.prod[s.productId] || {}; return !q || String(p.name || s.productId).toLowerCase().indexOf(q) >= 0 || String(s.productId).toLowerCase() === q; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; }).forEach(function (s) {
+      var L = await labLoad(), q = String(a.product || '').toLowerCase(), out = [], bad = [], pend = [], st = {}, nS = 0, nT = 0;
+      var S = L.ses.filter(function (s) { if (!inR(s.date, a)) return false; var p = L.prod[s.productId] || {}; return !q || String(p.name || s.productId).toLowerCase().indexOf(q) >= 0 || String(s.productId).toLowerCase() === q; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
+      S.forEach(function (s) {
         var p = L.prod[s.productId] || { name: s.productId, tests: [] }, sm = L.sam.filter(function (x) { return x.sessionId === s.id; });
         out.push(s.date + ' · ' + p.name + (s.section ? ' · ' + s.section : '') + (s.lot ? ' · lot ' + s.lot : '') + ' · ' + sm.length + ' samples' + (s.status ? ' · ' + s.status : ''));
-        sm.forEach(function (x) { var r = []; (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) { r.push(o.label + ' ' + fmtV(o) + (o.bad ? ' OUT OF LIMIT' : '')); }); }); out.push('   ' + (x.code || x.id) + (x.testedBy ? ' (' + (L.people[x.testedBy] || x.testedBy) + ')' : '') + ': ' + (r.join(', ') || 'no results yet')); });
+        sm.forEach(function (x) {
+          nS++; var r = [], any = false;
+          (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) {
+            any = true; nT++; r.push(o.label + ' ' + fmtV(o) + (o.lim ? ' [limit ' + o.lim.trim() + ']' : '') + (o.bad ? ' OUT OF LIMIT' : ''));
+            if (o.bad) bad.push(s.date + ' · ' + p.name + (s.lot ? ' lot ' + s.lot : '') + ' · ' + (x.code || x.id) + ' · ' + o.label + ' ' + fmtV(o) + (o.lim ? ' (limit ' + o.lim.trim() + ')' : ''));
+            if (!o.txt) { var k = p.name + ' · ' + o.label + (o.unit ? ' (' + o.unit + ')' : ''), z = st[k] = st[k] || { n: 0, sum: 0, mn: Infinity, mx: -Infinity, bad: 0, lim: o.lim }; z.n++; z.sum += Number(o.v); z.mn = Math.min(z.mn, o.v); z.mx = Math.max(z.mx, o.v); if (o.bad) z.bad++; }
+          }); });
+          if (!any) pend.push(s.date + ' · ' + p.name + ' · ' + (x.code || x.id));
+          out.push('   ' + (x.code || x.id) + (x.testedBy ? ' (' + (L.people[x.testedBy] || x.testedBy) + ')' : '') + ': ' + (r.join(', ') || 'no results yet'));
+        });
       });
-      return out.length ? cut(out.join('\n'), 9000) : 'No lab sessions between those dates' + (q ? ' for ' + a.product : '') + '.';
+      if (!S.length) return 'No lab sessions between those dates' + (q ? ' for ' + a.product : '') + '.';
+      var head = 'LAB SUMMARY ' + (a.from || 'start') + ' to ' + (a.to || 'today') + (q ? ' · ' + a.product : '') + ': ' + S.length + ' sessions, ' + nS + ' samples, ' + nT + ' results, ' + bad.length + ' OUT OF LIMIT, ' + pend.length + ' samples with no results yet.\n' +
+        (bad.length ? 'OUT OF LIMIT:\n' + bad.join('\n') + '\n' : 'Everything tested was within limits.\n') +
+        (pend.length ? 'WAITING FOR RESULTS:\n' + pend.slice(0, 30).join('\n') + '\n' : '') +
+        'AVERAGES (n · min · average · max · out of limit):\n' + Object.keys(st).sort().map(function (k) { var z = st[k]; return k + ': ' + z.n + ' · ' + +z.mn.toFixed(3) + ' · ' + +(z.sum / z.n).toFixed(3) + ' · ' + +z.mx.toFixed(3) + (z.lim ? ' · limit ' + z.lim.trim() : '') + (z.bad ? ' · ' + z.bad + ' out' : ''); }).join('\n') + '\nDETAIL:\n';
+      return cut(head + out.join('\n'), 9000);
+    },
+    get_lab_specs: async function (a) {
+      var L = await labLoad(), q = String(a.product || '').toLowerCase(), out = [];
+      (L.cfg.products || []).filter(function (p) { return !q || String(p.name).toLowerCase().indexOf(q) >= 0 || String(p.id).toLowerCase() === q; }).forEach(function (p) {
+        out.push(p.name + (p.id ? ' [' + p.id + ']' : '') + ':');
+        (p.tests || []).forEach(function (t) {
+          if (t.kind === 'org' || !t.outputs) { out.push('   ' + t.name + ': checked by eye / smell / taste (pass or not)'); return; }
+          t.outputs.forEach(function (o) { var mn = o.min === '' || o.min == null ? null : o.min, mx = o.max === '' || o.max == null ? null : o.max; out.push('   ' + t.name + ' → ' + o.label + (o.unit ? ' (' + o.unit + ')' : '') + ': ' + (mn != null && mx != null ? mn + ' to ' + mx : mn != null ? 'at least ' + mn : mx != null ? 'at most ' + mx : 'no limit set') + (o.formula && /[a-z]/i.test(o.formula) && o.formula.length > 2 ? ' · formula ' + o.formula : '')); });
+        });
+      });
+      return out.length ? cut(out.join('\n'), 9000) : 'No lab product called ' + a.product + '. Products: ' + (L.cfg.products || []).map(function (p) { return p.name; }).join(', ');
+    },
+    get_lab_stock: async function (a) {
+      var r = await A.planner.list('labinv_items'), today = new Date().toISOString().slice(0, 10), f = String(a.filter || '').toLowerCase(), out = [], c = { exp: 0, soon: 0, out: 0, hz: 0 };
+      var CATN = { app: 'apparatus', reag: 'reagent / media', equip: 'equipment' };
+      r.map(function (x) { return x.data; }).filter(function (it) { return it && !it.deleted; }).sort(function (x, y) { return String(x.name).localeCompare(y.name); }).forEach(function (it) {
+        var d = it.expiry ? Math.round((new Date(it.expiry) - new Date(today)) / 864e5) : null, fl = [];
+        if (d != null && d < 0) { fl.push('EXPIRED ' + it.expiry); c.exp++; } else if (d != null && d <= 90) { fl.push('expires in ' + d + ' days'); c.soon++; }
+        if (it.qty === 0 || (it.qty == null && !it.remaining) || it.remaining === 0 || it.remaining === '0') { fl.push('FINISHED'); c.out++; }
+        if (it.hazard && String(it.hazard).trim()) { fl.push('hazard: ' + it.hazard); c.hz++; }
+        var line = it.name + ' · ' + (CATN[it.cat] || it.cat || '') + ' · ' + (it.qty == null ? '' : it.qty + ' ' + (it.unit || '')) + (it.remaining ? ' (' + it.remaining + ' left)' : '') + ([it.inUse, it.inStore, it.place].filter(Boolean).length ? ' · at ' + [it.inUse, it.inStore, it.place].filter(Boolean).join(', ') : '') + (it.expiry && !/EXPIRED|expires/.test(fl.join()) ? ' · expiry ' + it.expiry : '') + (fl.length ? ' · ' + fl.join(' · ') : '');
+        if (!f || (f === 'expired' && /EXPIRED/.test(line)) || (f === 'soon' && /expires in/.test(line)) || (f === 'out' && /FINISHED/.test(line)) || (f === 'hazard' && /hazard:/.test(line)) || (!/^(expired|soon|out|hazard)$/.test(f) && line.toLowerCase().indexOf(f) >= 0)) out.push(line);
+      });
+      return cut('LAB STOCK: ' + r.length + ' items · ' + c.exp + ' expired · ' + c.soon + ' expire within 90 days · ' + c.out + ' finished · ' + c.hz + ' hazardous.\n' + (out.join('\n') || 'Nothing matches ' + a.filter + '.'), 9000);
     },
     get_receipts: async function (a) {
       var d = await docsAll(), out = [];
@@ -798,7 +839,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.7', date: '2026-12-13', changelog: [
+  window.ATIC_AI = { version: '3.8', date: '2026-12-13', changelog: [
+    ['3.8', '2026-12-13', 'Smarter in the lab: a lab summary first (out-of-limit samples with their limits, samples waiting for results, min / average / max per test), lab limits and specifications, and lab stock (expired, expiring, finished, hazardous). The Lab account can use all three.'],
     ['3.7', '2026-12-13', 'Full report of a day or a lot: production, batches, raw materials and packaging used, stoppages, trucks, receipts, lab, warehouse. Full sales report for the 3 sales users. Lighter questions (fewer rate limits).'],
     ['3.6', '2026-12-13', 'Read, receive, confirm: prepares packaging and raw-material receipts, destinations for finished-goods lots, trucks loaded; every change waits for Confirm. Sales filter by client and type.'],
     ['3.5', '2026-12-13', 'Knows who is who (general manager, financial manager, factory manager, industrial engineer, data analyst). Sales only for Mohamad, Bashar and Hasan. The Lab account asks only about the lab.'],
