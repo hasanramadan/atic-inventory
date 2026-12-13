@@ -87,6 +87,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 .drw.open{transform:none}.drw h3{font:600 17px var(--f-display);margin:4px 0 14px}.drw h4{margin:22px 0 8px}
 .drw label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}.drw input,.drw select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:14px var(--f-body),'IBM Plex Sans Arabic';background:var(--surface);color:var(--ink)}
 .drw .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.drw .pp{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.drw .hint{font-size:12px;color:var(--muted);line-height:1.5}.drw .x{float:right}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.kp{background:var(--surface-2);border-radius:12px;padding:10px 12px;border-top:3px solid var(--cy)}.kp small{display:block;font:600 10.5px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.kp b{display:block;font:700 20px var(--f-display);color:var(--hud);margin-top:2px}.kp em{font-style:normal;font-size:12px;color:var(--muted)}
+.chw{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}.cht{font:600 13px var(--f-display);margin-bottom:4px}.lg{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-bottom:4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.chw .bar:hover{opacity:.75}
+.act{margin-top:10px;border:1px dashed var(--cy);border-radius:12px;padding:12px;background:var(--cy-soft)}.act table{width:100%;font-size:14px;margin:6px 0}.act td{padding:4px 6px;border:0!important}.act td:first-child{color:var(--muted);width:90px}.act input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:14px var(--f-body);width:100%}.act .ab{display:flex;gap:8px}.act .callb{margin:0;width:auto;padding:9px 16px}
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-weight:600;z-index:40}
 @media (max-width:1000px){main{height:auto;overflow:visible}.jv{grid-template-columns:1fr;height:auto}.core{max-width:200px}.trace{display:none}.hud{overflow:visible}.chat{height:75vh}}
 </style></head>
@@ -121,7 +124,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=br3"></script>
-<script src="js/assistant.js?v=br14"></script>
+<script src="js/assistant.js?v=br15"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -216,7 +219,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   async function systemPrompt(spoken) {
     var m = me();
     var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons(), f = window.ATIC_HISTORY_FIRST || {};
-    return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise. Never greet, never say hello, never say the person\'s name, never say you are online: go straight to the answer.\n' +
+    return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise. If the person greets you or makes small talk (hello, thanks, how are you), answer warmly and briefly, e.g. "Hello! How can I help you today?", and use no tools. For real questions, go straight to the answer without a greeting.\n' +
       'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
       'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
       'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings. A truck LOADED on a day counts for that day even if it was planned for another day; PLANNED means not loaded yet. Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab = get_lab. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
@@ -224,6 +227,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       'LANGUAGE: answer in the language of the question. English question -> 100% English: not one Arabic word or letter, product names in English (grenadine molasses, rose water, blossom water, lemon substitute, white vinegar or GM, RW, BW, LS, WV). Arabic question -> friendly Levantine/Gulf Arabic, and only then use the Arabic product names: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: batch = one tank prepared; ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
       (spoken ? 'FORMAT: your answer is SPOKEN on a call: 1-3 short natural sentences, no tables, no markdown, no lists, no links.\n'
               : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then, only if it helps, a small markdown table (max 10 rows) or a short list. When it helps, link the page with a markdown link: ' + PAGES + '. Keep it short and clear.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
+      (spoken ? '' : 'INTERACTIVE: when it helps, add these blocks (they become live widgets). 2-4 headline numbers: ```kpi\n[{\"label\":\"Loaded today\",\"value\":\"1,681 ctn\",\"note\":\"DN 777\"}]\n``` . Numbers over days/months or a comparison: ```chart\n{\"type\":\"bar\",\"title\":\"Cartons per month\",\"labels\":[\"Oct\",\"Nov\"],\"series\":[{\"name\":\"GM\",\"values\":[1200,1500]}]}\n``` (type bar or line, max 4 series, max 31 labels, numbers only in values). Tables can be sorted by the person.\n') +
+      'ACTIONS: you can PREPARE changes, you never save them yourself. To add a packaging receipt (bottles, caps, labels, cartons... that arrived) call propose_packaging_receipt: the person sees a card and presses Confirm. Tell them to check the card and press Confirm. Ask if the item, quantity or date is not clear.\n' +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
       (L.length ? 'LESSONS people taught you (always follow them):\n' + L.map(function (x) { return '- ' + x.text; }).join('\n') + '\n' : '') +
       '';
@@ -269,6 +274,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     while (i < L.length) {
       var l = L[i].trim();
       if (!l) { i++; continue; }
+      var fence = l.match(/^```\s*(chart|kpi)\s*$/i);
+      if (fence) { var body = []; i++; while (i < L.length && !/^```/.test(L[i].trim())) { body.push(L[i]); i++; } i++; h += '<div class="wdg" data-w="' + fence[1].toLowerCase() + '" data-j="' + esc(body.join('\n')) + '"></div>'; continue; }
+      if (/^```/.test(l)) { i++; continue; }
       if (/^\|/.test(l)) { var rows = []; while (i < L.length && /^\|/.test(L[i].trim())) { var c = L[i].trim().replace(/^\||\|$/g, '').split('|').map(function (x) { return x.trim(); }); if (!c.every(function (x) { return /^:?-{2,}:?$/.test(x); })) rows.push(c); i++; }
         if (rows.length) h += '<div class="tw"><table><tr>' + rows[0].map(function (x) { return '<th>' + inline(x) + '</th>'; }).join('') + '</tr>' + rows.slice(1).map(function (r) { return '<tr class="ck" title="Ask about this row">' + r.map(function (x) { return '<td dir="auto">' + inline(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; continue; }
       if (/^([-*•]|\d+[.)])\s+/.test(l)) { var ol = /^\d/.test(l), it = []; while (i < L.length && /^([-*•]|\d+[.)])\s+/.test(L[i].trim())) { it.push(L[i].trim().replace(/^([-*•]|\d+[.)])\s+/, '')); i++; } h += (ol ? '<ol>' : '<ul>') + it.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + (ol ? '</ol>' : '</ul>'); continue; }
@@ -278,6 +286,64 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     }
     return h;
   }
+
+
+  /* ---- INTERACTIVE ANSWERS: number cards, charts (SVG, hover for values), sortable tables ---- */
+  var PAL = ['#0f4c3a', '#0891b2', '#d97706', '#7c3aed'];
+  function fmt(v) { return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 10) / 10); }
+  function chartSVG(c) {
+    var lab = (c.labels || []).slice(0, 31), ser = (c.series || []).slice(0, 4), W = 640, H = 240, pl = 48, pb = 34, pt = 14, pr = 10, iw = W - pl - pr, ih = H - pt - pb;
+    var mx = 0; ser.forEach(function (s) { (s.values || []).forEach(function (v) { mx = Math.max(mx, Number(v) || 0); }); }); if (!mx) mx = 1;
+    var step = Math.pow(10, Math.floor(Math.log10(mx))), top = Math.ceil(mx / step) * step; if (top / step > 6) step *= 2;
+    var y = function (v) { return pt + ih - (v / top) * ih; }, g = '';
+    for (var t = 0; t <= top + 1e-9; t += step) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="#e3e9e5"/><text x="' + (pl - 6) + '" y="' + (y(t) + 4) + '" text-anchor="end" font-size="10" fill="#6b7d75">' + fmt(t) + '</text>';
+    var bw = iw / Math.max(1, lab.length), every = Math.ceil(lab.length / 12);
+    lab.forEach(function (l, k) { if (k % every === 0) g += '<text x="' + (pl + bw * k + bw / 2) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10" fill="#6b7d75">' + esc(String(l).slice(0, 8)) + '</text>'; });
+    ser.forEach(function (s, si) {
+      var col = PAL[si], vals = (s.values || []).map(function (v) { return Number(v) || 0; });
+      if (c.type === 'line') { var d = vals.map(function (v, k) { return (k ? 'L' : 'M') + (pl + bw * k + bw / 2) + ' ' + y(v); }).join(' '); g += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5"/>' + vals.map(function (v, k) { return '<circle cx="' + (pl + bw * k + bw / 2) + '" cy="' + y(v) + '" r="4" fill="' + col + '"><title>' + esc(s.name || '') + ' · ' + esc(lab[k] || '') + ': ' + fmt(v) + '</title></circle>'; }).join(''); }
+      else { var gw = (bw * 0.78) / ser.length; vals.forEach(function (v, k) { var x = pl + bw * k + bw * 0.11 + gw * si; g += '<rect class="bar" x="' + x + '" y="' + y(v) + '" width="' + Math.max(1, gw - 2) + '" height="' + Math.max(0, pt + ih - y(v)) + '" rx="3" fill="' + col + '"><title>' + esc(s.name || '') + ' · ' + esc(lab[k] || '') + ': ' + fmt(v) + '</title></rect>'; }); }
+    });
+    var leg = ser.length > 1 ? '<div class="lg">' + ser.map(function (s, si) { return '<span><i style="background:' + PAL[si] + '"></i>' + esc(s.name || '') + '</span>'; }).join('') + '</div>' : '';
+    return '<div class="chw">' + (c.title ? '<div class="cht">' + esc(c.title) + '</div>' : '') + leg + '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%">' + g + '</svg></div>';
+  }
+  function widgets(el) {
+    el.querySelectorAll('.wdg').forEach(function (w) {
+      var j = null; try { j = JSON.parse(w.dataset.j); } catch (e) { w.remove(); return; }
+      if (w.dataset.w === 'kpi' && Array.isArray(j)) w.outerHTML = '<div class="kpis">' + j.slice(0, 4).map(function (k) { return '<div class="kp"><small>' + esc(k.label || '') + '</small><b>' + esc(k.value == null ? '' : k.value) + '</b>' + (k.note ? '<em>' + esc(k.note) + '</em>' : '') + '</div>'; }).join('') + '</div>';
+      else if (w.dataset.w === 'chart' && j && j.labels) w.outerHTML = chartSVG(j); else w.remove();
+    });
+    el.querySelectorAll('table').forEach(function (tb) { var ths = tb.rows[0] ? tb.rows[0].cells : []; Array.prototype.forEach.call(ths, function (th, ci) { th.title = 'Sort'; th.style.cursor = 'pointer'; th.onclick = function (e) { e.stopPropagation(); var rows = Array.prototype.slice.call(tb.rows, 1), dir = th.dataset.d === 'a' ? -1 : 1; th.dataset.d = dir > 0 ? 'a' : 'd'; var num = function (t) { var n = parseFloat(String(t).replace(/[, ]/g, '')); return isNaN(n) ? null : n; };
+      rows.sort(function (a, b) { var x = a.cells[ci] ? a.cells[ci].textContent : '', y = b.cells[ci] ? b.cells[ci].textContent : '', nx = num(x), ny = num(y); return (nx != null && ny != null ? nx - ny : x.localeCompare(y)) * dir; }); rows.forEach(function (r) { tb.appendChild(r); }); }; }); });
+  }
+
+  /* ---- ACTIONS: she PREPARES a change, you press Confirm (only people who can edit). Add more actions here later. ---- */
+  var CARDS = [];
+  var ACTION_DEFS = [{ type: 'function', function: { name: 'propose_packaging_receipt', description: 'Prepare a packaging receipt (bottles, caps, labels, cartons... that arrived) for the person to confirm. Nothing is saved until they press Confirm.', parameters: { type: 'object', properties: { item: { type: 'string', description: 'item name, e.g. "Glass bottle 300 ml"' }, qty: { type: 'number', description: 'how many, in the unit below' }, unit: { type: 'string', enum: ['pcs', 'pallet', 'box'], description: 'pcs, pallet or box' }, date: { type: 'string', description: 'YYYY-MM-DD, the day it arrived' }, ref: { type: 'string', description: 'short note: supplier, truck, PO' } }, required: ['item', 'qty', 'unit', 'date'] } } }];
+  async function pkgDoc() { var r = await sb.from('app_docs').select('data').eq('name', 'packaging').maybeSingle(); return (r.data && r.data.data) || null; }
+  function findItem(items, q) { q = String(q || '').toLowerCase().replace(/ml/g, ' ml').replace(/\s+/g, ' ').trim(); var words = q.split(' ').filter(Boolean), best = null, bs = 0;
+    items.forEach(function (it) { var t = (it.name + ' ' + it.id + ' ' + (it.group || '') + ' ' + (it.odoo || '')).toLowerCase().replace(/ml/g, ' ml'), sc = 0; words.forEach(function (w) { if (t.indexOf(w) >= 0) sc += /\d/.test(w) ? 3 : 1; }); if (sc > bs) { bs = sc; best = it; } }); return bs >= 2 ? best : null; }
+  var ACTIONS = {
+    propose_packaging_receipt: async function (a) {
+      var D = await pkgDoc(); if (!D) return 'Packaging is not set up.';
+      var it = findItem(D.items || [], a.item); if (!it) return 'No packaging item matches "' + a.item + '". Ask the person which item it is (e.g. Glass bottle 300 ml, Cap 38 mm...).';
+      var c0 = (it.count || [])[0] || {}, unit = a.unit || 'pcs', per = unit === 'pcs' ? 1 : (c0.unit === unit || (unit === 'pallet' && c0.unit === 'pallet') ? Number(c0.per) || 0 : 0);
+      if (!per) return 'I do not know how many pieces are in one ' + unit + ' of ' + it.name + '. Ask the person, then call again with unit "pcs".';
+      var pcs = Math.round(Number(a.qty) * per), date = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+      var ref = (a.ref ? a.ref + ', ' : '') + it.name + (unit !== 'pcs' ? ', ' + a.qty + ' ' + unit + (a.qty == 1 ? '' : 's') + ' × ' + per.toLocaleString('en-US') : '');
+      var card = document.createElement('div'); card.className = 'act';
+      card.innerHTML = '<div class="lab">Prepared change · Packaging receipt</div><table><tr><td>Item</td><td><b>' + esc(it.name) + '</b></td></tr><tr><td>Quantity</td><td><b>' + pcs.toLocaleString('en-US') + ' pcs</b>' + (unit !== 'pcs' ? ' (' + a.qty + ' ' + unit + ' × ' + per.toLocaleString('en-US') + ')' : '') + '</td></tr><tr><td>Arrived</td><td><input type="date" value="' + date + '"></td></tr><tr><td>Note</td><td><input class="rf" value="' + esc(ref) + '"></td></tr></table><div class="ab"><button class="callb ok">Confirm and save</button><button class="sb no">Cancel</button></div>';
+      card.querySelector('.no').onclick = function () { card.innerHTML = '<div class="lab">Cancelled · nothing was saved</div>'; trace('change cancelled'); };
+      card.querySelector('.ok').onclick = async function () {
+        if (!A.canWrite) { toast('You can only read. Ask Hasan to add it.'); return; }
+        var b = this; b.disabled = true; b.textContent = 'Saving…';
+        try { var D2 = await pkgDoc(); D2.receipts = D2.receipts || []; D2.receipts.push({ at: new Date().toISOString(), by: P.full_name || P.username, qty: pcs, ref: card.querySelector('.rf').value, date: card.querySelector('input[type=date]').value, item: it.id }); await A.docs.save('packaging', D2);
+          card.innerHTML = '<div class="lab" style="color:var(--green)">Saved ✓ · ' + esc(it.name) + ' · ' + pcs.toLocaleString('en-US') + ' pcs added to Packaging receipts</div>'; trace('saved receipt · ' + it.name, 'ok'); remember('act_' + Date.now(), { kind: 'action', t: new Date().toISOString(), what: 'packaging receipt', item: it.id, qty: pcs }); }
+        catch (e) { b.disabled = false; b.textContent = 'Confirm and save'; toast('Could not save: ' + (e.message || e)); } };
+      CARDS.push(card);
+      return 'Prepared (NOT saved yet): packaging receipt ' + it.name + ' ' + pcs + ' pcs on ' + date + '. The person sees a card with a Confirm button. Tell them to check it and press Confirm.';
+    }
+  };
 
   /* the chat */
   var HIST = [];
@@ -317,7 +383,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       step(ar ? 'عم شوف الداتا…' : 'reading the data…');
       var pre = await prefetch(q, used);
       var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
-      var defs = (window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || [];
+      var defs = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).concat(ACTION_DEFS); CARDS = [];
       for (var round = 0; round < 5; round++) {
         trace('thinking (round ' + (round + 1) + ')…'); state('think');
         var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
@@ -329,7 +395,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
             var label = ((TOOLNAME[fn] || [fn])[0]) + (args.from || args.to ? ' ' + (args.from || 'start') + ' → ' + (args.to || 'today') : '') + (args.name ? ' · ' + args.name : '') + (args.product ? ' · ' + args.product : '');
             step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
             used.push({ fn: fn, args: args });
-            var out = await window.ATIC_TOOLS.run(fn, args);
+            var out = ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
             li.className = 'ok'; li.querySelector('i').textContent = '✓'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
             msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
           }
@@ -344,7 +410,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       answer = (ar ? 'ما قدرت جاوب هلق، جرّب كمان شوي.' : 'I could not answer just now, please try again in a moment.') + ' (' + (e.message || e) + ')';
     }
     var nx = lastFollow(answer), text = nx.text, ms = Date.now() - t0;
-    her.innerHTML = md(text); her.dir = ar ? 'rtl' : 'ltr';
+    her.innerHTML = md(text); her.dir = ar ? 'rtl' : 'ltr'; widgets(her); CARDS.forEach(function (c) { her.appendChild(c); }); CARDS = [];
     if (used.length) { var u = document.createElement('div'); u.className = 'used'; var seen = {}; used.forEach(function (x) { var n = TOOLNAME[x.fn] || [x.fn, '#']; if (seen[n[0]]) return; seen[n[0]] = 1; u.insertAdjacentHTML('beforeend', '<a href="' + n[1] + '" title="Open the page">↗ ' + esc(n[0]) + '</a>'); }); her.appendChild(u); }
     her.querySelectorAll('tr.ck').forEach(function (tr) { tr.onclick = function () { ask((ar ? 'احكيلي أكتر عن: ' : 'Tell me more about: ') + Array.from(tr.cells).map(function (c) { return c.textContent; }).join(' · ')); }; });
     var id = 'q_' + t0 + '_' + Math.random().toString(36).slice(2, 6);

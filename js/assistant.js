@@ -734,7 +734,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.3', date: '2026-12-12', changelog: [
+  window.ATIC_AI = { version: '3.4', date: '2026-12-13', changelog: [
+    ['3.4', '2026-12-13', 'Says hello back. Interactive answers: number cards, charts, sortable tables. Actions: she prepares a packaging receipt and you press Confirm. Remove questions on her brain page.'],
     ['3.3', '2026-12-12', 'ATIC open to everyone. Her brain page only for Hasan, Mohamad, Dr. Hiyam and Yasser. Arabic listening on calls.'],
     ['3.2', '2026-12-12', 'Smarter: knows packaging stock and shortages, one-day view (today / yesterday), a router that picks the right data for each question (trucks, packaging, lab, plan...).'],
     ['3.1', '2026-12-12', 'Jarvis look inside the website, long memory of the whole history (month by month), versions.'],
