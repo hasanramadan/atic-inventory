@@ -127,7 +127,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ch2"></script>
-<script src="js/assistant.js?v=cal1"></script>
+<script src="js/assistant.js?v=big1"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -244,7 +244,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the DATA you already have. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question. English question -> 100% English: not one Arabic word or letter, product names in English (grenadine molasses, rose water, blossom water, lemon substitute, white vinegar or GM, RW, BW, LS, WV). Arabic question -> friendly Levantine/Gulf Arabic, and only then use the Arabic product names: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: SALES SUPPORT = credit notes (RINV/...), money given back to a client, shown as negative OMR; when asked about sales support list EVERY credit note from the data with its total; batch = one tank prepared; P/E = production and expiry dates (one lot can have SEVERAL P/E groups: always list every group with its cartons); ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
       (spoken ? 'FORMAT: your answer is SPOKEN on a call: 1-3 short natural sentences, no tables, no markdown, no lists, no links.\n'
-              : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then, only if it helps, a small markdown table (max 10 rows) or a short list. When it helps, link the page with a markdown link: ' + PAGES + '. Keep it short and clear.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
+              : 'FORMAT: a written chat. Start with the direct answer in 1-2 sentences with the key numbers in **bold**. Then give the FULL picture the person needs: a markdown table with every relevant row (up to 40 rows; split by section, product, lot or date when it helps), the totals, and a comparison when the data has one (vs the day before, vs the plan or forecast, vs the limit). End with one short line on what it means or what to watch, only if the data supports it. Never stop at a one-line answer when the data has more that answers the question. When it helps, link the page with a markdown link: ' + PAGES + '. Be complete but do not repeat yourself.\nAt the very end write one last line that starts with NEXT: and has 3 short real questions the person may ask next about this topic, separated by |, in the language of the question. Example after a lab answer: NEXT: Any failed tests this month? | Show GM results by lot | Which samples are still pending?\n') +
       (spoken ? '' : 'INTERACTIVE: when it helps, add these blocks (they become live widgets). 2-4 headline numbers: ```kpi\n[{\"label\":\"Loaded today\",\"value\":\"1,681 ctn\",\"note\":\"DN 777\"}]\n``` . Numbers over days/months or a comparison: ```chart\n{\"type\":\"bar\",\"title\":\"Cartons per month\",\"labels\":[\"Oct\",\"Nov\"],\"series\":[{\"name\":\"GM\",\"values\":[1200,1500]}]}\n``` (type bar or line, max 4 series, max 31 labels, numbers only in values). Tables can be sorted by the person.\n') +
       'ACTIONS: you can PREPARE changes, you never save them yourself. WHAT YOU CAN DO (say this when asked what you can do): 1) READ everything (production, plan, warehouse, trucks, lab, receipts, materials, packaging, sales for allowed people). 2) RECEIVE: prepare a packaging receipt (propose_packaging_receipt) or a raw-material receipt, added to the open purchase order when there is one (propose_raw_receipt). 3) WAREHOUSE: give cartons of a lot a destination, with DN and loading date (propose_destination); mark a planned truck as loaded (propose_truck_loaded). 4) CONFIRM: every change is a card; nothing is saved until a person who can edit presses Confirm. For other changes (lab results, production actuals, plans), say you cannot prepare them yet and name the page to use. Tell them to check the card below and press Confirm; do not draw a button or repeat the details as a list, the card shows them. Ask if the item, quantity or date is not clear.\n' +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
@@ -276,8 +276,14 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     [/receiv|arriv|came in|purchase order|\bpo\b|وصل|استلمنا|طلبية/i, 'get_receipts'],
     [/sale|invoice|revenue|sold|client|customer|مبيعات|فاتورة|فواتير|بعنا/i, 'get_sales'],
     [/run out|short|order now|raw material|sugar|vinegar|citric|stock\b|نفاد|ناقص|نقص|مواد خام|سكر/i, 'get_overview'],
+    [/bottle|cap\b|caps\b|label|neck|carton|partition|preform|pallet|stretch|tape|shrink|قنينة|قناني|غطاء|أغطية|ملصق|ليبل|كرتون|باليت|طبالي/i, 'get_packaging'],
     [/month|trend|compare|history|ever|since|last year|record|total|شهر|مقارنة|تاريخ|من أول/i, 'get_history']
   ];
+  /* raw material named in the question -> read that material (stock, use per day, run-out date, daily table) */
+  var MATS = [[/iraq|عراق/i, 'iraqi'], [/\buae\b|emirat|اماراتي|إماراتي/i, 'uae'], [/\birn\b|iran|ايراني|إيراني/i, 'irn'], [/sugar|سكر/i, 'sugar'], [/citric|حامض|ستريك/i, 'citric acid monohydrate'], [/caramel|كراميل/i, 'caramel'],
+    [/\bsalt\b|ملح/i, 'salt'], [/pomegran|رمان/i, 'pomegranate'], [/turbid/i, 'turbid'], [/lemon (oil|flav|essential)|زيت الليمون/i, 'lemon essential oil'], [/sorbate|potassium/i, 'potassium sorbate'], [/acetic|خل ثلجي|اسيتيك/i, 'acetic'],
+    [/rose (aroma|flav)|نكهة الورد/i, 'rose'], [/orange (aroma|flav)|blossom flav|نكهة الزهر/i, 'orange blossom'], [/colou?r\b|صبغة|لون/i, 'color']];
+  function matOf(q) { for (var i = 0; i < MATS.length; i++) if (MATS[i][0].test(q)) return MATS[i][1]; return null; }
   function route(q) {
     var t = [], today = DUBAI(0), y = DUBAI(-1);
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
@@ -290,11 +296,12 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var dm = q.match(/\b(20\d\d-\d\d-\d\d)\b/); if (dm) day = dm[1];
     var dd = q.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if (dd && !dm) { var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1, yr = new Date().getFullYear(); day = yr + '-' + String(mo).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); }
     var lotm = q.match(/\b(26\d{3}(?:-[12])?)\b/);
-    if (/full report|complete report|everything about|all (the )?details|تقرير كامل|كل شي|تقرير شامل/i.test(q)) {
+    if (/(full|food|ful|fool|whole) report|complete report|everything about|all (the )?details|تقرير كامل|كل شي|تقرير شامل/i.test(q)) {
       if (/sale|invoice|مبيعات/i.test(q)) return { tools: ['get_sales'], day: day, full: 'sales' };
       return { tools: ['get_full_report'], day: day, lot: lotm ? lotm[1] : null, full: 'factory' };
     }
-    return { tools: t.slice(0, 2), day: day };
+    var mt = matOf(q); if (mt && !/lab|مختبر/i.test(q)) { t = t.filter(function (x) { return x !== 'get_overview'; }); t.unshift('get_material'); }
+    return { tools: t.slice(0, 2), day: day, mat: mt };
   }
   /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
   var FULLRPT = '', LASTQ = '';
@@ -303,11 +310,11 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     if (R.day && !R.tools.length) R.tools = ['get_day'];
     R.tools = R.tools.filter(allowed); if (LABONLY && !R.tools.length) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
-      var fn = R.tools[i], args = fn === 'get_sales' ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : fn === 'get_sales' ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
       var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
       li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
-      used.push({ fn: fn, args: args }); if (fn === 'get_full_report') FULLRPT = String(r); out.push('== ' + fn + JSON.stringify(args) + ' ==\n' + String(r).slice(0, fn === 'get_full_report' ? 8000 : fn === 'get_day' || fn === 'get_production' || fn === 'get_sales' ? 6000 : 3200));
+      used.push({ fn: fn, args: args }); if (fn === 'get_full_report') FULLRPT = String(r); out.push('== ' + fn + JSON.stringify(args) + ' ==\n' + String(r).slice(0, fn === 'get_full_report' ? 8000 : fn === 'get_day' || fn === 'get_production' || fn === 'get_sales' || fn === 'get_lab' ? 7000 : 5000));
     }
     var sm = q.match(/\b(?:sec(?:tion)?|line|s)\s*-?\s*([12])\b|\b26\d{3}-([12])\b|(?:سكشن|خط|قسم)\s*([12١٢])/i), sn = sm ? (sm[1] || sm[2] || ({'١':'1','٢':'2'}[sm[3]] || sm[3])) : null;
     return { section: sn, text: (sn ? '\n(The question is ONLY about Section ' + sn + ' / Line ' + sn + ', lot suffix -' + sn + ': do not show the other section.)' : '') + (out.length ? '\n\nDATA already read for you (use it; call other tools only if something is missing):\n' + out.join('\n\n') : ''), day: R.day };
@@ -498,7 +505,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   }
   async function cloud1(messages, tools) {
     var tok = ((((await sb.auth.getSession()).data || {}).session || {}).access_token) || '';
-    var res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: messages, tools: tools }) });
+    var res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: messages, tools: tools, opts: { max_tokens: 2200, effort: 'medium' } }) });
     var j = await res.json().catch(function () { return {}; }); if (!res.ok) throw new Error(j.error || ('error ' + res.status)); return j;
   }
 

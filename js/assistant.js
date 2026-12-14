@@ -839,7 +839,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.9', date: '2026-12-14', changelog: [
+  window.ATIC_AI = { version: '4.0', date: '2026-12-14', changelog: [
+    ['4.0', '2026-12-14', 'Fuller answers: complete tables (up to 40 rows), totals and comparisons instead of one line; she reads any raw material you name ("how many Iraqi"), packaging items by name, "food report" = full report; more data read before answering; asks the cloud brain for longer, more careful answers.'],
     ['3.9', '2026-12-14', 'Fewer mistakes: a 3-week calendar with day names ("last Thursday" is now the right date), Oman time for today, wrong years fixed before reading data, strict truth rules (no invented limits or targets), and lab inventory questions go to the lab stock.'],
     ['3.8', '2026-12-13', 'Smarter in the lab: a lab summary first (out-of-limit samples with their limits, samples waiting for results, min / average / max per test), lab limits and specifications, and lab stock (expired, expiring, finished, hazardous). The Lab account can use all three.'],
     ['3.7', '2026-12-13', 'Full report of a day or a lot: production, batches, raw materials and packaging used, stoppages, trucks, receipts, lab, warehouse. Full sales report for the 3 sales users. Lighter questions (fewer rate limits).'],
