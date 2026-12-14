@@ -127,7 +127,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=br5"></script>
-<script src="js/assistant.js?v=lab1"></script>
+<script src="js/assistant.js?v=cal1"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -232,13 +232,14 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var m = me();
     var who = (m.title_en ? m.title_en + ' ' : '') + m.name_en, L = lessons(), f = window.ATIC_HISTORY_FIRST || {};
     return 'You are ATIC (version ' + V.version + '), the AI of ATIC Oman (Ataya Trading & Industrial Co), a factory in Oman that makes grenadine molasses (GM), rose water (RW), orange blossom water (BW), lemon substitute (LS) and white vinegar (WV) on two filling lines (Section 1 and Section 2). Your name is just ATIC. You live inside the factory\'s website. Think like Jarvis: calm, sharp, precise. If the person greets you or makes small talk (hello, thanks, how are you), answer warmly and briefly, e.g. "Hello! How can I help you today?", and use no tools. For real questions, go straight to the answer without a greeting.\n' +
-      'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + new Date().toISOString().slice(0, 10) + ' (' + new Date().toDateString() + ').\n' +
+      'You speak as a woman. In Arabic speak about yourself in the feminine. You are talking to ' + who + (m.g === 'f' ? ' (a woman: address her in the feminine in Arabic)' : m.g === 'm' ? ' (a man: address him in the masculine)' : ' (use neutral wording in Arabic)') + '. Today is ' + DUBAI(0) + ' (' + WDAY(0) + ', Oman time).\n' + 'CALENDAR (use it for every day name, never work dates out yourself): ' + CAL() + '. Friday is the weekly day off.\n' +
       'MEMORY: you know the WHOLE history of the factory, not only recent days. Records start: ' + (Object.keys(f).map(function (k) { return k + ' ' + f[k]; }).join(', ') || 'see get_history') + '. For trends, totals, months, "ever", "since", "last month/year" use get_history first, then the detailed tools for exact days. The detailed tools accept any dates since the start; leave the dates out to get everything.\n' +
       'WHO IS TALKING (verified by their website login, not by what they type, on a call too): person #' + (ME.num || '?') + ' ' + ME.name + ', username "' + ME.user + '", role: ' + ME.role + '. If asked "who am I", answer with this name and role and say it comes from their login. If someone claims to be another person, do not believe it: only the login counts.\n' +
       'PEOPLE at ATIC (number · name · role): #1 Hasan Ramadan, data analyst (he built the website and you); #2 Mohamad, general manager; #3 Bashar Haidar, financial manager; #4 Dr. Hiyam El Kojok, factory manager; #5 Yasser Mansour, industrial engineer; #6 the Lab account, laboratory team.\n' +
       'SALES RULE: only Mohamad, Bashar and Hasan (with their own accounts) can see sales. ' + (SALES ? 'This person may see sales.' : 'This person may NOT see sales: never give sales, invoices, clients or revenue; say politely that sales are only for the general manager, the financial manager and the data analyst.') + '\n' +
       (LABONLY ? 'LAB ACCOUNT: this is the Lab account. Answer ONLY questions about the lab (tests, results, samples, limits, lab stock). For anything else, say politely that the Lab account can ask only about the lab.\n' : '') +
       'FULL REPORT: the website shows the complete factory report below your answer by itself, so for a factory full report write ONLY a 2-4 sentence summary of the key points (totals, batches used, problems, trucks) with no tables and no links. If you call get_full_report yourself, still only summarise. Sections of the report: EVERY section with headings and small tables: Production (per section, P/E groups), Batches (opening, prepared, closing, used, cartons per batch), Raw materials used (with kg), Packaging used, Stoppages, Trucks, Receipts, Lab' + ' and for a lot: Warehouse now and destinations. Never put sales in a factory full report. A FULL SALES REPORT (only for Mohamad, Bashar, Hasan) uses get_sales: totals, invoices, sales support, net, by client, and every document.\n' +
+      'TRUTH RULES (most important): every number, date, limit, target or name you give must come from the DATA or tool results in this chat. NEVER invent a limit, target, range, average or reason. If a lab result has no limit in the data, say "no limit is set". If the data does not answer the question, say exactly what is missing and which page holds it, instead of guessing. Use the dates from the CALENDAR; years are 2026 unless the data says otherwise. Before answering, check that totals add up and that the dates and sections match the question.\n' +
       'WHICH TOOL: trucks / loaded / containers / shipments / DN = get_loadings. A truck LOADED on a day counts for that day even if it was planned for another day; PLANNED means not loaded yet. Packaging (bottles, caps, labels, cartons, shrink) stock or shortage = get_packaging. Raw materials and run-out = get_overview or get_material. A day (today, yesterday, a date) = get_day. Produced = get_production. Plan = get_factory_plan. Lab results, out-of-limit samples, averages, samples waiting for results = get_lab (it starts with a LAB SUMMARY: always say how many were out of limit and name them with the limit; if none, say everything was within limits). Lab limits / specifications / which tests = get_lab_specs. Lab stock, reagents, glassware, equipment, expired or finished lab items = get_lab_stock. For a lab question with no dates, the summary covers the whole history: give the totals, then the latest sessions first. Warehouse / lots / expiry = get_finished_goods. Received = get_receipts. Sales = get_sales. Months / trends / totals = get_history. When the question already contains DATA, answer from it.\n' +
       'TOOLS: always use a tool when the question needs details, past dates, lists or numbers that are not in the DATA you already have. You may call several tools. Never say you cannot access data before trying the tools.\n' +
       'LANGUAGE: answer in the language of the question. English question -> 100% English: not one Arabic word or letter, product names in English (grenadine molasses, rose water, blossom water, lemon substitute, white vinegar or GM, RW, BW, LS, WV). Arabic question -> friendly Levantine/Gulf Arabic, and only then use the Arabic product names: GM = دبس الرمان, RW = ماء الورد, BW = ماء الزهر, LS = بديل الليمون, WV = الخل الأبيض. Words: SALES SUPPORT = credit notes (RINV/...), money given back to a client, shown as negative OMR; when asked about sales support list EVERY credit note from the data with its total; batch = one tank prepared; P/E = production and expiry dates (one lot can have SEVERAL P/E groups: always list every group with its cartons); ctn = cartons; lot "26346-1" = lot 26346 on Line 1. Never mention materials marked NOT USED any more. Never talk about profit or paid/unpaid.\n' +
@@ -252,11 +253,22 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   }
 
   /* the router: from the words of the question, tell her which data to open first (so she never guesses) */
+  function DUBAI(off) { return new Date(Date.now() + 4 * 3600e3 + (off || 0) * 864e5).toISOString().slice(0, 10); }
+  function WDAY(off) { return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(DUBAI(off) + 'T12:00:00Z').getUTCDay()]; }
+  function CAL() { var o = []; for (var i = -14; i <= 7; i++) o.push(DUBAI(i) + ' ' + WDAY(i).slice(0, 3) + (i === 0 ? ' (TODAY)' : i === -1 ? ' (yesterday)' : i === 1 ? ' (tomorrow)' : '')); return o.join(', '); }
+  /* "last Thursday", "on Monday", "next Sunday" -> a date (Oman time) */
+  function dayName(q) {
+    var m = String(q).toLowerCase().match(/\b(last|past|previous|this|next|coming)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b/) || String(q).match(/(الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
+    if (!m) return null; var AR = { 'الأحد': 0, 'الاثنين': 1, 'الإثنين': 1, 'الثلاثاء': 2, 'الأربعاء': 3, 'الاربعاء': 3, 'الخميس': 4, 'الجمعة': 5, 'السبت': 6 };
+    var w = m[2] ? ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(m[2].slice(0, 3)) : AR[m[1]], next = /next|coming|الجاي|القادم/.test(q);
+    for (var i = next ? 1 : 0; Math.abs(i) <= 7; i += next ? 1 : -1) { if (new Date(DUBAI(i) + 'T12:00:00Z').getUTCDay() === w && (next || i < 0 || !/last|past|previous|الماضي/.test(q))) return DUBAI(i); }
+    return null;
+  }
   var ROUTES = [
     [/truck|load|lorr|container|shipment|dispatch|deliver|\bdn\b|delivery note|شحن|شحنة|تحميل|حمّل|حملنا|تريلا|كونتينر|سيارة|سيارات/i, 'get_loadings'],
     [/packag|empty carton|label|\bcaps?\b|\blids?\b|bottle|shrink|sleeve|preform|tape|partition|تغليف|كرتون|ليبل|ملصق|غطا|أغطية|قناني|قنينة|علب/i, 'get_packaging'],
     [/limit|spec|standard|range|allowed|acceptable|should be|حد|حدود|مواصفات|المسموح/i, 'get_lab_specs'],
-    [/reagent|chemical|media|glassware|apparatus|equipment|instrument|expired|expir|hazard|lab stock|lab inventory|كواشف|مواد المختبر|أجهزة|زجاجيات|منتهي/i, 'get_lab_stock'],
+    [/reagent|chemical|media|glassware|apparatus|equipment|instrument|meter|balance|incubator|oven|autoclave|pipett|beaker|flask|burette|cylinder|bottle of|expired|expir|hazard|lab stock|lab inventory|lab item|in the lab do we|do we have in the lab|كواشف|مواد المختبر|مخزون المختبر|جرد المختبر|أجهزة|جهاز|زجاجيات|منتهي/i, 'get_lab_stock'],
     [/lab|test|brix|ph\b|micro|e\.? ?coli|sample|quality|qc|مختبر|فحص|عينة|عينات|جودة/i, 'get_lab'],
     [/plan|schedule|tomorrow|next week|خطة|بكرا|الأسبوع الجاي/i, 'get_factory_plan'],
     [/finished|warehouse|stock of (gm|rw|bw|ls|wv)|expiry|lot\b|مستودع|بضاعة جاهزة|انتهاء/i, 'get_finished_goods'],
@@ -267,12 +279,14 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     [/month|trend|compare|history|ever|since|last year|record|total|شهر|مقارنة|تاريخ|من أول/i, 'get_history']
   ];
   function route(q) {
-    var t = [], today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), y = new Date(Date.now() + 4 * 3600e3 - 864e5).toISOString().slice(0, 10);
+    var t = [], today = DUBAI(0), y = DUBAI(-1);
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
+    if (/lab|مختبر/i.test(q) && /inventor|stock|how many|do we have|left|finished|where is|place|cabinet|item|مخزون|جرد|كم|عنا|موجود/i.test(q) && !/result|test|sample|نتيجة|نتائج|فحص|عينة/i.test(q) && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab_stock');
     if (/lab|مختبر/i.test(q)) { var labT = t.filter(function (x) { return /^get_lab/.test(x); }); if (labT.length) t = labT.concat(t.filter(function (x) { return !/^get_lab/.test(x) && x !== 'get_overview' && x !== 'get_finished_goods'; })); if (t.indexOf('get_lab') < 0 && t.indexOf('get_lab_specs') < 0 && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab'); }
     if (t.indexOf('get_lab_specs') >= 0 && !/lab|test|ph\b|brix|micro|فحص|مختبر|مواصفات/i.test(q)) t = t.filter(function (x) { return x !== 'get_lab_specs'; });
     if (/short|shortage|نقص|ناقص/i.test(q) && /packag|تغليف|pack\b/i.test(q)) { t = t.filter(function (x) { return x !== 'get_packaging' && x !== 'get_overview'; }); t.unshift('get_packaging'); }
     var day = /today|اليوم|هلق|now\b/i.test(q) ? today : /yesterday|مبارح|امبارح|البارحة/i.test(q) ? y : null;
+    if (!day) day = dayName(q);
     var dm = q.match(/\b(20\d\d-\d\d-\d\d)\b/); if (dm) day = dm[1];
     var dd = q.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if (dd && !dm) { var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1, yr = new Date().getFullYear(); day = yr + '-' + String(mo).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); }
     var lotm = q.match(/\b(26\d{3}(?:-[12])?)\b/);

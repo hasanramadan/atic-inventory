@@ -839,7 +839,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '3.8', date: '2026-12-13', changelog: [
+  window.ATIC_AI = { version: '3.9', date: '2026-12-14', changelog: [
+    ['3.9', '2026-12-14', 'Fewer mistakes: a 3-week calendar with day names ("last Thursday" is now the right date), Oman time for today, wrong years fixed before reading data, strict truth rules (no invented limits or targets), and lab inventory questions go to the lab stock.'],
     ['3.8', '2026-12-13', 'Smarter in the lab: a lab summary first (out-of-limit samples with their limits, samples waiting for results, min / average / max per test), lab limits and specifications, and lab stock (expired, expiring, finished, hazardous). The Lab account can use all three.'],
     ['3.7', '2026-12-13', 'Full report of a day or a lot: production, batches, raw materials and packaging used, stoppages, trucks, receipts, lab, warehouse. Full sales report for the 3 sales users. Lighter questions (fewer rate limits).'],
     ['3.6', '2026-12-13', 'Read, receive, confirm: prepares packaging and raw-material receipts, destinations for finished-goods lots, trucks loaded; every change waits for Confirm. Sales filter by client and type.'],
@@ -852,7 +853,14 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     ['2.0', '2026-12-12', 'Cloud brain on Groq (GPT-OSS 120B and others), Arabic and English, hologram.'],
     ['1.0', '2026-12-11', 'First version: website answer engine (Ask ATIC) and an AI inside the browser.']
   ] };
-  window.ATIC_TOOLS = { defs: TOOL_DEFS, run: async function (name, args) { var f = TOOLS[name]; if (!f) return 'Unknown tool ' + name; try { return await f(args || {}); } catch (e) { return 'Could not read it: ' + (e.message || e); } } };
+  /* the AI sometimes writes a wrong year (2022, 2024): the data starts in 2026, so a date before 2026 gets this year */
+  function fixDates(a) {
+    var yr = new Date(Date.now() + 4 * 3600e3).getUTCFullYear();
+    ['from', 'to', 'date'].forEach(function (k) { var v = a[k]; if (typeof v !== 'string') return; var m = v.match(/^(\d{4})-(\d\d)-(\d\d)/); if (!m) { if (/^\s*$/.test(v)) delete a[k]; return; } if (+m[1] < 2026 || +m[1] > yr + 1) a[k] = yr + '-' + m[2] + '-' + m[3]; });
+    if (a.from && a.to && a.from > a.to) { var t = a.from; a.from = a.to; a.to = t; }
+    return a;
+  }
+  window.ATIC_TOOLS = { defs: TOOL_DEFS, run: async function (name, args) { var f = TOOLS[name]; if (!f) return 'Unknown tool ' + name; args = fixDates(args || {}); try { return await f(args); } catch (e) { return 'Could not read it: ' + (e.message || e); } } };
   function mount() {
     if (window.ATIC_NO_ASK_BTN) { if (!document.getElementById('asstCss')) { var s0 = document.createElement('style'); s0.id = 'asstCss'; s0.textContent = css; document.head.appendChild(s0); } return; }
     if (document.querySelector('.asst-btn')) return;
