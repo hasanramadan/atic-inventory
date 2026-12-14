@@ -169,7 +169,7 @@
     A.canWrite = pr.data.role === 'admin' || pr.data.role === 'editor';
     try { var ra = await sb.from('app_docs').select('data').eq('name', 'reports_access').maybeSingle(); REP = (ra.data && ra.data.data && ra.data.data.ids) || []; localStorage.setItem('aticRepAccess', JSON.stringify(REP)); } catch (e) {}
     /* team chat (Factory, Lab, Administration) on every page, 14 Dec 2026 */
-    if (!document.getElementById('aticChatJs')) { var cj = document.createElement('script'); cj.id = 'aticChatJs'; cj.src = 'js/chat.js?v=c1'; cj.defer = true; document.body.appendChild(cj); }
+    if (!document.getElementById('aticChatJs')) { var cj = document.createElement('script'); cj.id = 'aticChatJs'; cj.src = 'js/chat.js?v=c2'; cj.defer = true; document.body.appendChild(cj); }
     if (A.area === 'brain') { if (!brainOK(A.profile)) { location.replace('start.html'); return null; } if (A.page === 'brainmap' && !brainMapOK(A.profile)) { location.replace('brain.html'); return null; } drawRail(); return A; } /* ATIC: everyone; her brain page: Hasan, Mohamad, Dr. Hiyam, Yasser */
     if (A.area !== 'start' && areasOf(A.profile).indexOf(A.area) < 0) { location.replace(areaHome(A.profile)); return null; }
     if (A.area === 'start') return A;

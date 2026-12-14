@@ -243,6 +243,7 @@
 <div class="wrap">
   <div class="callout" id="friBanner" hidden style="margin-bottom:12px"><b>Friday is the day off.</b> <span>ATIC does not produce on Fridays, so there is nothing to plan or log for this day. Pick another date.</span></div>
   <div class="seedmsg" id="seedMsg" hidden></div>
+  <div id="fcScore" style="margin:0 0 12px"></div>
   <div class="cards" id="cards"></div>
 
   <section class="viewer" aria-label="Forecast replay">
@@ -354,13 +355,13 @@
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=ch1"></script>
+<script src="js/shell.js?v=ch2"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=cal1" defer></script>
 <script src="js/io.js?v=202611292030"></script>
 <script src="js/excel.js?v=202611291100"></script>
 <script src="js/word.js?v=202611291100"></script>
-<script src="js/line-engine.js?v=cal1"></script>
+<script src="js/line-engine.js?v=rp1"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 // The engine is in js/line-engine.js (shared with ATIC BETA 2.0, Supply Planner and Forecast Results).
@@ -505,9 +506,24 @@ function compute() {
   S.cal = S.cal || {}; const ck = S.date + '|' + S.actuals.length;
   for (const sec of SECS) { if (!S.cal[sec] || S.cal[sec].key !== ck) { try { S.cal[sec] = Object.assign(ENGINE.calibrate(P0, S.actuals, S.date, sec), { key: ck }); } catch (e) { S.cal[sec] = { factor: 1, n: 0, key: ck }; } } ENGINE.applyCalibration(S.L.P, sec, S.cal[sec].factor); }
   S.Lall = ENGINE.learn(P0, S.actuals, { today: todayIso() });
+  try { drawScore(); } catch (e) { console.error(e); }
   for (const sec of SECS) {
-    try { S.fc[sec] = ENGINE.forecast(S.L.P, engineInput(sec)); } catch (e) { S.fc[sec] = null; console.error(e); }
+    try { S.fc[sec] = ENGINE.recentAdjust(ENGINE.forecast(S.L.P, engineInput(sec)), S.actuals, S.date, sec); } catch (e) { S.fc[sec] = null; console.error(e); }
   }
+}
+/* Forecast score (14 Dec 2026): the saved forecast against what was produced, last working day and the last 14 days */
+function drawScore() {
+  const el = $('fcScore'); if (!el) return;
+  const am = {}; (S.actuals || []).forEach(a => { if (a && !a.noRun && num(a.boxes) > 0) am[a.date + '_' + a.sec] = a; });
+  const pairs = (S.plans || []).filter(p => p && p.out && p.out.boxesP50 > 0 && am[p.date + '_' + p.sec] && p.date < todayIso()).map(p => { const a = am[p.date + '_' + p.sec]; return { date: p.date, sec: p.sec, fc: p.out.boxesP50, act: num(a.boxes), un: ENGINE.isUnusual(a) || !!a.excludeFromLearning }; }).sort((x, y) => x.date < y.date ? -1 : 1);
+  if (!pairs.length) { el.innerHTML = ''; return; }
+  const last = pairs[pairs.length - 1].date, y = pairs.filter(p => p.date === last), from = ENGINE.addDays(todayIso(), -14), w = pairs.filter(p => p.date >= from && !p.un);
+  const err = p => (p.fc - p.act) / p.act, pct = x => (x > 0 ? '+' : '') + Math.round(x * 100) + '%';
+  const mape = w.length ? w.reduce((t, p) => t + Math.abs(err(p)), 0) / w.length : null, in10 = w.filter(p => Math.abs(err(p)) <= 0.10).length;
+  const col = x => Math.abs(x) <= 0.10 ? 'var(--green,#1f7a4d)' : Math.abs(x) <= 0.2 ? 'var(--amber,#9a6700)' : 'var(--red,#c0392b)';
+  el.innerHTML = '<div class="panel" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:12px 16px">' +
+    '<div><div class="small muted">Forecast vs actual · ' + nice(last) + '</div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px">' + y.map(p => '<span><b>' + SECN[p.sec] + '</b> ' + fmt(p.fc) + ' → ' + fmt(p.act) + ' <b style="color:' + col(err(p)) + '">' + pct(err(p)) + '</b>' + (p.un ? ' <span class="small muted">(unusual day)</span>' : '') + '</span>').join('') + '</div></div>' +
+    (mape != null ? '<div style="margin-left:auto;text-align:right"><div class="small muted">Last 14 days, normal days</div><div style="margin-top:4px"><b style="font-size:18px">' + Math.round((1 - mape) * 100) + '% accurate</b> <span class="small muted">· average error ' + Math.round(mape * 100) + '% · ' + in10 + ' of ' + w.length + ' within ±10%</span></div></div>' : '') + '</div>';
 }
 function buildCards() {
   const root = $('cards'); root.innerHTML = '';
@@ -1187,7 +1203,7 @@ function renderHow() {
       <p>For each section and day you list the runs: which product and size, how many batches were prepared today, and how much is already in the tank from yesterday (the <b>balance</b>). The planner builds a minute-by-minute plan of the 07:00–17:00 shift: start-up, changeovers and CIP (also mid-day, between runs), waiting for batch preparation when the line has to, filling with its usual machine stops, and end-of-day cleaning. It gives the boxes to expect, the stoppage, when the last box comes off, and the <b>closing balance</b> that stays in the tank for tomorrow.</p>
       <p>All numbers come from ATIC's own records: <b>${P0.counts.runs}</b> line runs in the production registers (${P0.counts.from} to ${P0.counts.registerTo}) and <b>${fmt(P0.counts.events)}</b> logged stops (January to ${P0.counts.logsTo}). Recent months count more than old ones.</p>
       <h3 style="margin-top:12px">How accurate it is</h3>${bt}
-      <p>The range (P10–P90) means about 8 in 10 days should land inside it. It is wide on purpose: a few days each month lose two or more hours to one long breakdown.</p>
+      <p>The range (P10–P90) means about 8 in 10 days should land inside it. It comes from how far the forecast was off on past days (14 Dec 2026): about 8 in 10 normal days land inside it. Breakdowns and unloading days are left out of learning.</p>
     </section>
     <section>
       <h3>How it learns</h3>
@@ -1651,7 +1667,7 @@ function seedActualDoc(d) {
 function seedPlanDoc(d, known) {
   const filled = d.runs.filter(r => !r.prepOnly);
   const inp = { date: d.date, sec: d.sec, prev: { product: d.prev[0], size: seedSize(d.prev[0], d.prev[1]) }, runs: filled.map(r => ({ product: r.product, size: seedSize(r.product, r.size), batches: r.batches, opening: r.opening, start: null, target: null })) };
-  const L = ENGINE.learn(P0, known.filter(a => a.date < d.date), { before: d.date }), f = ENGINE.forecast(L.P, inp);
+  const L = ENGINE.learn(P0, known.filter(a => a.date < d.date), { before: d.date }), f = ENGINE.recentAdjust(ENGINE.forecast(L.P, inp), known, d.date, d.sec || inp.sec);
   return { kind: 'plan', schema: 2, date: d.date, sec: d.sec,
     inputs: { product: inp.runs[0].product, size: inp.runs[0].size, batches: f.batches, targetBoxes: f.target, prev: inp.prev, prevSource: 'Saved with the confirmed actual', targetOn: false,
       runs: inp.runs.map((r, k) => ({ product: r.product, size: r.size, batches: r.batches, opening: r.opening, openingResolved: f.runs[k].opening, start: null, target: null })) },

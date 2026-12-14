@@ -69,8 +69,8 @@
     var room = rs.filter(function (r) { return r.key === S.room; })[0], members = S.people.filter(function (p) { return memberOf(p, room); });
     var h = '<header>' + ICON + '<b>Messages</b><button data-x="close" aria-label="Close">✕</button></header>';
     h += '<div class="tabs" role="tablist">' + rs.map(function (r) { var u = unread(r.key); return '<button role="tab" data-room="' + r.key + '" aria-current="' + (r.key === S.room) + '">' + esc(r.label) + (u && r.key !== S.room ? '<span class="n">' + u + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    h += '<div class="sub"><span>' + esc(room.hint) + ' · ' + members.length + ' people</span><a data-x="members">' + (S.members ? 'Back to messages' : (me.is_owner ? 'Members' : 'Who is here')) + '</a></div>';
-    if (S.members) {
+    h += '<div class="sub"><span>' + esc(room.hint) + '</span></div>';
+    if (false) {
       h += '<div class="mem">' + S.people.map(function (p) { var on = memberOf(p, room), byAccess = A.areasOf(p).indexOf(room.area) >= 0 || p.is_owner;
         return '<label><input type="checkbox" data-mem="' + esc(p.id) + '"' + (on ? ' checked' : '') + (me.is_owner && !p.is_owner ? '' : ' disabled') + '>' + esc((p.full_name || p.username || '').trim()) + '<small>' + (p.is_owner ? 'owner' : byAccess ? 'by access' : 'added') + '</small></label>'; }).join('') +
         '<p class="small" style="color:var(--muted,#5b6b7b);margin:10px 0 0">' + (me.is_owner ? 'Tick or untick to add or remove someone from this room.' : 'Only the owner can change who is in a room.') + '</p></div>';

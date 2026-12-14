@@ -78,11 +78,43 @@ const ENGINE = (() => {
 
   // ---------------------------------------------------------------- learning
   /* a breakdown day (very long stoppage, or the line filled less than half the shift) teaches nothing about a normal day */
+  /* unusual days (14 Dec 2026): a long technical stop, unloading, staff shortage or a power cut is not a normal day: kept on record, left out of learning */
+  const UNUSUAL_RE = /unloading|staff shortage|short of staff|no staff|power (cut|off|failure)|no electricity|no power|electricity (cut|off)|water cut|no water|evacuat/i;
+  function isUnusual(a) { return !!a && (isBreakdown(a) || (num(a.techMin) || 0) >= 30 || UNUSUAL_RE.test(String(a.reasons || '') + ' ' + String(a.notes || ''))); }
+  /* Recent-pace correction (14 Dec 2026). Backtest 30 Nov-13 Dec: error on normal days 10.9% -> 8.8%, days within 10%: 13 -> 16 of 22.
+     Each run: its product's speed over the last 8 normal single-product days x the filling time left after this section's usual stops
+     (median of its last 10 normal days, plus today's changeovers), blended 50/50 with the model. The range comes from the backtest errors. */
+  const RECENT = { k: 8, stopsN: 10, w: 0.5, lo: 0.80, hi: 1.12, minFill: 200 };
+  function recentAdjust(f, actuals, date, sec, opts = {}) {
+    if (!f || !f.runs || !f.runs.length) return f;
+    const o = Object.assign({}, RECENT, opts);
+    const prior = (actuals || []).filter(a => a && a.sec === sec && a.date < date && !a.noRun && !a.excludeFromLearning && !isUnusual(a) && num(a.boxes) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+    const st = prior.slice(-o.stopsN).map(a => num(a.stopMin)).filter(x => x != null && x >= 0).sort((x, y) => x - y);
+    const med = st.length >= 4 ? (st.length % 2 ? st[(st.length - 1) / 2] : (st[st.length / 2 - 1] + st[st.length / 2]) / 2) : null;
+    const extra = (f.changeMin || 0) + (f.cipMin || 0);
+    const k = med != null && f.fillMin > 0 ? Math.max(0, SHIFT - med - extra) / f.fillMin : null;
+    const info = [];
+    for (const r of f.runs) {
+      const same = prior.filter(a => { const rr = filledRuns(a); return rr.length === 1 && rr[0].product === r.product && rr[0].size === r.size && (num(a.fillMin) || 0) >= o.minFill; }).slice(-o.k);
+      const base = r.boxes.p50, cap = r.tgt > 0 && isFinite(r.tgt) ? r.tgt : Infinity;
+      let simple = null, sp = null;
+      if (same.length >= 2 && k != null && r.fillMin > 0) { sp = sum(same, a => num(a.boxes)) / sum(same, a => num(a.fillMin)); simple = Math.min(cap, sp * r.fillMin * k); }
+      const p50 = Math.round(Math.min(cap, simple == null ? base : o.w * simple + (1 - o.w) * base));
+      r.boxesModel = base; r.boxes = { p10: Math.round(p50 * o.lo), p50, p90: Math.round(Math.max(p50, Math.min(p50 * o.hi, cap))) };
+      info.push({ product: r.product, size: r.size, n: same.length, speed: sp, model: base, recent: simple == null ? null : Math.round(simple), final: p50 });
+    }
+    f.boxesModel = f.boxes ? f.boxes.p50 : null;
+    f.boxes = { p10: sum(f.runs, r => r.boxes.p10), p50: sum(f.runs, r => r.boxes.p50), p90: sum(f.runs, r => r.boxes.p90) };
+    f.recent = { stopMedian: med, days: st.length, items: info };
+    const used = info.filter(x => x.recent != null);
+    if (used.length) (f.why = f.why || []).push({ t: 'Recent pace: ' + used.map(x => (x.size) + ' ' + round(x.speed * 60, 0) + ' boxes/filling hour over its last ' + x.n + ' normal days').join(', ') + (med != null ? '; usual stops on this section ' + Math.round(med) + ' min (median of the last ' + st.length + ' normal days)' : '') + '. Forecast = half the model (' + Math.round(f.boxesModel) + ') + half the recent pace.', min: 0 });
+    return f;
+  }
   function isBreakdown(a) { const st = num(a.stopMin), w = num(a.workMin), f = num(a.fillMin); return (st != null && st >= 250) || (w != null && f != null && w >= 300 && f < 0.5 * w); }
   /* Calibration: how the last normal days of this section came out against the forecast the model would have made for them
      (same batches, before knowing the day). The median actual ÷ forecast, kept between 0.85 and 1.15, corrects this section's speed. */
   function calibrate(P0, actuals, date, sec, opts = {}) {
-    const k = opts.k || 14, prior = (actuals || []).filter(a => a && a.sec === sec && a.date < date && !a.noRun && !a.excludeFromLearning && !isBreakdown(a) && num(a.boxes) > 0)
+    const k = opts.k || 14, prior = (actuals || []).filter(a => a && a.sec === sec && a.date < date && !a.noRun && !a.excludeFromLearning && !isUnusual(a) && num(a.boxes) > 0)
       .sort((a, b) => a.date < b.date ? -1 : 1).slice(-k), rat = [];
     for (const a of prior) { try { const L = learn(P0, actuals, { before: a.date }); const f = forecast(L.P, reforecastInput(P0, actuals, a)); if (f && f.boxes && f.boxes.p50 > 0) rat.push(num(a.boxes) / f.boxes.p50); } catch (e) { } }
     if (rat.length < 4) return { factor: 1, n: rat.length };
@@ -96,7 +128,7 @@ const ENGINE = (() => {
     const before = opts.before || null, ref = opts.ref || before || opts.today || null;
     const E = clone(P);
     const changes = [];
-    const list = (actuals || []).filter(a => a && a.date && !a.noRun && !a.excludeFromLearning && !isBreakdown(a) && (!before || a.date < before))
+    const list = (actuals || []).filter(a => a && a.date && !a.noRun && !a.excludeFromLearning && !isUnusual(a) && (!before || a.date < before))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.sec < b.sec ? -1 : 1));
     const HL = opts.halfLife || LOG_HALF_LIFE, LW = opts.logWeight || LOG_WEIGHT;
     const wOf = a => LW * (ref ? 0.5 ** (Math.max(0, daysBetween(a.date, ref)) / HL) : 1);
@@ -477,7 +509,7 @@ const ENGINE = (() => {
       if (!plan && a) {
         // no saved plan: re-forecast what was actually run, using only what the model knew before that day
         const L = learn(P, actuals, { before: a.date });
-        try { const inp = reforecastInput(P, actuals, a); plan = planSummary(forecast(L.P, inp)); source = 'reforecast'; inputs = inp; } catch (e) { plan = null; }
+        try { const inp = reforecastInput(P, actuals, a); plan = planSummary(recentAdjust(forecast(L.P, inp), actuals, a.date, a.sec)); source = 'reforecast'; inputs = inp; } catch (e) { plan = null; }
       }
       const { pm, am } = rowMetrics(P, plan, a);
       const row = { date: k.slice(0, 10), sec: k.slice(11), plan, actual: a || null, source, inputs, pm, am, notes: a ? [a.reasons, a.notes].filter(Boolean).join(' · ') : '' };
@@ -642,7 +674,7 @@ const ENGINE = (() => {
     }
     return out.join('\n');
   }
-  return { isBreakdown, calibrate, applyCalibration, filledRuns, SHIFT, C, GROUP, MACH_CATS, CHG_LABEL, WD, COMPONENTS, hhmm, parseHHMM, itemKey, changeType, weekdayIdx, addDays, hashStr, rng, intSplit, batchInfo,
+  return { isBreakdown, isUnusual, recentAdjust, RECENT, calibrate, applyCalibration, filledRuns, SHIFT, C, GROUP, MACH_CATS, CHG_LABEL, WD, COMPONENTS, hhmm, parseHHMM, itemKey, changeType, weekdayIdx, addDays, hashStr, rng, intSplit, batchInfo,
     inputRuns, actualRuns, actualTotals, learn, forecast, planSummary, compare, weekly, topReasons, csv, reportCsv, actualMachine, reforecastInput };
 })();
 // ==ENGINE END==
