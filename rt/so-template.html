@@ -50,6 +50,7 @@ th:first-child,td:first-child{text-align:left}
 td.l,th.l{text-align:left}
 tbody tr{background:#fff}tbody tr:hover{background:#f7faff}
 td[data-dr],td[data-doc],td[data-cl]{cursor:pointer}
+a.invl{color:#2a6fdb;text-decoration:underline;cursor:pointer;font-size:11.5px;display:inline-block;margin:1px 3px 0 0;white-space:nowrap}
 td[data-dr]:hover{background:#e8f1fe;color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue)}
 td.ids{color:var(--blue);font-weight:600}
 tr.t td{font-weight:700;border-top:2px solid var(--line);background:#fafbfd}
@@ -227,7 +228,7 @@ function ctl(){
  $('#sub').textContent=S.v==='client'?(S.c>=0?D.CL[S.c][1]+' · client page · orders, deliveries and invoices':'Client page · choose a client'):(S.c>=0?D.CL[S.c][1]:'All clients')+' · '+(S.v==='cmp'?a+' vs '+b+', same months ('+mm.map(m=>MN[+m-1]).join(', ')+')':S.v)+(S.m!=='all'?' · '+(S.v==='cmp'?MN[+S.m-1]:mlab(S.m)):'')+' · '+CUR[S.cu]+' · '+(SALES?'invoices minus sales support':{all:'all orders',done:'delivered orders',part:'partly delivered orders',not:'not delivered orders'}[S.ds]);
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-bs],[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
+ const b=e.target.closest('[data-inv],[data-bs],[data-v],[data-cu],[data-ps],[data-ds],[data-ord],[data-pm],[data-st],[data-doc],[data-cl],[data-go],[data-mo],[data-dr],[data-back]');if(!b)return;
  if(b.dataset.bs){setBasis(b.dataset.bs);S.m='all';draw()}
  else if(b.dataset.v){if(S.v==='cmp'||b.dataset.v==='cmp')S.m='all';if(b.dataset.v==='client')setBasis('inv');S.v=b.dataset.v;draw()}
  else if(b.dataset.ps){S.ps=b.dataset.ps;draw()}
@@ -239,6 +240,7 @@ document.addEventListener('click',e=>{
  else if(b.dataset.ord){openOrd(b.dataset.ord)}
  else if(b.dataset.mo){S.m=b.dataset.mo;draw();scrollTo(0,0)}
  else if(b.dataset.go){const t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:'smooth'})}
+ else if(b.dataset.inv){openInv(b.dataset.inv)}
  else if(b.dataset.doc){openDoc(b.dataset.doc)}
  else if(b.dataset.dr){openDrill(JSON.parse(b.dataset.dr))}
  else if(b.dataset.back!=null){mdBack()}
@@ -599,11 +601,12 @@ function docHTML(d){
   const ti=ls.reduce((a,l)=>a+l.iq,0),tq=ls.reduce((a,l)=>a+l.q,0),tr=ls.reduce((a,l)=>a+(l.rdq||0),0),nv=ls.reduce((a,l)=>a+l.net,0);
   h+='<div class="kv nopw"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Order date<b>'+d.d+'</b></div><div>Client PO<b>'+esc(d.ref||'–')+'</b></div><div>Cartons ordered<b>'+fq(tq)+'</b></div><div>Invoiced<b>'+fq(ti)+'</b></div><div>NOT invoiced yet<b style="color:#c2410c">'+fq(tq-ti)+'</b></div><div>Value not invoiced<b>'+f3(nv)+' '+c+'</b></div><div>Full order value<b>'+f3(d.uFull||0)+' '+c+'</b></div><div>Delivered<b>'+fq(tr)+'</b></div></div>';
   h+='<div class="tw nopw" style="max-height:none"><table><thead><tr><th>Product</th><th class="l">Size</th><th>Ordered</th><th>Invoiced</th><th>NOT invoiced</th><th>Delivered</th><th>Unit price</th><th>Net / ctn</th><th>Value not invoiced</th></tr></thead><tbody>';
-  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0);h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?(l.netFull||0)/l.q:0)+'</td><td>'+z(l.net,f3)+'</td></tr>'});
+  const IVd=(D.INV||[]).filter(v=>(d.inv||[]).includes(v.n));
+  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0),ivs=l.iq>0.5?IVd.filter(v=>(v.L||[]).some(x=>x[0]===l.p)):[];h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+(ivs.length?'<br>'+ivs.map(v=>'<a class="invl" data-inv="'+esc(v.n)+'">'+esc(v.n)+'</a>').join(''):'')+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?(l.netFull||0)/l.q:0)+'</td><td>'+z(l.net,f3)+'</td></tr>'});
   h+='<tr class="t"><td colspan="2">Total</td><td>'+fq(tq)+'</td><td>'+fq(ti)+'</td><td>'+fq(tq-ti)+'</td><td>'+fq(tr)+'</td><td colspan="2"></td><td>'+f3(nv)+'</td></tr></tbody></table></div>';
   const IV=(D.INV||[]).filter(v=>(d.inv||[]).includes(v.n));
   if(IV.length){h+='<h3 style="font-size:14px;color:var(--navy);margin:16px 0 6px">Invoices on this order</h3><div class="tw nopw" style="max-height:none"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Products (cartons invoiced)</th><th>Net</th></tr></thead><tbody>';
-   IV.forEach(v=>h+='<tr><td>'+esc(v.n)+(v.rf?' <span class="tag">credit note</span>':'')+'</td><td class="l">'+esc(v.d||'')+'</td><td class="l">'+(v.L||[]).map(x=>esc(pn(x[0]))+' '+psz(x[0])+': <b>'+fq(x[1])+'</b>').join(' · ')+'</td><td>'+f3(v.u)+'</td></tr>');
+   IV.forEach(v=>h+='<tr><td><a class="invl" style="font-size:13px" data-inv="'+esc(v.n)+'">'+esc(v.n)+'</a>'+(v.rf?' <span class="tag">credit note</span>':'')+'</td><td class="l">'+esc(v.d||'')+'</td><td class="l">'+(v.L||[]).map(x=>esc(pn(x[0]))+' '+psz(x[0])+': <b>'+fq(x[1])+'</b>').join(' · ')+'</td><td>'+f3(v.u)+'</td></tr>');
    h+='</tbody></table></div>'}else h+='<div class="note nopw">Nothing invoiced on this order yet.</div>';
  }else{
   h+='<div class="kv"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Order date<b>'+d.d+'</b></div><div>Client PO<b>'+esc(d.ref||'–')+'</b></div><div>Delivery<b>'+tag(DST,dstat(d))+'</b></div>';
@@ -620,6 +623,11 @@ function docHTML(d){
  }
  return h;
 }
+/* open one invoice from the Pending orders report (15 Dec 2026) */
+function openInv(n){const v=(D.INV||[]).find(x=>x.n===n);if(!v)return;const c=CUR[v.cu]||'OMR';let h=mdTop('Invoice '+esc(v.n)+' · '+esc(D.CL[v.c][0])+(v.rf?' <span class="tag">credit note</span>':''));
+ h+='<div class="kv nopw"><div>Client<b>'+esc(D.CL[v.c][1])+'</b></div><div>Invoice date<b>'+esc(v.d||'–')+'</b></div><div>Sales order<b>'+esc(v.o||'–')+'</b></div><div>Reference / PO<b>'+esc(v.ref||'–')+'</b></div><div>Net excl. VAT<b>'+f3(v.u)+' '+c+'</b></div><div>Total incl. VAT<b>'+f3(v.T||0)+' '+c+'</b></div></div>';
+ h+='<div class="tw nopw" style="max-height:none"><table><thead><tr><th>Product</th><th class="l">Size</th><th>Cartons</th><th>Unit price</th><th>Net</th></tr></thead><tbody>'+(v.L||[]).map(x=>'<tr><td>'+esc(pn(x[0]))+'</td><td class="l">'+psz(x[0])+'</td><td>'+fq(x[1])+'</td><td>'+f3(x[2]||0)+'</td><td><b>'+f3(x[4]||0)+'</b></td></tr>').join('')+(v.ch||[]).map(x=>'<tr><td colspan="4">'+esc(x[0])+'</td><td>'+f3(x[1])+'</td></tr>').join('')+'<tr class="t"><td colspan="4">Total excl. VAT</td><td>'+f3(v.u)+'</td></tr></tbody></table></div>';
+ showMd(h)}
 function openDoc(n){const d=DOCI[n];if(!d)return;showMd(mdTop((SALES?'Invoice ':'Order ')+esc(d.n)+' · '+esc(D.CL[d.c][0])+(d.usd?' <span class="tag pt">USD, shown in OMR at 2.6</span>':''))+docHTML(d))}
 // ---------- draw ----------
 function fold(){ // tables fold away behind a tap; charts stay open
