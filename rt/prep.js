@@ -27,6 +27,7 @@ function buildReportData(X) {
   function loc(ts) { if (!ts) return null; var d = new Date(ts.replace(' ', 'T') + 'Z'); d.setUTCHours(d.getUTCHours() + 4); return d.toISOString().slice(0, 10); }
   function kind(pid, name) { return PK[pid] || ['chg', name]; }
   function grp(a, f) { var o = {}; a.forEach(function (x) { var k = f(x); (o[k] = o[k] || []).push(x); }); return o; }
+  var SLI = {}; (X.IL || []).forEach(function (il) { var nm = String(il.move_id && il.move_id[1] || '').split(' ')[0]; (il.sale_line_ids || []).forEach(function (sid) { var a = SLI[sid] = SLI[sid] || []; if (nm && a.indexOf(nm) < 0) a.push(nm); }); });
   var SOLB = grp(X.SOL.filter(function (l) { return !l.display_type; }), function (l) { return l.order_id[0]; });
   var MV = grp(X.SM, function (m) { return m.picking_id[0]; });
   var PKB = grp(X.PK.filter(function (p) { return p.sale_id && p.state === 'done'; }), function (p) { return p.sale_id[0]; });
@@ -39,7 +40,7 @@ function buildReportData(X) {
       var k = kind(l.product_id && l.product_id[0], l.name);
       if (k[0] === 'disc') { de += -(l.price_subtotal || 0); return; }
       if (k[0] === 'chg') { ch.push([k[1], r3(l.price_subtotal)]); return; }
-      L.push([k[1], l.product_uom_qty, l.qty_delivered, l.qty_invoiced, r3(l.price_unit), l.discount || 0, r3(l.price_subtotal)]);
+      L.push([k[1], l.product_uom_qty, l.qty_delivered, l.qty_invoiced, r3(l.price_unit), l.discount || 0, r3(l.price_subtotal), null, SLI[l.id] || []]);
     });
     var dl = (PKB[s.id] || []).sort(function (a, b) { return (a.date_done || '').localeCompare(b.date_done || ''); }).map(function (p) {
       var q = {}; (MV[p.id] || []).forEach(function (m) { var k = PK[m.product_id[0]]; if (k && k[0] === 'p') q[k[1]] = (q[k[1]] || 0) + m.quantity; });

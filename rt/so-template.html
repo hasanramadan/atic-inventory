@@ -91,11 +91,11 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
 }
 #side2{display:none}
 @media screen{#side2.on{display:block;background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,40,75,.08);padding:14px 14px 10px;margin:14px 12px 0}
- #side2 h3{margin:0 0 2px;font-size:15px;color:#14284b}#side2 .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
- #side2 .xc{display:block;width:100%;text-align:left;border:1px solid #e6eaf2;background:#f8faff;border-radius:12px;padding:9px 11px;margin:0 0 8px;font:inherit;cursor:pointer}
- #side2 .xc:hover{background:#eef3fc;border-color:#c9d6ee}#side2 .xc span{display:block;font-size:12.5px;color:#3b4456}#side2 .xc b{display:block;font-size:17px;color:#14284b;margin-top:2px}#side2 .xc small{font-size:11px;color:#7a8394}
- #side2 .xc.tot{background:#14284b;border-color:#14284b;cursor:default}#side2 .xc.tot span,#side2 .xc.tot small{color:#c9d6ee}#side2 .xc.tot b{color:#fff}}
-@media screen and (min-width:1320px){#side2.on{position:fixed;right:14px;top:14px;bottom:14px;width:230px;overflow:auto;margin:0}body.s2 .wrap,body.s2 #side.on~.wrap{margin-right:268px}}
+ #side2 h3{margin:0 0 2px;font-size:13.5px;color:#14284b}#side2 .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
+ #side2 .xc{display:block;width:100%;text-align:left;border:1px solid #e6eaf2;background:#f8faff;border-radius:10px;padding:6px 9px;margin:0 0 6px;font:inherit;cursor:pointer}
+ #side2 .xc:hover{background:#eef3fc;border-color:#c9d6ee}#side2 .xc span{display:block;font-size:11.5px;color:#3b4456}#side2 .xc b{display:block;font-size:14px;color:#14284b;margin-top:1px}#side2 .xc small{font-size:10.5px;color:#7a8394}
+ #side2 .xc.tot{background:#14284b;border-color:#14284b;cursor:default}#side2.on{padding:10px 10px 4px}#side2 .xc.tot span,#side2 .xc.tot small{color:#c9d6ee}#side2 .xc.tot b{color:#fff}}
+@media screen and (min-width:1320px){#side2.on{position:fixed;right:14px;top:14px;bottom:auto;max-height:calc(100vh - 28px);width:190px;overflow:auto;margin:0}body.s2 .wrap,body.s2 #side.on~.wrap{margin-right:224px}}
 #side{display:none}
 @media screen{#side.on{display:block;background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,40,75,.08);padding:14px 14px 10px;margin:14px 12px 0}
  #side h3{margin:0 0 2px;font-size:15px;color:#14284b}#side .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
@@ -163,7 +163,7 @@ for(const d of DOCS){
  for(const l of d.L){
   let o;
   if(SALES){const [p,q,pu,dp,net]=l;const ex=d.de*net/tot;o={p,q,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex};if(d.cx){o.gross=o.net;o.disc=0}}
-  else{const [p,q,dq,iq,pu,dp,net,rdq]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit,rdq:rdq==null?null:rdq}
+  else{const [p,q,dq,iq,pu,dp,net,rdq,ivn]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit,rdq:rdq==null?null:rdq,ivn:Array.isArray(ivn)?ivn:null}
    if(PEND){const f=q?Math.max(q-iq,0)/q:0;o.netFull=o.net;o.gross*=f;o.disc*=f;o.net*=f;o.dv=0;o.ov=o.net}}
   o.dc=o.pu>0?o.disc/o.pu:0;o.doc=d;o.y=d.d.slice(0,4);o.m=d.d.slice(0,7);o.mi=o.m;o.mo=d.od.slice(0,7);o.c=d.c;o.cu=d.cu;o.cost=q0(o.q)*(D.COST[o.p]||0);LN.push(o);
  }
@@ -325,7 +325,10 @@ function drawSide2(){const sd=$('#side2');if(!sd)return;if(!SALES&&!PEND){sd.cla
 const PWORDS=[[/Not delivered/g,'Not invoiced'],[/not delivered/g,'not invoiced'],[/Cartons delivered/g,'Cartons invoiced'],[/Delivered/g,'Invoiced'],[/ delivered/g,' invoiced'],[/still to deliver/g,'still to invoice'],[/Partly/g,'Partly invoiced']];
 function pendWords(root){if(!PEND||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('.nopw'))continue;let t=n.nodeValue,o=t;PWORDS.forEach(([a,b])=>{t=t.replace(a,b)});if(t!==o)n.nodeValue=t.replace(/Partly invoiced invoiced/g,'Partly invoiced')}}
 if(PEND){const mo=new MutationObserver(()=>{mo.disconnect();pendWords(document.body);mo.observe(document.body,{childList:true,subtree:true,characterData:true})});addEventListener('load',()=>{pendWords(document.body);mo.observe(document.body,{childList:true,subtree:true,characterData:true})})}
-function drawSide(){const sd=$('#side');if(!sd)return;if(!SALES||S.v==='client'){sd.className='';sd.innerHTML='';return}
+function drawSide(){const sd=$('#side');if(!sd)return;
+ if(PEND&&S.v!=='client'){const iv=(D.INV||[]).slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))||b.n.localeCompare(a.n)).slice(0,12),on={};DOCS.forEach(o=>(o.inv||[]).forEach(n=>{on[n]=o.n}));
+  sd.className='on';sd.innerHTML='<h3>Newest from Odoo</h3><div class="up">Updated '+esc(D.asOf)+'</div><div class="up nopw">Latest invoices on these orders</div>'+iv.map(v=>'<button class="it" data-inv="'+esc(v.n)+'"><b>'+esc(v.n)+'</b>'+(v.rf?'<span class="ss">Sales support</span>':'')+'<div class="r"><span>'+esc(D.CL[v.c][0])+'</span><span>'+f0(v.u)+' OMR</span></div><div class="m nopw">'+esc(v.d||'')+(on[v.n]?' · '+esc(on[v.n]):'')+(v.rf?'':' · '+f0((v.L||[]).reduce((a,l)=>a+l[1],0))+' ctn')+'</div></button>').join('');return}
+ if(!SALES||S.v==='client'){sd.className='';sd.innerHTML='';return}
  const nw=DOCS.slice().sort((a,b)=>(b.di||b.d).localeCompare(a.di||a.d)||b.n.localeCompare(a.n)).slice(0,12);
  sd.className='on';sd.innerHTML='<h3>Newest from Odoo</h3><div class="up">Updated '+esc(D.asOf)+'</div>'+nw.map(d=>'<button class="it" data-doc="'+esc(d.n)+'"><b>'+esc(d.n)+'</b>'+(d.rf?'<span class="ss">Sales support</span>':'')+'<div class="r"><span>'+esc(D.CL[d.c][0])+'</span><span>'+f0(d.u)+' OMR</span></div><div class="m">'+(d.di||d.d)+(d.rf?'':' · '+f0(d.L.reduce((a,l)=>a+l[1],0))+' ctn')+'</div></button>').join('')}
 function cell2(o,f,b){if(!o||(Math.abs(o.net)<0.0005&&Math.abs(o.q)<0.0005))return '<td class="z">–</td>';return '<td'+(f?dr(f):'')+'>'+(b?'<b>'+f0(o.net)+'</b>':f0(o.net))+'<small class="q">'+f0(o.q)+' ctn</small></td>'}
@@ -602,7 +605,7 @@ function docHTML(d){
   h+='<div class="kv nopw"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Order date<b>'+d.d+'</b></div><div>Client PO<b>'+esc(d.ref||'–')+'</b></div><div>Cartons ordered<b>'+fq(tq)+'</b></div><div>Invoiced<b>'+fq(ti)+'</b></div><div>NOT invoiced yet<b style="color:#c2410c">'+fq(tq-ti)+'</b></div><div>Value not invoiced<b>'+f3(nv)+' '+c+'</b></div><div>Full order value<b>'+f3(d.uFull||0)+' '+c+'</b></div><div>Delivered<b>'+fq(tr)+'</b></div></div>';
   h+='<div class="tw nopw" style="max-height:none"><table><thead><tr><th>Product</th><th class="l">Size</th><th>Ordered</th><th>Invoiced</th><th>NOT invoiced</th><th>Delivered</th><th>Unit price</th><th>Net / ctn</th><th>Value not invoiced</th></tr></thead><tbody>';
   const IVd=(D.INV||[]).filter(v=>(d.inv||[]).includes(v.n));
-  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0),ivs=l.iq>0.5?IVd.filter(v=>(v.L||[]).some(x=>x[0]===l.p)):[];h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+(ivs.length?'<br>'+ivs.map(v=>'<a class="invl" data-inv="'+esc(v.n)+'">'+esc(v.n)+'</a>').join(''):'')+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?(l.netFull||0)/l.q:0)+'</td><td>'+z(l.net,f3)+'</td></tr>'});
+  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0),ivs=l.iq>0.5?(l.ivn?l.ivn.map(n=>IVd.find(v=>v.n===n)||{n}):IVd.filter(v=>(v.L||[]).some(x=>x[0]===l.p))):[];h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+(ivs.length?'<br>'+ivs.map(v=>'<a class="invl" data-inv="'+esc(v.n)+'">'+esc(v.n)+'</a>').join(''):'')+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?(l.netFull||0)/l.q:0)+'</td><td>'+z(l.net,f3)+'</td></tr>'});
   h+='<tr class="t"><td colspan="2">Total</td><td>'+fq(tq)+'</td><td>'+fq(ti)+'</td><td>'+fq(tq-ti)+'</td><td>'+fq(tr)+'</td><td colspan="2"></td><td>'+f3(nv)+'</td></tr>'+((d.chFull||[]).length?'<tr><td colspan="9" style="text-align:left;font-weight:700;color:var(--navy)">Extra charges on this order</td></tr>'+d.chFull.map(x=>'<tr><td colspan="8" style="text-align:left">'+esc(x[0])+'</td><td>'+f3(x[1])+'</td></tr>').join(''):'')+'</tbody></table></div>';
   const IV=(D.INV||[]).filter(v=>(d.inv||[]).includes(v.n));
   if(IV.length){h+='<h3 style="font-size:14px;color:var(--navy);margin:16px 0 6px">Invoices on this order</h3><div class="tw nopw" style="max-height:none"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Products (cartons invoiced)</th><th>Net</th></tr></thead><tbody>';
