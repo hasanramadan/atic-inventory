@@ -200,3 +200,102 @@ html,body{min-height:100%}
 /* Back button on every page (13 Dec 2026) */
 .backbtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 12px;font:600 13px var(--f-body);cursor:pointer;text-decoration:none;box-shadow:var(--shadow)}.backbtn:hover{border-color:var(--brand);color:var(--brand)}.backbtn svg{width:16px;height:16px}
 .railback{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:9px;padding:6px 12px 6px 8px;font:600 13px var(--f-body);cursor:pointer}.railback:hover{background:rgba(255,255,255,.2)}.railback svg{width:16px;height:16px}
+
+/* =====================================================================
+   ATIC UI 2.0 (15 Dec 2026): one calm look for the whole system.
+   Look only: colours, type, spacing, buttons, cards, tables, inputs.
+   Nothing moves and nothing changes what a page does.
+   Restore point: branch backup-before-ui-2026-12-15.
+   ===================================================================== */
+:root{
+  --bg:#F2F5F8; --surface:#FFFFFF; --surface-2:#F4F7FA; --line:#E0E6EC; --line-2:#CBD5DF;
+  --ink:#122436; --muted:#5A6B7C; --faint:#8C9AA8;
+  --brand:#18374B; --brand-2:#21495F; --accent:#2B79A8; --accent-soft:#E6F1F8;
+  --r-s:8px; --r:12px; --r-l:16px;
+  --sh-1:0 1px 2px rgba(16,32,48,.05);
+  --sh-2:0 1px 2px rgba(16,32,48,.05),0 8px 24px -12px rgba(16,32,48,.12);
+  --shadow:var(--sh-2);
+}
+html,body{background:var(--bg)}
+body{font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--accent-soft)}
+*{scrollbar-width:thin;scrollbar-color:#C3CED8 transparent}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#C9D3DC;border-radius:10px;border:3px solid transparent;background-clip:padding-box}::-webkit-scrollbar-track{background:transparent}
+
+/* page header */
+main{gap:22px}
+.top{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top h1,main h1{font-size:28px;font-weight:700;color:var(--brand);letter-spacing:-.015em;line-height:1.15}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+h2{color:var(--brand)}
+h3{color:var(--ink)}
+
+/* left menu */
+.rail{background:linear-gradient(180deg,#1B3D53 0%,#16334A 55%,#132C40 100%);box-shadow:inset -1px 0 0 rgba(255,255,255,.06);padding:20px 12px}
+.rail nav a{border-radius:10px;padding:9px 12px;font-size:14.5px;opacity:.8;position:relative;transition:background .15s,opacity .15s}
+.rail nav a:hover{opacity:1;background:rgba(255,255,255,.07)}
+.rail nav a[aria-current="page"]{opacity:1;background:rgba(255,255,255,.13);box-shadow:inset 3px 0 0 #E0A526}
+.rail nav .subs{border-left-color:rgba(255,255,255,.12)}
+.rail nav .subs a{font-size:13.5px;opacity:.72}
+.rail nav .subs a[aria-current="page"]{box-shadow:none;background:rgba(255,255,255,.1);opacity:1}
+.logo .lgimg{border-radius:12px;box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
+.userchip{border-top-color:rgba(255,255,255,.1)}
+.userchip button,.userchip .switch{border-radius:9px}
+.railback{border-radius:10px}
+
+/* surfaces */
+.panel,.kpi,.tablewrap,.callout.q{border-color:var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1)}
+.panel{padding:20px}
+.card{border-color:var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1);transition:transform .15s ease,box-shadow .15s ease,border-color .15s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--sh-2);border-color:var(--line-2)}
+.kpi{padding:16px 18px}
+.kpi .l{font-size:11.5px;letter-spacing:.07em;color:var(--muted)}
+.kpi .v{font-weight:700;letter-spacing:-.02em;color:var(--brand)}
+.banner,.callout{border-radius:var(--r)}
+
+/* buttons */
+.btn{background:var(--surface);background-image:none;border:1px solid var(--line-2);border-radius:10px;padding:8px 14px;font-weight:600;color:var(--ink);box-shadow:var(--sh-1);transition:background .15s,border-color .15s,box-shadow .15s,transform .1s}
+.btn:hover{background:var(--surface-2);border-color:#AEBBC8;box-shadow:var(--sh-1);transform:none}
+.btn:active{transform:translateY(1px);box-shadow:none}
+.btn.primary,.btn.on,.btn[aria-pressed="true"]{background:var(--brand);background-image:none;border-color:var(--brand);color:#fff;box-shadow:0 1px 2px rgba(16,32,48,.12)}
+.btn.primary:hover,.btn.on:hover{background:var(--brand-2);border-color:var(--brand-2)}
+.btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
+.tabs button,.seg button{transition:background .15s,color .15s}
+.tabs button{border-color:var(--line-2);font-weight:600;padding:7px 15px}
+.tabs button:hover{background:var(--surface-2)}
+.tabs button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.seg{border-color:var(--line-2);border-radius:10px;box-shadow:var(--sh-1)}
+.backbtn{border-radius:10px;box-shadow:var(--sh-1)}
+
+/* inputs */
+select,input[type=date],input[type=text],input[type=number],input[type=search],input:not([type]),textarea,.field input,.field select,.pill-input input{border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+td input{border-radius:8px;background:var(--surface)}
+
+/* tables */
+.tablewrap{overflow:auto}
+table{font-size:14px}
+th{background:#F5F8FA;color:var(--muted);font-size:11.5px;letter-spacing:.06em;border-bottom:1px solid var(--line)}
+td{border-bottom-color:#EDF1F5}
+tbody tr:hover td{background:#F8FAFC}
+tr.sel td{background:#FBF3E2}
+
+/* status chips: the word always shows with the colour */
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;font-weight:600}
+
+/* long explanations: two lines, tap "More" to read all (set up by js/shell.js) */
+.hint{line-height:1.55}
+.uiclamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.uimore{border:0;background:none;color:var(--accent);font:600 13px var(--f-body);padding:2px 0;cursor:pointer}
+.uimore:hover{text-decoration:underline}
+
+/* the two round buttons at the bottom: one family */
+.asst-btn,.chat-btn{background:var(--brand)!important;background-image:none!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 10px 26px -10px rgba(16,32,48,.55),0 2px 6px rgba(16,32,48,.18)!important;font-weight:600!important;transition:transform .15s,box-shadow .15s!important}
+.asst-btn:hover,.chat-btn:hover{transform:translateY(-2px);box-shadow:0 14px 30px -10px rgba(16,32,48,.6)!important}
+
+@media (max-width:900px){
+  .top h1,main h1{font-size:23px}
+  .rail{background:#18374B}
+  .rail nav a[aria-current="page"]{box-shadow:inset 0 -3px 0 #E0A526}
+}
+@media (prefers-reduced-motion:reduce){.card,.btn,.asst-btn,.chat-btn{transition:none!important}.card:hover{transform:none}}

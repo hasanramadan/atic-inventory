@@ -90,7 +90,7 @@
     if (more.length) { h += '<div class="fctitle" style="margin:14px 0 4px 12px;font:600 11px \'Noto Sans\',monospace;letter-spacing:.1em;text-transform:uppercase;opacity:.65">Forecasting</div><div class="fcgroup" style="border-left:2px solid rgba(255,255,255,.18);margin-left:10px;padding-left:4px">'; more.forEach(drawPart); h += '</div>'; }
     tailAdmin.forEach(drawPart);
     if (A.area === 'brain') { [['brain', 'brain.html', 'ATIC'], ['brainmap', 'atic-brain.html', 'Her brain']].filter(function (q) { return q[0] !== 'brainmap' || brainMapOK(p); }).forEach(function (q) { h += '<div class="part"><a class="p" href="' + q[1] + '"' + (q[0] === A.page ? ' aria-current="page"' : '') + '>' + q[2] + (q[0] === 'brain' ? ' <span class="tagx">AI</span>' : '') + '</a></div>'; }); }
-    else if (A.area === 'inventory') { var cur3 = curSub(); h += '<a class="small" href="start.html?in=inv" style="display:block;margin:2px 0 8px 12px;opacity:.75;color:inherit;text-decoration:none">← Inventory</a>'; [['materials', 'materials.html#overview', 'Raw materials'], ['packaging', 'packaging.html', 'Packaging materials']].filter(function (q) { return q[0] === A.page; }).forEach(function (q) { var on = q[0] === A.page; h += '<div class="part"><a class="p" href="' + q[1] + '"' + (on ? ' aria-current="page"' : '') + '>' + q[2] + '</a>' + (on && A.subs.length ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur3 ? ' aria-current="page"' : '') + '>' + esc(s.label) + (s.badge ? ' <span class="badge" id="sb_' + s.id + '"' + (s.badgeHidden ? ' hidden' : '') + '>' + esc(s.badge) + '</span>' : '') + '</a>'; }).join('') + '</div>' : '') + '</div>'; }); }
+    else if (A.area === 'inventory') { var cur3 = curSub(); h += '<a class="small" href="start.html?in=inv" style="display:block;margin:2px 0 8px 12px;opacity:.75;color:inherit;text-decoration:none">← Inventory</a>'; [['materials', 'materials.html#overview', 'Raw materials'], ['packaging', 'packaging.html', 'Packaging materials']].filter(function (q) { return q[0] === A.page; }).forEach(function (q) { var on = q[0] === A.page; h += '<div class="part"><a class="p" href="' + q[1] + '"' + (on ? ' aria-current="page"' : '') + '>' + q[2] + '</a>' + (on && A.subs.length && A.area !== 'inventory' ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur3 ? ' aria-current="page"' : '') + '>' + esc(s.label) + (s.badge ? ' <span class="badge" id="sb_' + s.id + '"' + (s.badgeHidden ? ' hidden' : '') + '>' + esc(s.badge) + '</span>' : '') + '</a>'; }).join('') + '</div>' : '') + '</div>'; }); }
     else if (A.area !== 'production') { var cur2 = curSub(); h += '<div class="part"><a class="p" aria-current="page" href="' + location.pathname.split('/').pop() + '">' + esc((AREAS.filter(function (a) { return a.key === A.area; })[0] || {}).label || '') + '</a>' + (A.subs.length ? '<div class="subs">' + A.subs.map(function (s) { return '<a href="#' + s.id + '" data-sub="' + s.id + '"' + (s.id === cur2 ? ' aria-current="page"' : '') + '>' + esc(s.label) + '</a>'; }).join('') + '</div>' : '') + '</div>'; }
     h += '</nav><div class="userchip"><b>' + esc(p.full_name || p.username) + '</b><span style="opacity:.75;font-size:12px">' + (p.is_owner ? 'Creator' : ROLE[p.role]) + '</span>' + (areasOf(p).length > 1 ? '<a class="switch" href="start.html">⇄ Switch area</a>' : '') + '<div style="display:flex;gap:6px;align-items:center"><button id="signOut" type="button" style="flex:1">Sign out</button>' + (allowed(p, 'admin') ? '<a href="admin.html" style="color:inherit;font-size:12px;opacity:.8;text-decoration:none;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 9px"' + (A.page === 'admin' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</div></div>';
     return h;
@@ -118,7 +118,7 @@
     if (chev && subs) chev.onclick = function (e) { e.preventDefault(); e.stopPropagation(); subs.hidden = !subs.hidden; setSubsClosed(subs.hidden); chev.setAttribute('aria-expanded', !subs.hidden); chev.textContent = subs.hidden ? '▸' : '▾'; };
     // the page name always takes you to the page's main view (its first section), and shows the sections again
     if (cur && A.subs.length) cur.onclick = function (e) { e.preventDefault(); if (subs && subs.hidden) { subs.hidden = false; setSubsClosed(false); if (chev) { chev.textContent = '▾'; chev.setAttribute('aria-expanded', true); } } var first = '#' + A.subs[0].id; if (location.hash !== first) location.hash = first; else window.scrollTo(0, 0); };
-    var bar = $('#subbar'); if (bar) { bar.innerHTML = subbarHTML(); bar.hidden = !A.subs.length; }
+    var bar = $('#subbar'); if (bar) { bar.innerHTML = subbarHTML(); bar.hidden = !A.subs.length || A.area === 'inventory'; } /* UI 2.0: inventory pages already show these as tabs at the top */
     teamBadge();
   }
   async function teamBadge() {
@@ -248,4 +248,20 @@
     } catch (e) {}
   })();
   window.ATIC = A;
+
+  /* UI 2.0 (15 Dec 2026): long grey explanations show two lines, with "More" to read the rest */
+  (function () {
+    function fix(root) {
+      (root.querySelectorAll ? root.querySelectorAll('main .hint, main p.muted, main .sub') : []).forEach(function (el) {
+        if (el.dataset.uic || el.closest('table, .card, .pcard, .modal, dialog, [role=dialog]')) return;
+        var t = (el.textContent || '').trim(); if (t.length < 170) return;
+        el.dataset.uic = '1'; el.classList.add('uiclamp');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'uimore'; b.textContent = 'More';
+        b.onclick = function () { var open = el.classList.toggle('uiclamp'); b.textContent = open ? 'More' : 'Less'; };
+        el.insertAdjacentElement('afterend', b);
+      });
+    }
+    function start() { var m = document.querySelector('main'); if (!m) return; fix(m); new MutationObserver(function () { fix(m); }).observe(m, { childList: true, subtree: true }); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
 })();
