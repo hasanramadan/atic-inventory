@@ -88,6 +88,13 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
  th{position:static}table{font-size:9.5px}td,th{padding:3px 5px}.row2{grid-template-columns:1fr 1fr}
  @page{size:A4 landscape;margin:10mm}
 }
+#side2{display:none}
+@media screen{#side2.on{display:block;background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,40,75,.08);padding:14px 14px 10px;margin:14px 12px 0}
+ #side2 h3{margin:0 0 2px;font-size:15px;color:#14284b}#side2 .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
+ #side2 .xc{display:block;width:100%;text-align:left;border:1px solid #e6eaf2;background:#f8faff;border-radius:12px;padding:9px 11px;margin:0 0 8px;font:inherit;cursor:pointer}
+ #side2 .xc:hover{background:#eef3fc;border-color:#c9d6ee}#side2 .xc span{display:block;font-size:12.5px;color:#3b4456}#side2 .xc b{display:block;font-size:17px;color:#14284b;margin-top:2px}#side2 .xc small{font-size:11px;color:#7a8394}
+ #side2 .xc.tot{background:#14284b;border-color:#14284b;cursor:default}#side2 .xc.tot span,#side2 .xc.tot small{color:#c9d6ee}#side2 .xc.tot b{color:#fff}}
+@media screen and (min-width:1320px){#side2.on{position:fixed;right:14px;top:14px;bottom:14px;width:230px;overflow:auto;margin:0}body.s2 .wrap,body.s2 #side.on~.wrap{margin-right:268px}}
 #side{display:none}
 @media screen{#side.on{display:block;background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,40,75,.08);padding:14px 14px 10px;margin:14px 12px 0}
  #side h3{margin:0 0 2px;font-size:15px;color:#14284b}#side .up{font-size:11.5px;color:#7a8394;margin-bottom:8px}
@@ -98,7 +105,7 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
 </style>
 </head>
 <body>
-<aside id="side"></aside>
+<aside id="side"></aside><aside id="side2"></aside>
 <div class="wrap">
 <div class="hero">
  <div class="co">ATICOMAN</div>
@@ -121,7 +128,7 @@ details.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content
 <script>
 const MODE="__MODE__";
 const D=/*__DATA__*/;
-const SALES=MODE==='sales';
+const SALES=MODE==='sales',PEND=MODE==='pending';
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const CUR=['OMR','USD'];
 const $=s=>document.querySelector(s);
@@ -298,6 +305,19 @@ function openSec(ck){ // every order line not delivered yet (all dates), with it
  R.forEach(x=>{h+='<tr><td class="ids" data-ord="'+esc(x.o.n)+'">'+esc(x.o.n)+'</td><td class="l">'+x.o.d+'</td>'+(ck<0?'<td class="l">'+esc(D.CL[x.o.c][0])+'</td>':'')+'<td class="l">'+esc(pn(x.p))+'</td><td class="l">'+psz(x.p)+'</td><td>'+fq(x.q)+'</td><td>'+fq(x.dq)+'</td><td><b>'+fq(x.r)+'</b></td><td class="l">'+(x.o.inv.length?x.o.inv.map(i=>'<span class="ids" data-doc="'+esc(i)+'">'+esc(i)+'</span>').join(', '):'not invoiced yet')+'</td></tr>'});
  return h+'<tr class="t"><td colspan="'+(ck<0?7:6)+'">Total still to deliver</td><td>'+f0(tot)+'</td><td></td></tr></tbody></table></div></div>';
 }
+/* Extra charges (15 Dec 2026): every charge on the invoices in this view (transport, pallets, ...), as small cards on the right */
+function drawSide2(){const sd=$('#side2');if(!sd)return;if(!SALES){sd.className='';sd.innerHTML='';document.body.classList.remove('s2');return}
+ const docs=curDocs(),C={};docs.forEach(d=>(d.ch||[]).forEach(x=>{const k=String(x[0]||'').trim()||'Other';const o=C[k]=C[k]||{v:0,n:0,docs:new Set()};o.v+=+x[1]||0;o.n++;o.docs.add(d.n)}));
+ const ks=Object.keys(C).sort((a,b)=>Math.abs(C[b].v)-Math.abs(C[a].v)),tot=ks.reduce((t,k)=>t+C[k].v,0),inv=new Set();ks.forEach(k=>C[k].docs.forEach(n=>inv.add(n)));
+ const scope=(S.c>=0?D.CL[S.c][0]+' · ':'')+(S.v==='cmp'?'both years':S.v==='client'?'client page':S.v)+(S.m!=='all'?' · '+S.m:'');
+ sd.className='on';document.body.classList.add('s2');
+ sd.innerHTML='<h3>Extra charges</h3><div class="up">'+esc(scope)+' · excl. VAT</div>'+(ks.length?'<div class="xc tot"><span>All extra charges</span><b>'+f0(tot)+' OMR</b><small>'+inv.size+' invoice'+(inv.size>1?'s':'')+'</small></div>'+ks.map(k=>'<button class="xc" data-xc="'+esc(k)+'"><span>'+esc(k)+'</span><b>'+f0(C[k].v)+' OMR</b><small>'+C[k].docs.size+' invoice'+(C[k].docs.size>1?'s':'')+' · tap to see them</small></button>').join(''):'<div class="up">No extra charges in this view.</div>');
+ sd.querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{const k=b.dataset.xc,ds=[...C[k].docs].map(n=>DOCI[n]).filter(Boolean).sort((a,b)=>(b.di||b.d).localeCompare(a.di||a.d));
+  showMd(mdTop('Extra charge: '+esc(k))+'<div class="tw" style="max-height:none"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Client</th><th>Amount (OMR)</th></tr></thead><tbody>'+ds.map(d=>'<tr><td class="ids" data-doc="'+esc(d.n)+'">'+esc(d.n)+'</td><td class="l">'+(d.di||d.d)+'</td><td class="l">'+esc(D.CL[d.c][0])+'</td><td>'+f3(d.ch.filter(x=>(String(x[0]||'').trim()||'Other')===k).reduce((a,x)=>a+(+x[1]||0),0))+'</td></tr>').join('')+'<tr class="t"><td colspan="3">Total</td><td>'+f3(C[k].v)+'</td></tr></tbody></table></div>')})}
+/* Pending orders (not invoiced): the orders view, with "delivered" read as "invoiced" */
+const PWORDS=[[/Not delivered/g,'Not invoiced'],[/not delivered/g,'not invoiced'],[/Cartons delivered/g,'Cartons invoiced'],[/Delivered/g,'Invoiced'],[/ delivered/g,' invoiced'],[/still to deliver/g,'still to invoice'],[/Partly/g,'Partly invoiced']];
+function pendWords(root){if(!PEND||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){let t=n.nodeValue,o=t;PWORDS.forEach(([a,b])=>{t=t.replace(a,b)});if(t!==o)n.nodeValue=t.replace(/Partly invoiced invoiced/g,'Partly invoiced')}}
+if(PEND){const mo=new MutationObserver(()=>{mo.disconnect();pendWords(document.body);mo.observe(document.body,{childList:true,subtree:true,characterData:true})});addEventListener('load',()=>{pendWords(document.body);mo.observe(document.body,{childList:true,subtree:true,characterData:true})})}
 function drawSide(){const sd=$('#side');if(!sd)return;if(!SALES||S.v==='client'){sd.className='';sd.innerHTML='';return}
  const nw=DOCS.slice().sort((a,b)=>(b.di||b.d).localeCompare(a.di||a.d)||b.n.localeCompare(a.n)).slice(0,12);
  sd.className='on';sd.innerHTML='<h3>Newest from Odoo</h3><div class="up">Updated '+esc(D.asOf)+'</div>'+nw.map(d=>'<button class="it" data-doc="'+esc(d.n)+'"><b>'+esc(d.n)+'</b>'+(d.rf?'<span class="ss">Sales support</span>':'')+'<div class="r"><span>'+esc(D.CL[d.c][0])+'</span><span>'+f0(d.u)+' OMR</span></div><div class="m">'+(d.di||d.d)+(d.rf?'':' · '+f0(d.L.reduce((a,l)=>a+l[1],0))+' ctn')+'</div></button>').join('')}
@@ -598,7 +618,7 @@ function draw(){
  ctl();let h='';
  if(S.cu===1)h+='<div class="usd">USD documents only (no conversion to OMR).</div>';
  h+=S.v==='client'?drawClient():S.v==='cmp'?drawCmp():drawYear();
- $('#app').innerHTML=h;fold();
+ $('#app').innerHTML=h;fold();try{drawSide2()}catch(e){console.error(e)}
  const qi=$('#q');if(qi)qi.oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);document.getElementById('s-docs').scrollIntoView()};
 }
 drawSide();$('#note').innerHTML='Source: Odoo, as of '+esc(D.asOf)+'. Sales = every posted customer invoice minus sales support (credit notes), like Odoo Accounting. Orders, deliveries and what is still to deliver come from the confirmed sales orders and their warehouse deliveries; delivery status is Odoo’s own. USD invoices are shown in OMR at 1 OMR = 2.6 USD. Money excludes VAT unless stated. Cartons = boxes.';
