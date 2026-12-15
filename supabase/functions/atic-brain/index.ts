@@ -11,7 +11,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 // the smartest free open-source models first
-const MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "meta-llama/llama-4-scout-17b-16e-instruct", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+const MODELS = ["openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
 let have: string[] = [];
 
 Deno.serve(async (req) => {
@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
       const j = await r.json();
       if (r.ok) { const m = j.choices?.[0]?.message || {}; return json({ answer: String(m.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(), tool_calls: m.tool_calls || null, model, usage: j.usage || null }); }
       last = j?.error?.message || `Groq error ${r.status}`;
-      if (r.status !== 429 && r.status !== 404 && r.status !== 400) break;
+      // 15 Dec 2026: "request too large" (413) also goes to the next model, which may have a bigger free limit
+      if (r.status !== 429 && r.status !== 404 && r.status !== 400 && r.status !== 413) break;
     }
     return json({ error: last }, 502);
   } catch (e) {

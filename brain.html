@@ -504,12 +504,24 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function nice(m) { return String(m || '').replace(/^(openai|meta-llama|qwen)\//, '').replace('gpt-oss-120b', 'GPT-OSS 120B').replace('gpt-oss-20b', 'GPT-OSS 20B').replace('llama-3.3-70b-versatile', 'Llama 3.3 70B').replace('qwen3-32b', 'Qwen 3 32B'); }
 
   var CFGX = window.ATIC_CONFIG || {}, CLOUD = CFGX.brainUrl || (CFGX.url + '/functions/v1/atic-brain');
-  async function cloud(messages, tools) {
-    for (var t = 0; t < 3; t++) { try { return await cloud1(messages, tools); } catch (e) { var m = String(e.message || e).match(/try again in ([\d.]+)s/), w = m ? Math.min(30, Math.ceil(+m[1]) + 1) : 4; if (t === 2) throw e; trace('free limit busy · waiting ' + w + ' s'); $('st').textContent = 'waiting ' + w + ' s'; await new Promise(function (r) { setTimeout(r, w * 1000); }); } } /* waits the time the AI host asks, then tries again (twice) */
+  /* 15 Dec 2026: the free AI plan allows about 8,000 tokens a minute per question (what she reads + what she may write).
+     slim() shortens tool descriptions; fit() trims the biggest data pieces until the question fits, and gives back how long she may answer. */
+  function slim(d) { var f = d.function || {}, p = JSON.parse(JSON.stringify(f.parameters || { type: 'object', properties: {} })); Object.keys(p.properties || {}).forEach(function (k) { var x = p.properties[k]; if (x && x.description) x.description = String(x.description).slice(0, 70); }); return { type: 'function', function: { name: f.name, description: String(f.description || '').slice(0, 170), parameters: p } }; }
+  function est(msgs, tools) { return Math.ceil((JSON.stringify(msgs).length + JSON.stringify(tools || []).length) / 3.3); }
+  function fit(msgs, tools) {
+    var LIM = 7700, MINOUT = 1100;
+    for (var g = 0; g < 12 && est(msgs, tools) + MINOUT > LIM; g++) {
+      var big = -1, bl = 0; msgs.forEach(function (m, i) { if (i === 0) return; var l = String(m.content || '').length; if (l > bl) { bl = l; big = i; } });
+      if (big < 0 || bl < 900) break; var c = String(msgs[big].content); msgs[big].content = c.slice(0, Math.floor(c.length * 0.65)) + '\n…(cut to fit; call the tool again with a narrower question if you need more)';
+    }
+    window.ATIC_LAST_EST = est(msgs, tools); return Math.max(700, Math.min(2200, LIM - est(msgs, tools)));
   }
-  async function cloud1(messages, tools) {
+  async function cloud(messages, tools, maxTok) {
+    for (var t = 0; t < 3; t++) { try { return await cloud1(messages, tools, maxTok); } catch (e) { var m = String(e.message || e).match(/try again in ([\d.]+)s/), w = m ? Math.min(30, Math.ceil(+m[1]) + 1) : 4; if (t === 2) throw e; trace('free limit busy · waiting ' + w + ' s'); $('st').textContent = 'waiting ' + w + ' s'; await new Promise(function (r) { setTimeout(r, w * 1000); }); } } /* waits the time the AI host asks, then tries again (twice) */
+  }
+  async function cloud1(messages, tools, maxTok) {
     var tok = ((((await sb.auth.getSession()).data || {}).session || {}).access_token) || '';
-    var res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: messages, tools: tools, opts: { max_tokens: 2200, effort: 'medium' } }) });
+    var res = await fetch(CLOUD, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFGX.key, Authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: messages, tools: tools, opts: { max_tokens: maxTok || 2200, effort: 'medium' } }) });
     var j = await res.json().catch(function () { return {}; }); if (!res.ok) throw new Error(j.error || ('error ' + res.status)); return j;
   }
 
@@ -522,11 +534,11 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
         var want = route(q).tools, isAct = /\b(add|give|assign|put|set|receiv|arriv|came|got|loaded|mark|record|enter)\b|أضف|ضيف|سجّل|سجل|استلم|وصل|وصلت|حمّل|حملنا/i.test(q);
         var ACT = LABONLY || !isAct ? [] : ACTION_DEFS.filter(function (d) { var n = d.function.name; return n === 'propose_destination' ? /destin|give|assign|ksa|uae|gulf|kuwait|lebanon|client|وجهة/i.test(q) : n === 'propose_truck_loaded' ? /load|truck|dn|حمّل|حملنا|تريلا|شاحنة/i.test(q) : n === 'propose_raw_receipt' ? !/bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|قناني|غطا|ليبل/i.test(q) : /bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|packag|قناني|غطا|ليبل/i.test(q); });
         /* only the tools that fit the question: fewer words for the AI, fewer free-limit errors */
-        /* 15 Dec 2026: she always gets every read tool and picks herself; the routed data above is only a head start */ var READ = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).slice();
+        /* 15 Dec 2026: she always gets every read tool and picks herself; the routed data above is only a head start */ var READ = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).map(slim);
         var defs = READ.concat(ACT).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
         for (var round = 0; round < 5; round++) {
           trace('thinking (round ' + (round + 1) + ')…'); state('think');
-          var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
+          var tl = round < 4 ? defs : [], mt = fit(msgs, tl); var j = await cloud(msgs, tl, mt); model = j.model || model; if (model) $('rModel').textContent = nice(model);
           if (j.tool_calls && j.tool_calls.length) {
             msgs.push({ role: 'assistant', content: j.answer || '', tool_calls: j.tool_calls });
             for (var k = 0; k < j.tool_calls.length; k++) {
