@@ -172,6 +172,9 @@
       if (x.loadDate && (!o.date || x.loadDate < o.date)) o.date = x.loadDate;
       if (!o.picks.some(function (p) { return p.line === l.id; })) o.picks.push({ line: l.id, qty: q, fromLot: true });
     }); });
+    /* 15 Dec 2026: a full truck of lemon (LS) or white vinegar (WV) is 24 pallets; others stay 22 unless set on the truck */
+    out.forEach(function (o) { if (!o.auto || ((F.trucks || {})[tkey(o.dest, o.dn)] || {}).pallets) return;
+      if (o.picks.length && o.picks.every(function (p) { return /\|(LS|WV)\|/.test(p.line); })) o.pallets = 24; });
     return out;
   }
   function autoLoads(L) { return allLoads(L).filter(function (x) { return x.auto; }); }
@@ -388,7 +391,7 @@
     if ($('#aSave')) $('#aSave').onclick = function () {
       var id = this.dataset.id, i = this.dataset.i, l = lineOf(id), al = allocOf(id), q = Number($('#aQty').value), dest = $('#aDest').value.trim();
       if (!dest) { A.toast('Type the destination'); return; }
-      var others = al.reduce(function (t, x, j) { return t + (String(j) === i ? 0 : x.qty || 0); }, 0);
+      var cur = i != null && i !== '' ? al[+i] : null, others = l.alloc.reduce(function (t, x) { return t + (x.qty || 0); }, 0) - (cur ? cur.qty || 0 : 0);
       if (!(q > 0) || q > l.left - others) { A.toast('Cartons must be between 1 and ' + n(l.left - others)); return; }
       var x = { dest: dest, qty: q, dn: $('#aDn').value.trim(), loadDate: $('#aDate').value || null, note: $('#aNote').value.trim(), by: who(), at: new Date().toISOString() };
       if (i === 'new') al.push(x); else al[+i] = x;
@@ -642,7 +645,8 @@
       if (A0) A = A0; await load(); if (!F) throw new Error('Finished goods not loaded');
       var l = lines().filter(function (z) { return z.id === id; })[0]; if (!l) throw new Error('Lot line not found');
       F.alloc = F.alloc || {}; if (!F.alloc[id]) F.alloc[id] = l.alloc.map(function (y) { return Object.assign({}, y); });
-      var al = F.alloc[id], others = al.reduce(function (t, y) { return t + (y.qty || 0); }, 0), q = Math.round(Number(x.qty));
+      /* only lines still waiting count: a line whose truck is already loaded has left "left" too (fix 15 Dec 2026) */
+      var al = F.alloc[id], others = l.alloc.reduce(function (t, y) { return t + (y.qty || 0); }, 0), q = Math.round(Number(x.qty));
       if (!(q > 0) || q > l.left - others) throw new Error('Cartons must be between 1 and ' + Math.round(l.left - others));
       al.push({ dest: String(x.dest || '').trim(), qty: q, dn: String(x.dn || '').trim(), loadDate: x.loadDate || null, note: x.note || 'added through ATIC', by: who(), at: new Date().toISOString() });
       if (F.assign && F.assign[id]) F.assign[id].dest = '';

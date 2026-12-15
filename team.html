@@ -49,7 +49,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=ch2"></script>
+<script src="js/shell.js?v=ch3"></script>
 <script src="js/backup.js?v=fast1" defer></script>
 <script src="js/assistant.js?v=po3" defer></script>
 <script src="js/io.js?v=202611292030"></script>
@@ -67,8 +67,11 @@
   function seenKey(ch) { return 'aticTeamSeen_' + me.id + '_' + ch; }
   function getSeen(ch) { try { return localStorage.getItem(seenKey(ch)) || ''; } catch (e) { return ''; } }
   function setSeen(ch, at) { try { localStorage.setItem(seenKey(ch), at); var all = T.msgs.reduce(function (m, x) { return x.at > m ? x.at : m; }, ''); localStorage.setItem('aticTeamSeen_' + me.id, all); } catch (e) {} }
-  function mine(m) { return m.ch === 'group' || m.ch === 'feed' || (m.ch || '').split('|').indexOf(me.id) > 0; }
-  function chTitle(ch) { return ch === 'group' ? 'Team · everyone' : ch === 'feed' ? 'Site activity' : nameOf(ch.split('|').slice(1).filter(function (x) { return x !== me.id; })[0] || me.id); }
+  function rooms() { try { return window.ATIC_CHAT && ATIC_CHAT.rooms ? ATIC_CHAT.rooms() : []; } catch (e) { return []; } }
+  function isRoom(ch) { return /^room:/.test(ch || ''); }
+  function inRoom(ch) { return rooms().some(function (r) { return 'room:' + r.key === ch; }); }
+  function mine(m) { return m.ch === 'group' || m.ch === 'feed' || (isRoom(m.ch) ? inRoom(m.ch) : (m.ch || '').split('|').indexOf(me.id) > 0); }
+  function chTitle(ch) { if (isRoom(ch)) { var r = rooms().filter(function (x) { return 'room:' + x.key === ch; })[0]; return r ? r.label : 'Room'; } return ch === 'group' ? 'Team · everyone' : ch === 'feed' ? 'Site activity' : nameOf(ch.split('|').slice(1).filter(function (x) { return x !== me.id; })[0] || me.id); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function niceD(d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
   function unread(ch) { var s = getSeen(ch); return T.msgs.filter(function (m) { return m.ch === ch && m.by !== me.id && m.at > s; }).length; }
@@ -79,7 +82,7 @@
   var ICON_PAGE = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM7 12v2h10v-2H7zm0 4v2h7v-2H7z"/></svg>';
 
   function channels() {
-    var dms = {}; T.msgs.forEach(function (m) { if (m.ch !== 'group' && m.ch !== 'feed' && mine(m)) { var other = m.ch.split('|').slice(1).filter(function (x) { return x !== me.id; })[0] || me.id; dms[other] = 1; } });
+    var dms = {}; T.msgs.forEach(function (m) { if (m.ch !== 'group' && m.ch !== 'feed' && !isRoom(m.ch) && mine(m)) { var other = m.ch.split('|').slice(1).filter(function (x) { return x !== me.id; })[0] || me.id; dms[other] = 1; } });
     T.people.forEach(function (p) { if (p.id !== me.id) dms[p.id] = 1; });
     return Object.keys(dms);
   }
@@ -87,13 +90,13 @@
     var title = chTitle(T.ch);
     var openTasks = T.msgs.filter(function (m) { return m.task && !m.task.done && m.ch !== 'feed'; }).sort(function (a, b) { return (a.task.due || '9') < (b.task.due || '9') ? -1 : 1; });
     var h = '<div class="top"><div><h1>Team</h1><div class="sub">Talk with everyone, message one person, and share pages from the site.</div></div></div>';
-    h += '<div class="tm"><nav class="tm-side" aria-label="Conversations"><h4>Group</h4>' +
+    h += '<div class="tm"><nav class="tm-side" aria-label="Conversations">' + (rooms().length ? '<h4>Rooms</h4>' + rooms().map(function (r) { var c = 'room:' + r.key, u = unread(c); return '<button class="tm-ch" data-ch="' + c + '" aria-current="' + (T.ch === c) + '"><span class="av g">' + esc(r.label[0]) + '</span>' + esc(r.label) + (u && T.ch !== c ? '<span class="n">' + u + '</span>' : '') + '</button>'; }).join('') : '') + '<h4>Group</h4>' +
       '<button class="tm-ch" data-ch="group" aria-current="' + (T.ch === 'group') + '"><span class="av g">#</span>Team · everyone' + (unread('group') && T.ch !== 'group' ? '<span class="n">' + unread('group') + '</span>' : '') + '</button><h4>Direct messages</h4>' +
       channels().map(function (id) { var ch = dmId(me.id, id), u = unread(ch); return '<button class="tm-ch" data-ch="' + esc(ch) + '" aria-current="' + (T.ch === ch) + '"><span class="av">' + esc(initials(nameOf(id))) + '</span>' + esc(nameOf(id)) + (u && T.ch !== ch ? '<span class="n">' + u + '</span>' : '') + '</button>'; }).join('') +
       (channels().length ? '' : '<p class="small muted" style="margin:4px 10px">People appear here once they have an account (Admin page).</p>') +
       '<h4>Site</h4><button class="tm-ch" data-ch="feed" aria-current="' + (T.ch === 'feed') + '"><span class="av g">⚡</span>Site activity' + (unread('feed') && T.ch !== 'feed' ? '<span class="n">' + unread('feed') + '</span>' : '') + '</button>' +
       '<h4>Open tasks (' + openTasks.length + ')</h4><div class="tasks">' + (openTasks.length ? openTasks.slice(0, 12).map(function (m) { var late = m.task.due && m.task.due < today(); return '<a href="#" data-goto="' + esc(m.ch) + '"' + (late ? ' class="late"' : '') + '>' + esc((m.text || '').slice(0, 70)) + '<small>' + esc(m.task.who ? nameOf(m.task.who) : 'Anyone') + (m.task.due ? ' · due ' + niceD(m.task.due) + (late ? ' (late)' : '') : '') + '</small></a>'; }).join('') : '<p class="small muted" style="margin:0 6px">Turn any message into a task with an owner and a due date.</p>') + '</div></nav>';
-    h += '<section class="tm-main"><div class="tm-head"><h2>' + esc(title) + '</h2><span class="small muted">' + (T.ch === 'group' ? 'Ideas, decisions and tasks for everyone' : T.ch === 'feed' ? 'Posted by the site: counts, deliveries, actuals' : 'Just the two of you') + '</span></div><div class="tm-list" id="tmList">';
+    h += '<section class="tm-main"><div class="tm-head"><h2>' + esc(title) + '</h2><span class="small muted">' + (isRoom(T.ch) ? ((rooms().filter(function (r) { return 'room:' + r.key === T.ch; })[0] || {}).hint || '') : T.ch === 'group' ? 'Ideas, decisions and tasks for everyone' : T.ch === 'feed' ? 'Posted by the site: counts, deliveries, actuals' : 'Just the two of you') + '</span></div><div class="tm-list" id="tmList">';
     var list = T.msgs.filter(function (m) { return m.ch === T.ch; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
     if (!list.length) h += '<div class="tm-empty"><b>No messages yet.</b><br>Say hello, or share a page with the 📄 button below.</div>';
     var lastDay = '';
@@ -163,6 +166,8 @@
     var q = new URLSearchParams(location.search);
     if (q.get('share')) { T.att = { href: q.get('share'), title: q.get('title') || pageLabel(q.get('share')) }; if (q.get('pts')) { try { var ps = JSON.parse(sessionStorage.getItem('aticPts') || 'null'); if (ps && ps.items && ps.items.length) { T.att.points = ps.items; T.att.href = ps.href; } sessionStorage.removeItem('aticPts'); } catch (e) {} }
       if (!T.att.points && q.get('ptl')) T.att.points = [{ label: q.get('ptl'), detail: q.get('ptd') || '' }]; history.replaceState(null, '', 'team.html'); }
+    if (/^#room:/.test(location.hash)) T.ch = decodeURIComponent(location.hash.slice(1));
+    document.addEventListener('atic-chat-ready', function () { if (!T.roomsSeen && rooms().length) { T.roomsSeen = 1; load(); } });
     await load();
     ATIC.planner.subscribe(function (p) { var c = p && ((p.new && p.new.coll) || (p.old && p.old.coll)); if (!c || c === 'team') load(); });
   })();

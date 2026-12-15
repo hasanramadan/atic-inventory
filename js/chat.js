@@ -124,7 +124,7 @@
       var r = await A.sb.from('planner_docs').select('id,data').eq('coll', 'team');
       if (!r.error) S.msgs = r.data.map(function (x) { return Object.assign({ id: x.id }, x.data); }).filter(function (m) { return /^room:/.test(m.ch || ''); });
     } catch (e) {}
-    S.loading = false; draw(); if (S.again) { S.again = false; load(); }
+    S.loading = false; draw(); try { document.dispatchEvent(new Event('atic-chat-ready')); } catch (e) {} if (S.again) { S.again = false; load(); }
   }
   async function boot() {
     try { var p = await A.sb.from('profiles').select('id,full_name,username,role,areas,is_owner'); if (!p.error && p.data) S.people = p.data; } catch (e) {}
@@ -132,7 +132,9 @@
     await load();
     S.chan = A.planner.subscribe(function (p) { var c = p && ((p.new && p.new.coll) || (p.old && p.old.coll)); if (!c || c === 'team') load(); });
   }
-  btn.onclick = function () { S.open = !S.open; box.hidden = !S.open; S.members = false; S.focus = S.open; draw(); };
+  /* 15 Dec 2026: Messages opens the full Team page again (no small window). The rooms live there. */
+  btn.onclick = function () { var rs = myRooms(), r = rs.filter(function (x) { return x.key === S.room; })[0] || rs[0]; location.href = 'team.html' + (r ? '#room:' + r.key : ''); };
+  if (A.page === 'team') btn.style.display = 'none';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open) { S.open = false; box.hidden = true; } });
   window.ATIC_CHAT = { open: function (room) { if (room) S.room = room; S.open = true; box.hidden = false; draw(); }, rooms: myRooms, reload: load };
   drawBtn(); boot();

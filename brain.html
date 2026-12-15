@@ -126,7 +126,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script>window.ATIC_NO_ASK_BTN = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
-<script src="js/shell.js?v=ch2"></script>
+<script src="js/shell.js?v=ch3"></script>
 <script src="js/assistant.js?v=po3"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
@@ -410,7 +410,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       return 'Prepared (NOT saved yet): ' + a.qty + ' ' + unitTxt + ' of ' + m.name + ' on ' + date + (ord ? ', added to order ' + ord.ref : ', as an inventory receipt') + '. The person sees a Confirm card.';
     },
     propose_truck_loaded: async function (a) {
-      if (!window.ATICFinished || !window.ATICFinished.openTrucksList) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/finished.js?v=br4'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      if (!window.ATICFinished || !window.ATICFinished.openTrucksList) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/finished.js?v=br5'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       var T = await window.ATICFinished.openTrucksList(A), t = T.filter(function (x) { return String(x.dn) === String(a.dn).replace(/\D/g, '') || String(x.dn) === String(a.dn); })[0];
       if (!t) return 'No planned truck with DN ' + a.dn + '. Planned trucks: ' + (T.map(function (x) { return 'DN ' + x.dn + ' ' + x.dest; }).join(', ') || 'none') + '.';
       var date = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
@@ -426,7 +426,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       return 'Prepared (NOT saved yet): DN ' + t.dn + ' ' + t.dest + ' (' + t.cartons + ' ctn) loaded on ' + date + '. The person sees a Confirm card.';
     },
     propose_destination: async function (a) {
-      if (!window.ATICFinished || !window.ATICFinished.findLines) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/finished.js?v=br4'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      if (!window.ATICFinished || !window.ATICFinished.findLines) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/finished.js?v=br5'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       var L = await window.ATICFinished.findLines(A, { lot: a.lot, item: a.item, prod: a.prod });
       if (!L.length) return 'No cartons left in the warehouse for lot ' + a.lot + (a.item ? ' ' + a.item : '') + '. Ask the person to check the lot.';
       if (L.length > 1 && !a.prod) { var qd = String(LASTQ || ''), dm = qd.match(/\b(20\d\d-\d\d-\d\d)\b/), dd = qd.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i), ds = qd.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/), pd = null;
