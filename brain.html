@@ -513,6 +513,39 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var j = await res.json().catch(function () { return {}; }); if (!res.ok) throw new Error(j.error || ('error ' + res.status)); return j;
   }
 
+  /* 15 Dec 2026: the thinking part on its own, so the 30-question test can run it without the chat screen */
+  async function core(q, ar, spoken, used, step, hist) {
+    var answer = '', model = '';
+        step(ar ? 'عم شوف الداتا…' : 'reading the data…'); FULLRPT = '';
+        var pre = await prefetch(q, used);
+        var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(hist.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
+        var want = route(q).tools, isAct = /\b(add|give|assign|put|set|receiv|arriv|came|got|loaded|mark|record|enter)\b|أضف|ضيف|سجّل|سجل|استلم|وصل|وصلت|حمّل|حملنا/i.test(q);
+        var ACT = LABONLY || !isAct ? [] : ACTION_DEFS.filter(function (d) { var n = d.function.name; return n === 'propose_destination' ? /destin|give|assign|ksa|uae|gulf|kuwait|lebanon|client|وجهة/i.test(q) : n === 'propose_truck_loaded' ? /load|truck|dn|حمّل|حملنا|تريلا|شاحنة/i.test(q) : n === 'propose_raw_receipt' ? !/bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|قناني|غطا|ليبل/i.test(q) : /bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|packag|قناني|غطا|ليبل/i.test(q); });
+        /* only the tools that fit the question: fewer words for the AI, fewer free-limit errors */
+        var READ = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).filter(function (d) { var n = d.function.name; return !want.length || want.indexOf(n) >= 0 || ['get_day', 'get_history', 'get_overview'].indexOf(n) >= 0 || (n === 'get_finished_goods' && isAct) || (n === 'get_loadings' && /truck|dn|load/i.test(q)); });
+        var defs = READ.concat(ACT).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
+        for (var round = 0; round < 5; round++) {
+          trace('thinking (round ' + (round + 1) + ')…'); state('think');
+          var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
+          if (j.tool_calls && j.tool_calls.length) {
+            msgs.push({ role: 'assistant', content: j.answer || '', tool_calls: j.tool_calls });
+            for (var k = 0; k < j.tool_calls.length; k++) {
+              var tc = j.tool_calls[k], fn = (tc.function || {}).name, args = {};
+              try { args = JSON.parse((tc.function || {}).arguments || '{}') || {}; } catch (e) {}
+              var label = ((TOOLNAME[fn] || [fn])[0]) + (args.from || args.to ? ' ' + (args.from || 'start') + ' → ' + (args.to || 'today') : '') + (args.name ? ' · ' + args.name : '') + (args.product ? ' · ' + args.product : '');
+              step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
+              used.push({ fn: fn, args: args });
+              var out = !allowed(fn) ? 'Not allowed for this account.' : ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
+              if (fn === 'get_full_report' && !FULLRPT) FULLRPT = String(out);
+              li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
+              msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
+            }
+            continue;
+          }
+          answer = String(j.answer || '').trim(); break;
+        }
+    return { answer: answer, model: model };
+  }
   async function ask(q) {
     q = String(q || '').trim(); if (!q || busy) return; busy = true; stopTalking();
     var ar = isAr(q), spoken = CALL, t0 = Date.now(), used = []; LASTQ = (HIST.length ? HIST[HIST.length - 2].content + ' ' : '') + q;
@@ -521,34 +554,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     function step(t) { var s = her.querySelector('.step'); if (s) s.textContent = t; }
     var answer = '', model = '';
     try {
-      step(ar ? 'عم شوف الداتا…' : 'reading the data…'); FULLRPT = '';
-      var pre = await prefetch(q, used);
-      var msgs = [{ role: 'system', content: await systemPrompt(spoken) }].concat(HIST.slice(-6), [{ role: 'user', content: q + (pre.day ? '\n(The day asked about: ' + pre.day + ')' : '') + pre.text + (ar ? '\n\n(جاوب بالعربي)' : '\n\n(Answer in English.)') }]);
-      var want = route(q).tools, isAct = /\b(add|give|assign|put|set|receiv|arriv|came|got|loaded|mark|record|enter)\b|أضف|ضيف|سجّل|سجل|استلم|وصل|وصلت|حمّل|حملنا/i.test(q);
-      var ACT = LABONLY || !isAct ? [] : ACTION_DEFS.filter(function (d) { var n = d.function.name; return n === 'propose_destination' ? /destin|give|assign|ksa|uae|gulf|kuwait|lebanon|client|وجهة/i.test(q) : n === 'propose_truck_loaded' ? /load|truck|dn|حمّل|حملنا|تريلا|شاحنة/i.test(q) : n === 'propose_raw_receipt' ? !/bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|قناني|غطا|ليبل/i.test(q) : /bottle|cap|label|carton|shrink|sleeve|preform|tape|partition|packag|قناني|غطا|ليبل/i.test(q); });
-      /* only the tools that fit the question: fewer words for the AI, fewer free-limit errors */
-      var READ = ((window.ATIC_TOOLS && window.ATIC_TOOLS.defs) || []).filter(function (d) { var n = d.function.name; return !want.length || want.indexOf(n) >= 0 || ['get_day', 'get_history', 'get_overview'].indexOf(n) >= 0 || (n === 'get_finished_goods' && isAct) || (n === 'get_loadings' && /truck|dn|load/i.test(q)); });
-      var defs = READ.concat(ACT).filter(function (d) { return allowed(((d || {}).function || {}).name); }); CARDS = [];
-      for (var round = 0; round < 5; round++) {
-        trace('thinking (round ' + (round + 1) + ')…'); state('think');
-        var j = await cloud(msgs, round < 4 ? defs : []); model = j.model || model; if (model) $('rModel').textContent = nice(model);
-        if (j.tool_calls && j.tool_calls.length) {
-          msgs.push({ role: 'assistant', content: j.answer || '', tool_calls: j.tool_calls });
-          for (var k = 0; k < j.tool_calls.length; k++) {
-            var tc = j.tool_calls[k], fn = (tc.function || {}).name, args = {};
-            try { args = JSON.parse((tc.function || {}).arguments || '{}') || {}; } catch (e) {}
-            var label = ((TOOLNAME[fn] || [fn])[0]) + (args.from || args.to ? ' ' + (args.from || 'start') + ' → ' + (args.to || 'today') : '') + (args.name ? ' · ' + args.name : '') + (args.product ? ' · ' + args.product : '');
-            step((ar ? 'عم شوف: ' : 'reading: ') + label); state('tool'); var ts = Date.now(), li = trace('read ' + label);
-            used.push({ fn: fn, args: args });
-            var out = !allowed(fn) ? 'Not allowed for this account.' : ACTIONS[fn] ? await ACTIONS[fn](args) : await window.ATIC_TOOLS.run(fn, args);
-            if (fn === 'get_full_report' && !FULLRPT) FULLRPT = String(out);
-            li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
-            msgs.push({ role: 'tool', tool_call_id: tc.id, content: String(out == null ? '' : out).slice(0, 3500) });
-          }
-          continue;
-        }
-        answer = String(j.answer || '').trim(); break;
-      }
+      var R0 = await core(q, ar, spoken, used, step, HIST); answer = R0.answer; model = R0.model;
       if (!answer) throw new Error('no answer');
     } catch (e) {
       console.warn('brain', e); trace('cloud error: ' + (e.message || e));
@@ -569,6 +575,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     if (spoken) text.split(/(?<=[.!?؟])\s+/).forEach(say);
     if (!talking) { state('idle'); if (CALL && !spoken) listen(); }
   }
+  /* test hook: runs one question with no chat history and returns what she answered and what she read */
+  window.ATIC_TEST = async function (q) { var used = [], t0 = Date.now(); FULLRPT = ''; var r = await core(String(q), isAr(q), false, used, function () {}, []); return { q: q, answer: r.answer, tools: used.map(function (x) { return x.fn + JSON.stringify(x.args); }), model: r.model, ms: Date.now() - t0, report: !!FULLRPT }; };
   $('f').onsubmit = function (e) { e.preventDefault(); var v = $('q').value; $('q').value = ''; ask(v); };
 
   /* the call */
