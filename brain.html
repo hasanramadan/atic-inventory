@@ -127,7 +127,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ch2"></script>
-<script src="js/assistant.js?v=big2"></script>
+<script src="js/assistant.js?v=po1"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -178,7 +178,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   var NUMS = { 'c84f3a90-fbcc-45da-818b-4ab2dc8e25bc': 1, 'aac52f75-8a65-4edf-bf8c-b2db5539beba': 2, '31127762-1640-4d1d-a518-93e563b6e331': 3, '9dda02b5-973a-4111-b118-9bce11c9e9a4': 4, '4301f965-98b4-4fd3-8afe-eb79bd86f16c': 5, '4076a8c6-39c6-41a3-b4c0-87d446d5b76a': 6 };
   var ME = { num: NUMS[P.id] || 0, name: String(P.full_name || P.username || '').trim(), user: P.username || '', role: ROLES[P.id] || 'Staff', email: ((((await sb.auth.getUser()).data || {}).user || {}).email) || '' };
   $('who').innerHTML = '<span>' + ICON.check + '</span> ' + (ME.num ? '#' + ME.num + ' · ' : '') + esc(ME.name) + ' · ' + esc(ME.role);
-  function allowed(fn) { if (fn === 'get_sales' && !SALES) return false; if (LABONLY) return /^get_lab/.test(fn); return true; }
+  function allowed(fn) { if ((fn === 'get_sales' || fn === 'get_pending_orders') && !SALES) return false; if (LABONLY) return /^get_lab/.test(fn); return true; }
   var V = window.ATIC_AI || { version: '3.2' }; $('ver').textContent = 'v' + V.version; $('ver2').textContent = 'v' + V.version;
   function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -274,6 +274,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     [/finished|warehouse|stock of (gm|rw|bw|ls|wv)|expiry|lot\b|مستودع|بضاعة جاهزة|انتهاء/i, 'get_finished_goods'],
     [/produc|made|fill|batch|ctn|cartons? (did|we)|انتاج|إنتاج|عبّينا|طبخة|طبخات/i, 'get_production'],
     [/receiv|arriv|came in|purchase order|\bpo\b|وصل|استلمنا|طلبية/i, 'get_receipts'],
+    [/pending order|open order|backlog|not delivered|still to deliver|to deliver|\bso\b|\bs0\d{3}|sales order|طلبيات|طلبية معلقة|ما تسلم|باقي/i, 'get_pending_orders'],
     [/sale|invoice|revenue|sold|client|customer|مبيعات|فاتورة|فواتير|بعنا/i, 'get_sales'],
     [/run out|short|order now|raw material|sugar|vinegar|citric|stock\b|نفاد|ناقص|نقص|مواد خام|سكر/i, 'get_overview'],
     [/bottle|cap\b|caps\b|label|neck|carton|partition|preform|pallet|stretch|tape|shrink|قنينة|قناني|غطاء|أغطية|ملصق|ليبل|كرتون|باليت|طبالي/i, 'get_packaging'],
@@ -310,7 +311,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     if (R.day && !R.tools.length) R.tools = ['get_day'];
     R.tools = R.tools.filter(allowed); if (LABONLY && !R.tools.length) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
-      var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : fn === 'get_sales' ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : (fn === 'get_sales' || fn === 'get_pending_orders') ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
       var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
       li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
@@ -481,7 +482,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 
   /* the chat */
   var HIST = [];
-  var TOOLNAME = { get_full_report: ['Full report', 'line.html'], get_history: ['Long memory', 'atic-brain.html'], get_packaging: ['Packaging', 'packaging.html'], propose_packaging_receipt: ['Prepared change', 'packaging.html'], propose_destination: ['Prepared change', 'finished.html'], propose_raw_receipt: ['Prepared change', 'materials.html#overview'], propose_truck_loaded: ['Prepared change', 'finished.html'], get_day: ['The day', 'today.html'], get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_lab_specs: ['Lab limits', 'lab.html'], get_lab_stock: ['Lab stock', 'labinv.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
+  var TOOLNAME = { get_full_report: ['Full report', 'line.html'], get_history: ['Long memory', 'atic-brain.html'], get_packaging: ['Packaging', 'packaging.html'], propose_packaging_receipt: ['Prepared change', 'packaging.html'], propose_destination: ['Prepared change', 'finished.html'], propose_raw_receipt: ['Prepared change', 'materials.html#overview'], propose_truck_loaded: ['Prepared change', 'finished.html'], get_day: ['The day', 'today.html'], get_overview: ['Overview', 'today.html'], get_production: ['Production', 'line.html'], get_factory_plan: ['Factory plan', 'materials.html?p=plan#forecast'], get_finished_goods: ['Finished goods', 'finished.html'], get_loadings: ['Loadings', 'finished.html'], get_lab: ['Lab results', 'lab.html'], get_pending_orders: ['Pending orders', 'reports.html#rpending'], get_lab_specs: ['Lab limits', 'lab.html'], get_lab_stock: ['Lab stock', 'labinv.html'], get_receipts: ['Receipts', 'materials.html#overview'], get_material: ['Material', 'materials.html#overview'], get_sales: ['Sales', 'reports.html'] };
   function scroll() { $('scr').scrollTop = 1e9; }
   function addUser(t) { var el = document.createElement('div'); el.className = 'm u'; el.textContent = t; el.dir = isAr(t) ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); }
   function addHer(html, ar) { var el = document.createElement('div'); el.className = 'm a'; el.innerHTML = html; el.dir = ar ? 'rtl' : 'ltr'; $('log').appendChild(el); scroll(); return el; }

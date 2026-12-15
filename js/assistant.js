@@ -645,6 +645,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     ['get_lab_stock', 'Lab stock (apparatus, reagents and media, equipment): quantity, place, expiry date, and which items are EXPIRED, expiring within 90 days, finished, or hazardous.', { filter: 'optional: expired, soon, out, hazard, or a name to search' }],
     ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_material', 'One raw material in detail: stock, counts, daily use and closing stock day by day, deliveries, run-out date.', { name: 'material name, e.g. sugar' }],
+    ['get_pending_orders', 'Pending sales orders: confirmed orders (SO numbers) not fully delivered yet, from the Pending orders report: client, order date, each product with cartons ordered, delivered and still to deliver, and the value still to deliver. Only for people allowed to see sales.', { client: 'optional client name', question: 'the person\'s question' }],
     ['get_sales', 'Sales (invoices and sales support = credit notes, before VAT, by invoice date): totals, totals by client, and every document. Filter by client and type. Only for people allowed to see sales.', { client: 'optional: client name, e.g. Abudawood, Lebanese Fruits, Gulf Technical, Kuwait Proteins', type: 'optional: invoices, sales_support or all', from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }]
   ].map(function (t) { var props = {}, req = []; Object.keys(t[2]).forEach(function (k) { props[k] = { type: 'string', description: t[2][k] }; if (!/optional/.test(t[2][k])) req.push(k); }); return { type: 'function', function: { name: t[0], description: t[1], parameters: { type: 'object', properties: props, required: req } } }; });
   function inR(d, a) { d = String(d || '').slice(0, 10); return (!a.from || d >= a.from) && (!a.to || d <= a.to); }
@@ -821,6 +822,25 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var today = DATA.today, rows = (r.daily || []).filter(function (x) { return x.date >= addD(today, -14) && x.date <= addD(today, 45); });
       var U = /^kg$/i.test(r.unit) ? 'kg' : r.unit + 's'; return cut('UNIT: every number below is in ' + U.toUpperCase() + (U === 'kg' ? '' : ' (NOT kg; say ' + U + ')') + '. ' + r.name + ' · counted ' + r.stockCounted + ' ' + U + ' on the last physical count · estimated at the end of today ≈ ' + Math.round(r.stockNow) + ' ' + U + ' · uses ' + n(r.perDay) + ' ' + U + '/working day · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use (' + U + ') · received (' + U + ') · closing stock (' + U + '):\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
     },
+    get_pending_orders: async function (a) {
+      var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
+      var r = await A.sb.from('app_docs').select('data').eq('name', 'reports').single(), it = ((r.data && r.data.data && r.data.data.items) || []).filter(function (i) { return i.id === 'rpending'; })[0];
+      if (!it) return 'No Pending orders report saved yet.'; var h = it.html, i0 = h.indexOf('const D='), D = JSON.parse(h.slice(i0 + 8, h.indexOf('\n', i0)).replace(/;\s*$/, ''));
+      var low = function (x) { return String(x || '').toLowerCase(); }, cl = low(a.client), q = low(a.question);
+      var CLN = function (o) { return ((D.CL || [])[o.c] || [''])[0]; }, PN = function (i) { var x = (D.P || [])[i] || []; return (x[1] || '') + ' ' + (x[2] || '') + (x[0] && x[0] !== 'Yamama' ? ' (' + x[0] + ')' : ''); };
+      if (!cl && q) (D.CL || []).forEach(function (c) { var w = low(c[0]).split(/[^a-z0-9]+/).filter(function (x) { return x.length > 3 && ['company', 'trading', 'group', 'llc', 'technical', 'general', 'food'].indexOf(x) < 0; }); if (w.some(function (x) { return q.indexOf(x) >= 0; })) cl = cl ? cl + '|' + low(c[0]) : low(c[0]); });
+      var so = (q.match(/\bs0*(\d{2,5})\b/i) || [])[1];
+      var rows = (D.ORD || []).filter(function (o) { return (!cl || cl.split('|').some(function (c) { return low(CLN(o)).indexOf(c) >= 0; })) && (!so || +o.n.replace(/\D/g, '') === +so); });
+      var tq = 0, tl = 0, tv = 0, byC = {}, out = [];
+      rows.forEach(function (o) {
+        var q0 = 0, d0 = 0, v = 0; (o.L || []).forEach(function (l) { q0 += l[1]; d0 += l[2]; if (l[1] > 0) v += l[6] * Math.max(0, l[1] - l[2]) / l[1]; });
+        var left = q0 - d0; tq += q0; tl += left; tv += v; var c = CLN(o); byC[c] = byC[c] || [0, 0, 0]; byC[c][0]++; byC[c][1] += left; byC[c][2] += v;
+        out.push(o.n + ' · ' + o.d + ' · ' + c + (o.ref ? ' · ref ' + o.ref : '') + ' · ' + ({ partial: 'partly delivered', pending: 'not delivered yet' }[o.ds] || o.ds || 'open') + ' · ordered ' + Math.round(q0) + ' ctn, delivered ' + Math.round(d0) + ', STILL TO DELIVER ' + Math.round(left) + ' ctn, value still to deliver ' + Math.round(v).toLocaleString('en-US') + (o.cu === 1 ? ' USD' : ' OMR') + ' excl. VAT');
+        (o.L || []).forEach(function (l) { if (l[1] - l[2] > 0.5) out.push('   ' + PN(l[0]) + ': ordered ' + Math.round(l[1]) + ', delivered ' + Math.round(l[2]) + ', left ' + Math.round(l[1] - l[2]) + ' ctn'); });
+      });
+      if (!rows.length) return 'No pending orders' + (cl ? ' for ' + a.client : '') + ' in the report of ' + it.date + '.';
+      return cut('PENDING ORDERS (report of ' + it.date + ', from Odoo): ' + rows.length + ' SOs · ' + Math.round(tq) + ' ctn ordered · ' + Math.round(tl) + ' ctn STILL TO DELIVER · about ' + Math.round(tv).toLocaleString('en-US') + ' still to deliver (excl. VAT).\nBY CLIENT (SOs · cartons left · value left):\n' + Object.keys(byC).sort(function (x, y) { return byC[y][1] - byC[x][1]; }).map(function (c) { return c + ': ' + byC[c][0] + ' · ' + Math.round(byC[c][1]) + ' ctn · ' + Math.round(byC[c][2]).toLocaleString('en-US'); }).join('\n') + '\nEVERY ORDER:\n' + out.join('\n'), 9000);
+    },
     get_sales: async function (a) {
       var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
       var r = await A.sb.from('app_docs').select('data').eq('name', 'reports').single(), it = ((r.data && r.data.data && r.data.data.items) || []).filter(function (i) { return i.id === 'rsales'; })[0];
@@ -839,7 +859,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     }
   };
   /* her versions: every big change gets a number (shown on her pages) */
-  window.ATIC_AI = { version: '4.0', date: '2026-12-14', changelog: [
+  window.ATIC_AI = { version: '4.1', date: '2026-12-15', changelog: [
+    ['4.1', '2026-12-15', 'Pending orders: she reads the new Pending orders report (SO numbers, cartons still to deliver, by client). Sales users only.'],
     ['4.0', '2026-12-14', 'Fuller answers: complete tables (up to 40 rows), totals and comparisons instead of one line; she reads any raw material you name ("how many Iraqi"), packaging items by name, "food report" = full report; more data read before answering; asks the cloud brain for longer, more careful answers.'],
     ['3.9', '2026-12-14', 'Fewer mistakes: a 3-week calendar with day names ("last Thursday" is now the right date), Oman time for today, wrong years fixed before reading data, strict truth rules (no invented limits or targets), and lab inventory questions go to the lab stock.'],
     ['3.8', '2026-12-13', 'Smarter in the lab: a lab summary first (out-of-limit samples with their limits, samples waiting for results, min / average / max per test), lab limits and specifications, and lab stock (expired, expiring, finished, hazardous). The Lab account can use all three.'],
