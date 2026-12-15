@@ -316,7 +316,7 @@ function XCK(n){const t=String(n||'').trim();if(/freight|transport|shipping|deli
 /* 15 Dec 2026: Pending orders · trucks still to send, from the cartons NOT invoiced yet. Estimate: cartons per pallet as on the Finished goods page,
    a full truck = 24 pallets for lemon and vinegar, 22 for the others; each product fills its own trucks, the leftovers share mixed trucks. */
 const FCODE={'Grenadine Molasses':'GM','Lemon Substitute':'LS','White Vinegar':'WV','Orange Blossom Water':'BW','Rose Water':'RW','Cordial Syrup':'FC'};
-const TCPP={LS1L:84,WV1L:84,BW300:84,BW750:70,GM300:72,GM500:70,GM750:70,RW300:84,RW750:70,FC710:70,GM710:70};
+const TCPP={LS1L:84,WV1L:84,BW300:84,BW750:70,GM300:72,GM500:70,GM750:70,RW300:84,RW750:70,FC710:70,GM710:70,'WV3.785L':54};
 function tcpp(p){const f=FCODE[D.P[p][1]]||'',z=String(D.P[p][2]).replace(/ml$/i,'');return TCPP[f+z]||null}
 function tcap(p){return /Lemon|Vinegar/.test(D.P[p][1])?24:22}
 function pendTrucks(){const by={},unk={};curDocs().forEach(o=>{(o.L||[]).forEach(l=>{const left=(+l[1]||0)-(+l[3]||0);if(left<=0.5)return;const c=o.c,m=by[c]=by[c]||{};if(!tcpp(l[0])){unk[l[0]]=(unk[l[0]]||0)+left;return}m[l[0]]=(m[l[0]]||0)+left})});
