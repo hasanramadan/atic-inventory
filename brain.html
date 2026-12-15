@@ -97,6 +97,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 @media (max-width:1000px){main{height:auto;overflow:visible}.jv{grid-template-columns:1fr;height:auto}.core{max-width:200px}.trace{display:none}.hud{overflow:visible}.chat{height:75vh}}
 .m.a table{width:100%}.m.a .tw,.m.a .tbl{max-width:100%;overflow-x:auto}
 /* 15 Dec 2026: ATIC answers use the full width of the page */
+.jv.nohud{grid-template-columns:minmax(0,1fr)}.jv.nohud>.hud{display:none}
 </style></head>
 <body>
 <div class="app"><aside class="rail" id="rail"></aside>
@@ -116,7 +117,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       <div class="trace"><div class="lab">Live trace</div><ol id="trace"><li><i>›</i><span>standing by</span></li></ol></div>
     </section>
     <section class="panel2 chat">
-      <div class="ch2"><div class="t"><b>ATIC</b><span id="ver2">v3.1</span></div><div class="bt"><a class="sb" href="atic-brain.html" id="mapBtn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5 10 10.5M17.5 7.5 14 10.5M6.5 16.5 10 13.5M17.5 16.5 14 13.5"/></svg> Her brain</a><button class="sb" id="new"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> New chat</button><button class="sb" id="set" title="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>
+      <div class="ch2"><div class="t"><b>ATIC</b><span id="ver2">v3.1</span></div><div class="bt"><button type="button" class="sb" id="hudBtn" title="Show or hide the status panel">Status</button><a class="sb" href="atic-brain.html" id="mapBtn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5 10 10.5M17.5 7.5 14 10.5M6.5 16.5 10 13.5M17.5 16.5 14 13.5"/></svg> Her brain</a><button class="sb" id="new"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> New chat</button><button class="sb" id="set" title="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>
       <div class="scr" id="scr"><div class="log" id="log"></div></div>
       <div class="dock"><form id="f"><input id="q" placeholder="Ask ATIC anything about the factory…" autocomplete="off"><button class="send" title="Send"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div>
     </section>
@@ -636,5 +637,10 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     };
   };
 })();
+</script>
+<script>
+/* 15 Dec 2026: the status panel is hidden by default so ATIC's answers get the whole width; the Status button shows it */
+(function(){var j=document.querySelector('.jv'),b=document.getElementById('hudBtn');if(!j||!b)return;var k='aticHud';var on=false;try{on=localStorage.getItem(k)==='1'}catch(e){}
+function set(){j.classList.toggle('nohud',!on);b.setAttribute('aria-pressed',on)}set();b.onclick=function(){on=!on;try{localStorage.setItem(k,on?'1':'0')}catch(e){}set()};})();
 </script>
 </body></html>
