@@ -31,7 +31,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var y = r.stockNow; (r.daily || []).forEach(function (x) { if (x.date < today && r.weeks && x.date >= r.weeks[0].start) y = x.closing; });
       var mat = m.materials.filter(function (q) { return q.id === r.id; })[0] || {};
       if (r.replacedBy) { L.push('- ' + r.name + ': FINISHED and NOT USED any more: ' + (r.replacedByName || 'another material') + ' is used instead (nothing to order).'); return; }
-      L.push('- ' + r.name + ' [' + r.unit + (mat.recipeFactor > 1 ? ', 1 ' + r.unit + ' = ' + mat.recipeFactor + ' ' + mat.recipeUnit : '') + '] counted ' + n(r.stockCounted) + ' (' + (m.stock[r.id] || {}).asOf + ') · now ≈ ' + n(y) + ' · ' + n(r.perDay > 0 ? r.perDay : ((r.daily || []).filter(function (x) { return x.date >= today && x.use > 0; }).slice(0, 10).reduce(function (t, x, i, A2) { return t + x.use / A2.length; }, 0))) + '/day · runs out ' + (act || 'not in 26 wk') + ' / ' + (r.runOut || 'not in 26 wk') + ' · order by ' + (!r.orderBy ? '–' : r.orderBy < today ? 'LATE (should have been ordered by ' + r.orderBy + '), order now' : r.orderBy) + ' · ' + r.status +
+      L.push('- ' + r.name + ' [' + r.unit + (mat.recipeFactor > 1 ? ', 1 ' + r.unit + ' = ' + mat.recipeFactor + ' ' + mat.recipeUnit : '') + '] counted ' + n(r.stockCounted) + ' ' + UW(r.unit) + ' (' + (m.stock[r.id] || {}).asOf + ') · now ≈ ' + n(y) + ' ' + UW(r.unit) + ' · ' + n(r.perDay > 0 ? r.perDay : ((r.daily || []).filter(function (x) { return x.date >= today && x.use > 0; }).slice(0, 10).reduce(function (t, x, i, A2) { return t + x.use / A2.length; }, 0))) + ' ' + UW(r.unit) + '/day · runs out ' + (act || 'not in 26 wk') + ' / ' + (r.runOut || 'not in 26 wk') + ' · order by ' + (!r.orderBy ? '–' : r.orderBy < today ? 'LATE (should have been ordered by ' + r.orderBy + '), order now' : r.orderBy) + ' · ' + r.status +
         (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return '+' + n(o.qty) + ' on ' + o.eta; }).join(', ') : ''));
     });
     var pl = docs.plan || {};
@@ -651,6 +651,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   function inR(d, a) { d = String(d || '').slice(0, 10); return (!a.from || d >= a.from) && (!a.to || d <= a.to); }
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
   async function docsAll() { return (await A.docs.loadAll()).data; }
+  function UW(u) { return /^kg$/i.test(u) ? 'kg' : (u || 'unit') + 's (NOT kg)'; }
   function matNow(r, today, U) {
     var D = r.daily || [], y = D.filter(function (x) { return x.date < today; }).slice(-1)[0], t = D.filter(function (x) { return x.date === today; })[0];
     var nxt = D.filter(function (x) { return x.date >= today && x.use > 0; }).slice(0, 10), avg = nxt.length ? nxt.reduce(function (a, x) { return a + x.use; }, 0) / nxt.length : 0, per = r.perDay > 0 ? r.perDay : avg;
