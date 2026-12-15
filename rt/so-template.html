@@ -162,12 +162,15 @@ for(const d of DOCS){
  for(const l of d.L){
   let o;
   if(SALES){const [p,q,pu,dp,net]=l;const ex=d.de*net/tot;o={p,q,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex};if(d.cx){o.gross=o.net;o.disc=0}}
-  else{const [p,q,dq,iq,pu,dp,net,rdq]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit,rdq:rdq==null?null:rdq}}
+  else{const [p,q,dq,iq,pu,dp,net,rdq]=l;const ex=d.de*net/tot;const unit=q?(net-ex)/q:0;o={p,q,dq,iq,pu,dp,gross:q*pu,disc:q*pu-net+ex,net:net-ex,dv:dq*unit,oq:Math.max(q-dq,0),ov:Math.max(q-dq,0)*unit,rdq:rdq==null?null:rdq}
+   if(PEND){const f=q?Math.max(q-iq,0)/q:0;o.netFull=o.net;o.gross*=f;o.disc*=f;o.net*=f;o.dv=0;o.ov=o.net}}
   o.dc=o.pu>0?o.disc/o.pu:0;o.doc=d;o.y=d.d.slice(0,4);o.m=d.d.slice(0,7);o.mi=o.m;o.mo=d.od.slice(0,7);o.c=d.c;o.cu=d.cu;o.cost=q0(o.q)*(D.COST[o.p]||0);LN.push(o);
  }
 }
 function q0(v){return +v||0}
 // money on a document that is not on a product line (charges, credit notes): keeps net sales by month/client = Odoo
+/* Pending orders: every amount is only the part NOT invoiced yet (partly invoiced orders count only what is left) */
+if(PEND)DOCS.forEach(d=>{const nu=LN.filter(l=>l.doc===d).reduce((a,l)=>a+l.net,0),k=d.u?nu/d.u:0;d.uFull=d.u;d.TFull=d.T;d.u=nu;d.t=(d.t||0)*k;d.T=(d.T||0)*k;d.ch=[]});
 DOCS.forEach(d=>d.xtra=SALES?d.u:0);LN.forEach(l=>{l.doc.xtra-=l.net});
 function NX(o,x){return {...o,net:o.net+(x||0)}}
 const YEARS=[...new Set(DOCS.map(d=>d.di.slice(0,4)).concat(DOCS.map(d=>d.od.slice(0,4))))].sort().reverse();
@@ -593,10 +596,10 @@ function docHTML(d){
   if(d.dl.length)h+='<div class="note" style="margin-top:8px"><b>Deliveries on '+esc(d.o)+':</b> '+d.dl.map(esc).join(' · ')+'</div>';
  }else if(PEND){
   /* Pending orders (not invoiced): per product ordered / invoiced / not invoiced / delivered, then every invoice on this order */
-  const ti=ls.reduce((a,l)=>a+l.iq,0),tq=ls.reduce((a,l)=>a+l.q,0),tr=ls.reduce((a,l)=>a+(l.rdq||0),0),nv=ls.reduce((a,l)=>a+(l.q?l.net*Math.max(l.q-l.iq,0)/l.q:0),0);
-  h+='<div class="kv nopw"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Order date<b>'+d.d+'</b></div><div>Client PO<b>'+esc(d.ref||'–')+'</b></div><div>Cartons ordered<b>'+fq(tq)+'</b></div><div>Invoiced<b>'+fq(ti)+'</b></div><div>NOT invoiced yet<b style="color:#c2410c">'+fq(tq-ti)+'</b></div><div>Value not invoiced<b>'+f3(nv)+' '+c+'</b></div><div>Delivered<b>'+fq(tr)+'</b></div></div>';
+  const ti=ls.reduce((a,l)=>a+l.iq,0),tq=ls.reduce((a,l)=>a+l.q,0),tr=ls.reduce((a,l)=>a+(l.rdq||0),0),nv=ls.reduce((a,l)=>a+l.net,0);
+  h+='<div class="kv nopw"><div>Client<b>'+esc(D.CL[d.c][1])+'</b></div><div>Order date<b>'+d.d+'</b></div><div>Client PO<b>'+esc(d.ref||'–')+'</b></div><div>Cartons ordered<b>'+fq(tq)+'</b></div><div>Invoiced<b>'+fq(ti)+'</b></div><div>NOT invoiced yet<b style="color:#c2410c">'+fq(tq-ti)+'</b></div><div>Value not invoiced<b>'+f3(nv)+' '+c+'</b></div><div>Full order value<b>'+f3(d.uFull||0)+' '+c+'</b></div><div>Delivered<b>'+fq(tr)+'</b></div></div>';
   h+='<div class="tw nopw" style="max-height:none"><table><thead><tr><th>Product</th><th class="l">Size</th><th>Ordered</th><th>Invoiced</th><th>NOT invoiced</th><th>Delivered</th><th>Unit price</th><th>Net / ctn</th><th>Value not invoiced</th></tr></thead><tbody>';
-  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0);h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?l.net/l.q:0)+'</td><td>'+z(l.q?l.net*ni/l.q:0,f3)+'</td></tr>'});
+  ls.forEach(l=>{const ni=Math.max(l.q-l.iq,0);h+='<tr><td>'+esc(pn(l.p))+'</td><td class="l">'+psz(l.p)+'</td><td>'+fq(l.q)+'</td><td>'+z(l.iq,fq)+'</td><td>'+(ni>0.5?'<b style="color:#c2410c">'+fq(ni)+'</b>':'<span class="z">–</span>')+'</td><td>'+z(l.rdq||0,fq)+'</td><td>'+f3(l.pu)+'</td><td>'+f3(l.q?(l.netFull||0)/l.q:0)+'</td><td>'+z(l.net,f3)+'</td></tr>'});
   h+='<tr class="t"><td colspan="2">Total</td><td>'+fq(tq)+'</td><td>'+fq(ti)+'</td><td>'+fq(tq-ti)+'</td><td>'+fq(tr)+'</td><td colspan="2"></td><td>'+f3(nv)+'</td></tr></tbody></table></div>';
   const IV=(D.INV||[]).filter(v=>(d.inv||[]).includes(v.n));
   if(IV.length){h+='<h3 style="font-size:14px;color:var(--navy);margin:16px 0 6px">Invoices on this order</h3><div class="tw nopw" style="max-height:none"><table><thead><tr><th>Invoice</th><th class="l">Date</th><th class="l">Products (cartons invoiced)</th><th>Net</th></tr></thead><tbody>';
