@@ -31,7 +31,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var y = r.stockNow; (r.daily || []).forEach(function (x) { if (x.date < today && r.weeks && x.date >= r.weeks[0].start) y = x.closing; });
       var mat = m.materials.filter(function (q) { return q.id === r.id; })[0] || {};
       if (r.replacedBy) { L.push('- ' + r.name + ': FINISHED and NOT USED any more: ' + (r.replacedByName || 'another material') + ' is used instead (nothing to order).'); return; }
-      L.push('- ' + r.name + ' [' + r.unit + (mat.recipeFactor > 1 ? ', 1 ' + r.unit + ' = ' + mat.recipeFactor + ' ' + mat.recipeUnit : '') + '] counted ' + n(r.stockCounted) + ' (' + (m.stock[r.id] || {}).asOf + ') · now ≈ ' + n(y) + ' · ' + n(r.perDay) + '/day · runs out ' + (act || 'not in 26 wk') + ' / ' + (r.runOut || 'not in 26 wk') + ' · order by ' + (r.orderBy || '–') + ' · ' + r.status +
+      L.push('- ' + r.name + ' [' + r.unit + (mat.recipeFactor > 1 ? ', 1 ' + r.unit + ' = ' + mat.recipeFactor + ' ' + mat.recipeUnit : '') + '] counted ' + n(r.stockCounted) + ' (' + (m.stock[r.id] || {}).asOf + ') · now ≈ ' + n(y) + ' · ' + n(r.perDay > 0 ? r.perDay : ((r.daily || []).filter(function (x) { return x.date >= today && x.use > 0; }).slice(0, 10).reduce(function (t, x, i, A2) { return t + x.use / A2.length; }, 0))) + '/day · runs out ' + (act || 'not in 26 wk') + ' / ' + (r.runOut || 'not in 26 wk') + ' · order by ' + (!r.orderBy ? '–' : r.orderBy < today ? 'LATE (should have been ordered by ' + r.orderBy + '), order now' : r.orderBy) + ' · ' + r.status +
         (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return '+' + n(o.qty) + ' on ' + o.eta; }).join(', ') : ''));
     });
     var pl = docs.plan || {};
@@ -651,6 +651,12 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
   function inR(d, a) { d = String(d || '').slice(0, 10); return (!a.from || d >= a.from) && (!a.to || d <= a.to); }
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '\n…(cut: ask for a shorter period)' : s; }
   async function docsAll() { return (await A.docs.loadAll()).data; }
+  function matNow(r, today, U) {
+    var D = r.daily || [], y = D.filter(function (x) { return x.date < today; }).slice(-1)[0], t = D.filter(function (x) { return x.date === today; })[0];
+    var nxt = D.filter(function (x) { return x.date >= today && x.use > 0; }).slice(0, 10), avg = nxt.length ? nxt.reduce(function (a, x) { return a + x.use; }, 0) / nxt.length : 0, per = r.perDay > 0 ? r.perDay : avg;
+    var start = y ? y.closing : r.stockNow;
+    return 'stock NOW (start of today, after all use up to yesterday) ≈ ' + Math.round(start) + ' ' + U + (t ? ' · expected at the END of today ≈ ' + Math.round(t.closing) + ' ' + U + ' (today uses ≈ ' + n(t.use) + ')' : '') + ' · uses about ' + n(per) + ' ' + U + ' per working day';
+  }
   var TOOLS = {
     get_full_report: async function (a) {
       var d = await docsAll(), out = [], lot = String(a.lot || '').trim(), date = a.date || '';
@@ -820,7 +826,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       await context(); var q = String(a.name || '').toLowerCase(), r = (DATA.fc.results || []).filter(function (x) { return String(x.name).toLowerCase().indexOf(q) >= 0 || String(x.id).toLowerCase() === q; })[0];
       if (!r) return 'No material called "' + a.name + '". Materials: ' + DATA.fc.results.map(function (x) { return x.name; }).join(', ');
       var today = DATA.today, rows = (r.daily || []).filter(function (x) { return x.date >= addD(today, -14) && x.date <= addD(today, 45); });
-      var U = /^kg$/i.test(r.unit) ? 'kg' : r.unit + 's'; return cut('UNIT: every number below is in ' + U.toUpperCase() + (U === 'kg' ? '' : ' (NOT kg; say ' + U + ')') + '. ' + r.name + ' · counted ' + r.stockCounted + ' ' + U + ' on the last physical count · estimated at the end of today ≈ ' + Math.round(r.stockNow) + ' ' + U + ' · uses ' + n(r.perDay) + ' ' + U + '/working day · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use (' + U + ') · received (' + U + ') · closing stock (' + U + '):\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
+      var U = /^kg$/i.test(r.unit) ? 'kg' : r.unit + 's'; return cut('UNIT: every number below is in ' + U.toUpperCase() + (U === 'kg' ? '' : ' (NOT kg; say ' + U + ')') + '. ' + r.name + ' · counted ' + r.stockCounted + ' ' + U + ' on the last physical count · ' + matNow(r, today, U) + ' · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use (' + U + ') · received (' + U + ') · closing stock (' + U + '):\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
     },
     get_pending_orders: async function (a) {
       var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
