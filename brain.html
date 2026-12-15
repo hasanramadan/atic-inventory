@@ -556,6 +556,15 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
           }
           answer = String(j.answer || '').trim(); break;
         }
+    /* 15 Dec 2026: self-check. If the lab data says some results were OUT OF LIMIT and her answer says all passed, she answers again with the correction. */
+    try {
+      var ool = 0; msgs.concat([{ content: (msgs[1] || {}).content }]).forEach(function (m) { String(m.content || '').replace(/LAB SUMMARY[^\n]*?(\d+) OUT OF LIMIT/g, function (_, k) { ool = Math.max(ool, +k); }); });
+      if (ool > 0 && answer && /(no|none of the) (results?|samples?|tests?)[^.]{0,40}(exceed|out of|outside|fail)|all[^.]{0,40}(pass|within)|0 out[- ]of[- ]limit|within (the )?(specified )?(limits|ranges)|كل[^.]{0,30}(ضمن|نجح)/i.test(answer)) {
+        trace('self-check: answer said all passed, data has ' + ool + ' out of limit');
+        msgs.push({ role: 'assistant', content: answer }, { role: 'user', content: 'CHECK: the lab data says ' + ool + ' result(s) were OUT OF LIMIT, but your answer says everything passed. Answer again correctly: say how many were out of limit and list each one (product, lot, sample, test, result, limit).' });
+        var j2 = await cloud(msgs, [], fit(msgs, [])); if (j2 && j2.answer) { answer = String(j2.answer).trim(); model = j2.model || model; }
+      }
+    } catch (e) {}
     /* 15 Dec 2026: the site's data starts in 2026; a 2023-2025 date in her answer is a slip of the model */
     answer = String(answer || '').replace(/\b20(2[345])([\-\u2010-\u2015])(\d\d)\2(\d\d)\b/g, '2026$2$3$2$4');
     return { answer: answer, model: model };
