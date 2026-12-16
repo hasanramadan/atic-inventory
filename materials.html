@@ -636,7 +636,6 @@ function vForecast(fc) {
         }).join('') + '</div></td><td>' + (spl[c.key] ? '<button class="btn ghost" data-cox="' + c.key + '">Reset</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
-  h += whyPlan(runs, dv, fc);
   // calendar
   /* the calendar follows the factory plan: from this week to the plan's last day (at least two weeks) */
   var calEnd = (S.saved.plan && S.saved.plan.to && S.saved.plan.to > U.addDays(U.weekStart(TODAY), 13)) ? S.saved.plan.to : U.addDays(U.weekStart(TODAY), 13);
@@ -779,6 +778,17 @@ after.forecast = function (fc) {
     c.ondragstart = function (e) { pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs }; try { e.dataTransfer.setData('text/plain', 'run'); } catch (er) {} e.dataTransfer.effectAllowed = 'move'; c.classList.add('picked'); };
     c.ondragend = function () { c.classList.remove('picked'); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); };
     c.onclick = function (e) { e.stopPropagation(); document.querySelectorAll('.cal .picked').forEach(function (x) { x.classList.remove('picked'); }); if (pick && pick.tap && pick.r === +c.dataset.cr && pick.d === c.dataset.cd) { pick = null; return; } pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs, tap: true }; c.classList.add('picked'); toast('Now tap the day and line where ' + PN[runs[pick.r].product] + ' should go.'); };
+  });
+  /* the same moves in "How each line will run": drag a product card, or tap it then tap a day card */
+  document.querySelectorAll('.lanes .it.mv').forEach(function (c) {
+    c.ondragstart = function (e) { pick = { r: +c.dataset.lr, d: c.dataset.ld, s: c.dataset.ls }; try { e.dataTransfer.setData('text/plain', 'run'); } catch (er) {} e.dataTransfer.effectAllowed = 'move'; c.classList.add('picked'); };
+    c.ondragend = function () { c.classList.remove('picked'); document.querySelectorAll('.lanes .dropat').forEach(function (t) { t.classList.remove('dropat'); }); };
+    c.onclick = function (e) { e.stopPropagation(); document.querySelectorAll('.lanes .picked').forEach(function (x) { x.classList.remove('picked'); }); if (pick && pick.tap && pick.r === +c.dataset.lr && pick.d === c.dataset.ld) { pick = null; return; } pick = { r: +c.dataset.lr, d: c.dataset.ld, s: c.dataset.ls, tap: true }; c.classList.add('picked'); toast('Now tap the day card where ' + PN[runs[pick.r].product] + ' should go.'); };
+  });
+  document.querySelectorAll('.lanes .day[data-td]').forEach(function (td) {
+    td.ondragover = function (e) { if (!pick) return; e.preventDefault(); document.querySelectorAll('.lanes .dropat').forEach(function (t) { t.classList.remove('dropat'); }); td.classList.add('dropat'); };
+    td.ondrop = function (e) { e.preventDefault(); if (!pick) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.td, td.dataset.ts); };
+    td.onclick = function () { if (!pick || !pick.tap) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.td, td.dataset.ts); };
   });
   document.querySelectorAll('.cal td[data-dd]').forEach(function (td) {
     td.ondragover = function (e) { if (!pick) return; e.preventDefault(); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); td.classList.add('dropat'); };
@@ -1107,7 +1117,7 @@ function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, ''
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
 <script src="js/stock-visual.js?v=f2"></script>
-<script src="js/materials-page.js?v=ln12"></script>
+<script src="js/materials-page.js?v=ln13"></script>
 <script src="js/packaging.js?v=br3"></script>
 <script src="js/line-engine.js?v=rp1"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>

@@ -1796,6 +1796,7 @@ window.vRecHist = function (fc) {
     '.lanes .day.off{background:repeating-linear-gradient(135deg,#fafbfa,#fafbfa 6px,#f1f4f2 6px,#f1f4f2 12px);color:#9aa5a0;display:flex;flex-direction:column;justify-content:space-between}' +
     '.lanes .day.today{border-color:#2f9e6c;border-width:2px 2px 2px;border-top:5px solid var(--pc);box-shadow:0 0 0 3px rgba(47,158,108,.18)}' +
     '.lanes .day.past{opacity:.62}.lanes .day.made{opacity:1;background:#f3faf6;border-color:#cfe6d9}.lanes .day .co{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff3d6;color:#8a5a00;font-size:10.5px;font-weight:600}.lanes .day .act{margin-top:3px;color:#1f7a4d;font-size:11px;font-weight:600}.lanes .day .none{color:#9aa5a0;font-size:11.5px;margin-top:10px}' +
+    '.lanes .it.mv{cursor:grab;border-radius:8px}.lanes .it.mv:hover{background:#f3f6f9}.lanes .it.picked{outline:2px solid #18374B;outline-offset:2px}.lanes .day.dropat{background:#E6F1F8}' +
     '.lanes .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.lanes .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}</style>';
   function actualOn(d, s) {
     var sec = s === 'SEC-1' ? 'S1' : 'S2', a = (LP.list || []).filter(function (x) { return x.date === d && x.sec === sec; })[0]; if (!a) return null;
@@ -1851,7 +1852,7 @@ window.vRecHist = function (fc) {
         if (w === 5) { h += '<div class="' + cls + ' off">' + date + '<div class="none">Friday · day off</div></div>'; return; }
         var mk = d <= TODAY ? madeOn(d, s) : null, L = (dv.lineDays[d] || {})[s] || [], info = (pe[d] || {})[s] || [];
         var first = (mk || L)[0], col = first ? (COLS[first.product] || '#555') : '#d9dfdc';
-        h += '<div class="' + cls + (mk ? ' made' : '') + '" style="--pc:' + col + '">' + date + '<div class="lot">Lot ' + lotOf(d, s) + '</div>';
+        h += '<div class="' + cls + (mk ? ' made' : '') + '"' + (!mk && d >= TODAY ? ' data-td="' + d + '" data-ts="' + s + '"' : '') + ' style="--pc:' + col + '">' + date + '<div class="lot">Lot ' + lotOf(d, s) + '</div>';
         if (mk) {
           mk.forEach(function (x) {
             h += '<div class="it"><div class="nm"><span class="dot"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
@@ -1865,7 +1866,7 @@ window.vRecHist = function (fc) {
         if (d < TODAY) h += '<div class="warn">No actual entered · plan was:</div>';
         L.forEach(function (x) {
           var b = bpbOf(x.product, x.size), ctn = b && x.batches ? Math.round(x.batches * b) : 0, inf = info.filter(function (y) { return y.product === x.product; })[0];
-          h += '<div class="it"><div class="nm"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
+          h += '<div class="it' + (d >= TODAY && x.run != null ? ' mv' : '') + '"' + (d >= TODAY && x.run != null ? ' draggable="true" data-lr="' + x.run + '" data-ld="' + d + '" data-ls="' + s + '" title="Drag to another day or line to move this run (or tap it, then tap where it should go)"' : '') + '><div class="nm"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
             '<div class="big">' + (ctn ? '≈ ' + fmtN(ctn) : '–') + '<small> ctn</small></div>' +
             '<div class="sub">' + fmtN(x.batches || 0) + ' batches' + (x.est ? ' · estimate' : '') + '</div>' +
             (inf && inf.p ? '<div class="sub">P ' + U.nice(inf.p) + (inf.e ? ' · E ' + U.nice(inf.e) + ' ' + String(inf.e).slice(0, 4) : '') + '</div>' : '') +
@@ -1881,6 +1882,7 @@ window.vRecHist = function (fc) {
   var _vFL = vForecast;
   vForecast = function (fc) {
     var h = _vFL(fc), x; try { x = lanesHTML(); } catch (e) { x = ''; console.warn('lanes', e); }
+    if (x && typeof whyPlan === 'function') { try { x += whyPlan(planRuns(), deriveDays(planRuns()), fc); } catch (e) { console.warn('reco', e); } }
     var i = h.indexOf('<div class="addrun">'); return !x || i < 0 ? h : h.slice(0, i) + x + h.slice(i);
   };
 })();
