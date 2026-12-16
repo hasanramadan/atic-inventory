@@ -552,6 +552,14 @@ function whyPlan(runs, dv, fc) {
     var gaps = []; for (var d = TODAY; d <= U.addDays(TODAY, 6) && d <= (dv.to || TODAY); d = U.addDays(d, 1)) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w === 5 || w === 6) continue; if (!((LD[d] || {})[L] || []).length) gaps.push(U.nice(d)); }
     if (gaps.length) rec.push('<b>' + LINES[L] + '</b> has nothing planned on ' + gaps.join(', ') + '.');
   });
+  /* 4b. one line carries two products while the other line is empty: split them over the two lines */
+  ['SEC-1', 'SEC-2'].forEach(function (L) {
+    var O = L === 'SEC-1' ? 'SEC-2' : 'SEC-1', ds = [], pr = null;
+    Object.keys(LD).sort().forEach(function (d) { if (d < TODAY || d > end14) return; var e = (LD[d] || {})[L] || [], o = (LD[d] || {})[O] || [], w = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (e.length > 1 && !o.length && w !== 5) { ds.push(d); pr = e; } });
+    if (ds.length) { var mv = pr.slice().sort(function (a, b) { return (LIGHT[b.product] || 5) - (LIGHT[a.product] || 5); })[0];
+      rec.unshift('<b>' + LINES[L] + '</b> has two products on ' + ds.map(U.nice).join(', ') + ' while <b>' + LINES[O] + '</b> is empty: move <b>' + nm(mv) + '</b> to ' + LINES[O] + ' (drag it in the calendar). Each line then fills one product all day, with no changeovers.'); }
+  });
   /* 5. raw materials that run out before a run ends */
   var R = (fc && fc.results) || [], mseen = {};
   runs.forEach(function (r) {
