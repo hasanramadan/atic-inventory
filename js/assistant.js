@@ -693,6 +693,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       });
       if (!rows.length) out.push('No production saved in the Line Planner for this day.');
       out.push('\n== RAW MATERIALS USED (batches made × recipe) · LEFT NOW ==');
+      if (rawTot.citric) { rawTot.citricmono = (rawTot.citricmono || 0) + rawTot.citric * ((munit('citric') === 'kg') ? 1 / 25 : 1); delete rawTot.citric; } /* citric is always monohydrate (CTA002) */
       try { await context(); } catch (e) {}
       var FR = (DATA && DATA.fc && DATA.fc.results) || [], tdy = (DATA && DATA.today) || '';
       Object.keys(rawTot).forEach(function (k) { var v = rawTot[k], u = munit(k), kg = KG[k] ? v * KG[k] : (u === 'kg' ? v : null);
@@ -768,7 +769,10 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
         v.sort(function (x, y) { return x.d < y.d ? -1 : 1; }); v = v.slice(-15); return v.length ? Math.round(v.reduce(function (t, x) { return t + x.c; }, 0) / v.length) : null; };
       var items = String(a.items || '').split(/[;\n,]+/).map(function (t) { var m = t.trim().match(/^([A-Za-z]{2})\s*([\d.]+\s*(?:ml|l|kg|g))?\s*(\d[\d,]*)?/i); if (!m) return null; var p = m[1].toUpperCase(), z = (m[2] || '').replace(/\s/g, '').replace(/^1l$/i, '1L').replace(/L$/, 'L'); return NM[p] ? { p: p, z: z || (p === 'LS' || p === 'WV' ? '1L' : '750ml'), c: m[3] ? +m[3].replace(/,/g, '') : null } : null; }).filter(Boolean);
       if (!items.length) return 'Give the products like: BW 750ml 3000; BW 300ml 2000; RW 750ml; GM 750ml 6000';
-      var assumed = false; items.forEach(function (it) { it.r1 = rate(it.p, it.z, 'S1'); it.r2 = rate(it.p, it.z, 'S2'); if (!it.c) { it.c = /300/.test(it.z) ? 1729 : /1L/i.test(it.z) ? 2016 : 1540; assumed = true; } });
+      var rateAny = function (z, sec) { var v = []; act.forEach(function (o) { if (!o || o.sec !== sec || o.partial || o.excludeFromLearning) return; var rs = (o.runs && o.runs.length) ? o.runs : [o]; if (rs.length !== 1) return; var r = rs[0]; if (String(r.size || '').toLowerCase() === z.toLowerCase() && +r.boxes > 0) v.push(+r.boxes); }); v = v.slice(-15); return v.length ? Math.round(v.reduce(function (t, x) { return t + x; }, 0) / v.length) : null; };
+      var est = [];
+      var assumed = false; items.forEach(function (it) { it.r1 = rate(it.p, it.z, 'S1'); it.r2 = rate(it.p, it.z, 'S2');
+        if (!it.r1 && !it.r2) { it.r1 = rateAny(it.z, 'S1'); it.r2 = rateAny(it.z, 'S2'); if (it.r1 || it.r2) est.push(it.p + ' ' + it.z + ' never ran: speed taken from other ' + it.z + ' products (L1 ' + (it.r1 || '–') + ', L2 ' + (it.r2 || '–') + ')'); } if (!it.c) { it.c = /300/.test(it.z) ? 1729 : /1L/i.test(it.z) ? 2016 : 1540; assumed = true; } });
       var n = items.length, best = null;
       for (var m = 0; m < (1 << n); m++) { var t = [0, 0], ok = true; for (var i = 0; i < n; i++) { var L = (m >> i) & 1, r = L ? items[i].r2 : items[i].r1; if (!r) { ok = false; break; } t[L] += items[i].c / r; }
         if (!ok) continue; var span = Math.max(t[0], t[1]), sum = t[0] + t[1]; if (!best || span < best.span - 0.01 || (Math.abs(span - best.span) < 0.01 && sum < best.sum)) best = { m: m, span: span, sum: sum, t: t }; }
@@ -787,6 +791,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
           if (rem < 0.95) { /* the next run starts the same day */ } else d = addD(d, 1); });
       });
       var oneLine = items.reduce(function (t, x) { var r = Math.max(x.r1 || 0, x.r2 || 0); return t + x.c / (r || 1); }, 0);
+      if (est.length) out.push('\nESTIMATED SPEEDS: ' + est.join('; ') + '.');
       out.push('\nBOTH LINES FINISH in about ' + (Math.round(best.span * 10) / 10) + ' working days (one line alone would need about ' + (Math.round(oneLine * 10) / 10) + '). Changeovers kept to the minimum: each product runs in one block.');
       return out.join('\n');
     },
