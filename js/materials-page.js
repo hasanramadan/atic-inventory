@@ -1866,7 +1866,7 @@ window.vRecHist = function (fc) {
         if (d < TODAY) h += '<div class="warn">No actual entered · plan was:</div>';
         L.forEach(function (x) {
           var b = bpbOf(x.product, x.size), ctn = b && x.batches ? Math.round(x.batches * b) : 0, inf = info.filter(function (y) { return y.product === x.product; })[0];
-          h += '<div class="it' + (d >= TODAY && x.run != null ? ' mv' : '') + '"' + (d >= TODAY && x.run != null ? ' draggable="true" data-lr="' + x.run + '" data-ld="' + d + '" data-ls="' + s + '" title="Drag to another day or line to move this run (or tap it, then tap where it should go)"' : '') + '><div class="nm"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
+          h += '<div class="it' + '"><div class="nm"><span class="dot" style="background:' + (COLS[x.product] || '#555') + '"></span>' + esc(PN[x.product] || x.product) + ' <span class="sz">' + esc(x.size || '') + '</span></div>' +
             '<div class="big">' + (ctn ? '≈ ' + fmtN(ctn) : '–') + '<small> ctn</small></div>' +
             '<div class="sub">' + fmtN(x.batches || 0) + ' batches' + (x.est ? ' · estimate' : '') + '</div>' +
             (inf && inf.p ? '<div class="sub">P ' + U.nice(inf.p) + (inf.e ? ' · E ' + U.nice(inf.e) + ' ' + String(inf.e).slice(0, 4) : '') + '</div>' : '') +
@@ -1882,7 +1882,7 @@ window.vRecHist = function (fc) {
   var _vFL = vForecast;
   vForecast = function (fc) {
     var h = _vFL(fc), x; try { x = lanesHTML(); } catch (e) { x = ''; console.warn('lanes', e); }
-    if (x && typeof whyPlan === 'function') { try { x += whyPlan(planRuns(), deriveDays(planRuns()), fc); } catch (e) { console.warn('reco', e); } }
+    /* 16 Dec 2026: plan recommendations moved to the Production calculator */
     var i = h.indexOf('<div class="addrun">'); return !x || i < 0 ? h : h.slice(0, i) + x + h.slice(i);
   };
 })();

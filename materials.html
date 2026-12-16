@@ -657,8 +657,8 @@ function vForecast(fc) {
   var calEnd = (S.saved.plan && S.saved.plan.to && S.saved.plan.to > U.addDays(U.weekStart(TODAY), 13)) ? S.saved.plan.to : U.addDays(U.weekStart(TODAY), 13);
   var days = []; for (var d = U.weekStart(TODAY); d <= calEnd; d = U.addDays(d, 1)) days.push(d);
   h += '<div class="tablewrap"><table class="cal"><thead><tr><th>Line</th>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<th class="' + (w === 5 ? 'off' : w === 6 ? 'ot' : '') + (d === TODAY ? ' today' : '') + '">' + DAYS[w].charAt(0) + '<br>' + d.slice(8) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td data-dd="' + d + '" data-ds="' + s + '" class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + (y.run != null ? ' mv' : '') + '"' + (y.run != null ? ' draggable="true" data-cr="' + y.run + '" data-cd="' + d + '" data-cs="' + s + '"' : '') + ' title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '') + (y.run != null ? ' · drag to another day or line to move the run' : '')) + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + (p && w !== 5 && typeof lotOf === 'function' ? '<div style="font:600 9.5px var(--f-mono);color:var(--muted);margin-top:2px;white-space:nowrap" title="Lot">' + lotOf(d, s) + '</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '</tbody></table></div><div class="legend">' + BASE.products.map(function (p) { return '<span><span class="pc pc-' + p.id + '">' + p.id + '</span> ' + PN[p.id] + '</span>'; }).join('') + '<span>Days after the last run use the recent average pace.</span><span><b>Move a run:</b> drag it to another day or line (or tap it, then tap where it should go). Press Save plan to keep it.</span></div>';
+    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td data-dd="' + d + '" data-ds="' + s + '" class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + '"' + ' title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '') + '') + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + (p && w !== 5 && typeof lotOf === 'function' ? '<div style="font:600 9.5px var(--f-mono);color:var(--muted);margin-top:2px;white-space:nowrap" title="Lot">' + lotOf(d, s) + '</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table></div><div class="legend">' + BASE.products.map(function (p) { return '<span><span class="pc pc-' + p.id + '">' + p.id + '</span> ' + PN[p.id] + '</span>'; }).join('') + '<span>Days after the last run use the recent average pace.</span></div>';
   // 2. horizon
   var rows = fc.results.filter(function (r) { return r.active; }).map(function (r) {
     var upto = r.daily.filter(function (x) { return x.date >= TODAY && x.date <= until; });
@@ -789,28 +789,7 @@ after.forecast = function (fc) {
     if (r.dayBatches) { var db = {}; Object.keys(r.dayBatches).forEach(function (k) { var q = k.split('|'); db[U.addDays(q[0], delta) + '|' + (r.lines === 'both' ? q[1] : r.lines)] = r.dayBatches[k]; }); r.dayBatches = db; }
     stage(runs, src0()); toast(PN[r.product] + ' ' + (r.size || '') + ' moved to ' + (r.lines === 'both' ? 'both lines' : LINES[r.lines]) + ', ' + U.nice(r.from) + ' – ' + U.nice(r.to) + lineMsg + '. Press Save plan to keep it.');
   };
-  var pick = null;
-  document.querySelectorAll('.cal .pc.mv').forEach(function (c) {
-    c.ondragstart = function (e) { pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs }; try { e.dataTransfer.setData('text/plain', 'run'); } catch (er) {} e.dataTransfer.effectAllowed = 'move'; c.classList.add('picked'); };
-    c.ondragend = function () { c.classList.remove('picked'); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); };
-    c.onclick = function (e) { e.stopPropagation(); document.querySelectorAll('.cal .picked').forEach(function (x) { x.classList.remove('picked'); }); if (pick && pick.tap && pick.r === +c.dataset.cr && pick.d === c.dataset.cd) { pick = null; return; } pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs, tap: true }; c.classList.add('picked'); toast('Now tap the day and line where ' + PN[runs[pick.r].product] + ' should go.'); };
-  });
-  /* the same moves in "How each line will run": drag a product card, or tap it then tap a day card */
-  document.querySelectorAll('.lanes .it.mv').forEach(function (c) {
-    c.ondragstart = function (e) { pick = { r: +c.dataset.lr, d: c.dataset.ld, s: c.dataset.ls }; try { e.dataTransfer.setData('text/plain', 'run'); } catch (er) {} e.dataTransfer.effectAllowed = 'move'; c.classList.add('picked'); };
-    c.ondragend = function () { c.classList.remove('picked'); document.querySelectorAll('.lanes .dropat').forEach(function (t) { t.classList.remove('dropat'); }); };
-    c.onclick = function (e) { e.stopPropagation(); document.querySelectorAll('.lanes .picked').forEach(function (x) { x.classList.remove('picked'); }); if (pick && pick.tap && pick.r === +c.dataset.lr && pick.d === c.dataset.ld) { pick = null; return; } pick = { r: +c.dataset.lr, d: c.dataset.ld, s: c.dataset.ls, tap: true }; c.classList.add('picked'); toast('Now tap the day card where ' + PN[runs[pick.r].product] + ' should go.'); };
-  });
-  document.querySelectorAll('.lanes .day[data-td]').forEach(function (td) {
-    td.ondragover = function (e) { if (!pick) return; e.preventDefault(); document.querySelectorAll('.lanes .dropat').forEach(function (t) { t.classList.remove('dropat'); }); td.classList.add('dropat'); };
-    td.ondrop = function (e) { e.preventDefault(); if (!pick) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.td, td.dataset.ts); };
-    td.onclick = function () { if (!pick || !pick.tap) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.td, td.dataset.ts); };
-  });
-  document.querySelectorAll('.cal td[data-dd]').forEach(function (td) {
-    td.ondragover = function (e) { if (!pick) return; e.preventDefault(); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); td.classList.add('dropat'); };
-    td.ondrop = function (e) { e.preventDefault(); if (!pick) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.dd, td.dataset.ds); };
-    td.onclick = function () { if (!pick || !pick.tap) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.dd, td.dataset.ds); };
-  });
+  /* 16 Dec 2026: moving runs in the calendar and lanes moved to the Production calculator */
   /* reorder runs: drag the ≡ handle, or the ▲ ▼ buttons on a phone */
   var moveRun = function (a, b) { if (a === b || a < 0 || b < 0 || a >= runs.length || b >= runs.length) return; var x = runs.splice(a, 1)[0]; runs.splice(b, 0, x); stage(runs, src0()); toast('Order changed: ' + PN[x.product] + ' ' + (x.size || '') + ' is now number ' + (b + 1) + '. Press Save plan to keep it.'); };
   document.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.up; moveRun(i, i - 1); }; });
@@ -1133,10 +1112,10 @@ function go(v) { if (v !== 'material' && window.ATIC_MAT_MODE && matModeOf(v, ''
 window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h && h !== S.view) { S.view = h; render(); } });
 </script>
 <script src="js/stock-visual.js?v=f2"></script>
-<script src="js/materials-page.js?v=ln13"></script>
+<script src="js/materials-page.js?v=ln14"></script>
 <script src="js/packaging.js?v=br3"></script>
 <script src="js/line-engine.js?v=rp1"></script>
 <script src="js/supply-engine.js?v=202611291100"></script>
-<script src="js/prod-calc.js?v=202611291100"></script>
+<script src="js/prod-calc.js?v=pc2"></script>
 <script src="js/recipe-variants.js?v=iu3"></script>
 </body></html>
