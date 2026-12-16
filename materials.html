@@ -34,9 +34,11 @@
 .advi.ok{border-left-color:#067647}.advi.sw{border-left-color:#2B79A8}
 .advi ul{margin:2px 0 2px 18px;padding:0}.advi .btn{align-self:flex-start;margin-top:4px}
 .okw{color:#067647;font-weight:600}
-.whyp ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.cal .pc.mv{cursor:grab}.cal .pc.mv:active{cursor:grabbing}
+.cal .pc.picked{outline:2px solid #18374B;outline-offset:1px}
+.cal td.dropat{background:#E6F1F8 !important}
+.whyp ol,.whyp ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .whyp li{font-size:14px;line-height:1.5;color:var(--ink,#122436)}
-.runtab td.dcell input[type=date]{width:150px;padding:6px 8px;font-size:13px}
 .runtab .shift{display:flex;gap:4px;margin-top:4px}
 .runtab .shift button{border:1px solid var(--line,#E0E6EC);background:var(--surface,#fff);border-radius:7px;font-size:11.5px;padding:3px 7px;cursor:pointer;color:var(--muted,#5A6B7C);white-space:nowrap}
 .runtab .shift button:hover{border-color:var(--accent,#2B79A8);color:var(--accent,#2B79A8)}
@@ -506,35 +508,57 @@ function lineRate(p, size, sec) {
     if (rs.length !== 1) return; var r = rs[0]; if (r.product !== p || (size && r.size !== size) || !(+r.boxes > 0)) return; v.push(+r.boxes); });
   v = v.slice(-15); return v.length ? { ctn: Math.round(v.reduce(function (x, y) { return x + y; }, 0) / v.length), n: v.length } : null;
 }
-function whyPlan(runs, dv) {
+function whyPlan(runs, dv, fc) {
   if (!runs.length) return '';
-  var LD = dv.lineDays || {}, nm = function (x) { return PN[x.product] + (x.size ? ' ' + x.size : ''); }, li = [], seen = {};
+  var LD = dv.lineDays || {}, nm = function (x) { return PN[x.product] + (x.size ? ' ' + x.size : ''); }, rec = [], speeds = [], seen = {}, end14 = U.addDays(TODAY, 13);
+  var dn = function (d) { return DAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(d); };
+  /* 1. the faster line for each product */
   runs.forEach(function (r) {
     if (r.to < TODAY) return;
     (r.lines === 'both' ? ['SEC-1', 'SEC-2'] : [r.lines]).forEach(function (L) {
       var k = r.product + '|' + r.size + '|' + L; if (seen[k]) return; seen[k] = 1;
-      var O = L === 'SEC-1' ? 'SEC-2' : 'SEC-1', a = lineRate(r.product, r.size, L), b = lineRate(r.product, r.size, O), t = '<b>' + nm(r) + ' on ' + LINES[L] + '</b>: ';
-      if (a && b) { var diff = Math.round((a.ctn - b.ctn) / b.ctn * 100);
-        t += 'about ' + fmtN(a.ctn) + ' cartons a day here, ' + fmtN(b.ctn) + ' on ' + LINES[O] + '. ' + (r.lines === 'both' ? 'It runs on both lines.' : Math.abs(diff) < 5 ? 'Both lines are about the same speed for it.' : diff > 0 ? LINES[L] + ' is faster for it by ' + diff + '%.' : '<b>' + LINES[O] + ' is faster for it by ' + (-diff) + '%</b>, worth moving if that line is free.'); }
-      else if (a) t += 'about ' + fmtN(a.ctn) + ' cartons a day here (' + a.n + ' recent day' + (a.n === 1 ? '' : 's') + '). ' + LINES[O] + ' has not run it, so there is nothing to compare.';
-      else if (b) t += '<b>' + LINES[L] + ' has not run it yet</b>; ' + LINES[O] + ' makes about ' + fmtN(b.ctn) + ' cartons a day of it.';
-      else t += 'no full days of it in the Line Planner yet, so no speed to compare.';
-      li.push(t);
+      var O = L === 'SEC-1' ? 'SEC-2' : 'SEC-1', a = lineRate(r.product, r.size, L), o = lineRate(r.product, r.size, O);
+      if (a) speeds.push(nm(r) + ' ' + fmtN(a.ctn) + '/day on ' + LINES[L]);
+      if (r.lines !== 'both' && a && o && o.ctn > a.ctn * 1.05) rec.push('Move <b>' + nm(r) + '</b> to <b>' + LINES[O] + '</b>: it makes about ' + fmtN(o.ctn) + ' cartons a day there against ' + fmtN(a.ctn) + ' on ' + LINES[L] + ' (+' + fmtN(o.ctn - a.ctn) + ' a day), if ' + LINES[O] + ' is free.');
+      else if (r.lines !== 'both' && !a && o) rec.push('<b>' + nm(r) + '</b> is planned on <b>' + LINES[L] + '</b>, which has not run it yet. ' + LINES[O] + ' makes about ' + fmtN(o.ctn) + ' cartons a day of it: expect a slower first day, or move it.');
     });
   });
-  /* order on days with two products on one line */
-  ['SEC-1', 'SEC-2'].forEach(function (L) { var prev = null; Object.keys(LD).sort().forEach(function (d) {
-    var e = (LD[d] || {})[L] || []; if (!e.length) return;
-    if (d >= TODAY && d <= U.addDays(TODAY, 13) && e.length > 1) {
-      var key = function (x) { return [prev && x.product === prev.product && x.size === prev.size ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
-      var rec = e.slice().sort(function (x, y) { var a = key(x), b = key(y); return a < b ? -1 : a > b ? 1 : 0; }), a = rec[0], b = rec[1];
-      var why = prev && a.product === prev.product && a.size === prev.size ? 'the line ran it the day before, so no changeover at 07:00' : a.product === b.product ? 'same product, only a size change between them' : 'lighter product first, so the big clean is done once, at the end';
-      var ok = rec.every(function (x, j) { return x.run === e[j].run; });
-      li.push('<b>' + DAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(d) + ', ' + LINES[L] + '</b>: ' + nm(a) + ' before ' + nm(b) + ', because ' + why + '.' + (ok ? '' : ' <span class="muted">(the plan has it the other way: drag the rows to swap.)</span>'));
-    }
-    prev = e[e.length - 1]; }); });
-  if (!li.length) return '';
-  return '<div class="panel whyp"><h3 style="font-size:17px;margin-bottom:8px">Why this plan</h3><ul>' + li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+  /* 2. order on days with two products on one line, 3. the same product split into two blocks, 4. empty working days */
+  ['SEC-1', 'SEC-2'].forEach(function (L) {
+    var prev = null, seq = [];
+    Object.keys(LD).sort().forEach(function (d) {
+      var e = (LD[d] || {})[L] || []; if (!e.length) return;
+      if (d >= TODAY && d <= end14) {
+        e.forEach(function (x) { var t = x.product + '|' + x.size; if (!seq.length || seq[seq.length - 1].t !== t) seq.push({ t: t, x: x, d: d }); });
+        if (e.length > 1) {
+          var key = function (x) { return [prev && x.product === prev.product && x.size === prev.size ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
+          var r2 = e.slice().sort(function (x, y) { var p1 = key(x), p2 = key(y); return p1 < p2 ? -1 : p1 > p2 ? 1 : 0; });
+          if (!r2.every(function (x, j) { return x.run === e[j].run; })) {
+            var why = prev && r2[0].product === prev.product && r2[0].size === prev.size ? 'the line ran it the day before, so there is no changeover at 07:00' : r2[0].product === r2[1].product ? 'it is the same product, only a size change' : 'the lighter product goes first, so the big clean is done once, at the end of the day';
+            rec.push('<b>' + dn(d) + ', ' + LINES[L] + '</b>: start with <b>' + nm(r2[0]) + '</b>, then ' + nm(r2[1]) + ', because ' + why + '. Drag the rows to swap.');
+          }
+        }
+      }
+      prev = e[e.length - 1];
+    });
+    var cnt = {}; seq.forEach(function (q) { cnt[q.t] = (cnt[q.t] || 0) + 1; });
+    Object.keys(cnt).forEach(function (t) { if (cnt[t] > 1) { var q = seq.filter(function (z) { return z.t === t; }); rec.push('<b>' + nm(q[0].x) + '</b> runs twice on <b>' + LINES[L] + '</b> (' + q.map(function (z) { return 'from ' + U.nice(z.d); }).join(' and ') + ') with something else between: run it in one block to save ' + (cnt[t] - 1) * 2 + ' changeovers.'); } });
+    var gaps = []; for (var d = TODAY; d <= U.addDays(TODAY, 6) && d <= (dv.to || TODAY); d = U.addDays(d, 1)) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w === 5 || w === 6) continue; if (!((LD[d] || {})[L] || []).length) gaps.push(U.nice(d)); }
+    if (gaps.length) rec.push('<b>' + LINES[L] + '</b> has nothing planned on ' + gaps.join(', ') + '.');
+  });
+  /* 5. raw materials that run out before a run ends */
+  var R = (fc && fc.results) || [], mseen = {};
+  runs.forEach(function (r) {
+    if (r.to < TODAY) return;
+    R.forEach(function (m) { if (!m.runOut || m.runOut > r.to || m.runOut < TODAY) return; var bp = m.byProduct || {}, uses = Array.isArray(bp) ? bp.indexOf(r.product) >= 0 : !!bp[r.product]; if (!uses) return;
+      var k = m.id + '|' + r.product; if (mseen[k]) return; mseen[k] = 1;
+      rec.push('<b>' + esc(m.name) + '</b> runs out on <b>' + U.nice(m.runOut) + '</b>, before the ' + nm(r) + ' run ends on ' + U.nice(r.to) + (m.openOrders && m.openOrders.length ? ': check that the open order arrives in time.' : ': order it now, or end the run earlier.')); });
+  });
+  var h = '<div class="panel whyp"><h3 style="font-size:17px;margin-bottom:8px">Recommendations for this plan</h3>';
+  if (rec.length) h += '<ol>' + rec.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>';
+  else h += '<p class="small" style="margin:0">This plan looks good: each product is on its faster line (or the only line that runs it), no day needs a different order, no product is split, and no raw material runs out before its run ends.</p>';
+  if (speeds.length) h += '<p class="small muted" style="margin:8px 0 0">Speeds used (average of recent full days in the Line Planner): ' + speeds.join(' · ') + '.</p>';
+  return h + '</div>';
 }
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
@@ -549,7 +573,7 @@ function vForecast(fc) {
     var ln = r.lines === 'both' ? 'SEC-1' : r.lines, e = estBatches(r.product, r.size, ln), e2 = r.lines === 'both' ? estBatches(r.product, r.size, 'SEC-2') : null;
     var estTxt = '≈ ' + e.b + (e2 && e2.b !== e.b ? ' / ' + e2.b : '') + (e.src === 'Line Planner' ? ' from ' + e.n + ' Line Planner day' + (e.n === 1 ? '' : 's') : ' from history');
     var rl = recipeList(r.product);
-    return '<tr data-row="' + i + '"><td class="drag"><span class="dh" draggable="true" data-dh="' + i + '" title="Drag up or down to change the order" aria-label="Drag to reorder">≡</span><span class="ud"><button type="button" data-up="' + i + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>▲</button><button type="button" data-dn="' + i + '" aria-label="Move down"' + (i < runs.length - 1 ? '' : ' disabled') + '>▼</button></span><span class="small muted">' + (i + 1) + '</span></td><td><b>' + PN[r.product] + '</b>' + runPE(r) + (rl.length > 1 ? '<br><span class="iuchip" title="Set in Settings → Recipes → Recipes in use">Recipe: ' + esc(window.recInUseName ? recInUseName(r.product) : '') + '</span>' : '') + '</td><td>' + (r.size ? esc(r.size) : '<span class="muted">–</span>') + '</td><td class="dcell"><input type="date" class="rdf" data-ri="' + i + '" value="' + r.from + '" title="Change the start day"><div class="shift"><button type="button" data-sh="' + i + '|-1" title="Move the whole run one day earlier">◀ 1 day</button><button type="button" data-sh="' + i + '|1" title="Move the whole run one day later">1 day ▶</button></div></td><td class="dcell"><input type="date" class="rdt" data-ri="' + i + '" value="' + r.to + '" title="Change the end day">' + (function () { var b = 0; Object.keys(dv.lineDays).forEach(function (d) { ['SEC-1', 'SEC-2'].forEach(function (s2) { ((dv.lineDays[d] || {})[s2] || []).forEach(function (x) { if (x.run === i) b += x.batches; }); }); }); var c = bpbOf(r.product, r.size); return b ? '<div class="small muted" style="white-space:nowrap">≈ ' + b + ' batches' + (c ? ' ≈ ' + fmtN(b * c) + ' ctn' : '') + '</div>' : ''; })() + '</td><td>' + (r.lines === 'both' ? 'Both lines' : LINES[r.lines]) + '</td><td>' + (function () { var hasSat = false; for (var d = r.from; d <= r.to; d = U.addDays(d, 1)) if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) { hasSat = true; break; } if (!hasSat) return '<span class="muted">– (ends before Saturday)</span>';
+    return '<tr data-row="' + i + '"><td class="drag"><span class="dh" draggable="true" data-dh="' + i + '" title="Drag up or down to change the order" aria-label="Drag to reorder">≡</span><span class="ud"><button type="button" data-up="' + i + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>▲</button><button type="button" data-dn="' + i + '" aria-label="Move down"' + (i < runs.length - 1 ? '' : ' disabled') + '>▼</button></span><span class="small muted">' + (i + 1) + '</span></td><td><b>' + PN[r.product] + '</b>' + runPE(r) + (rl.length > 1 ? '<br><span class="iuchip" title="Set in Settings → Recipes → Recipes in use">Recipe: ' + esc(window.recInUseName ? recInUseName(r.product) : '') + '</span>' : '') + '</td><td>' + (r.size ? esc(r.size) : '<span class="muted">–</span>') + '</td><td>' + U.nice(r.from) + '</td><td>' + U.nice(r.to) + (function () { var b = 0; Object.keys(dv.lineDays).forEach(function (d) { ['SEC-1', 'SEC-2'].forEach(function (s2) { ((dv.lineDays[d] || {})[s2] || []).forEach(function (x) { if (x.run === i) b += x.batches; }); }); }); var c = bpbOf(r.product, r.size); return b ? '<div class="small muted" style="white-space:nowrap">≈ ' + b + ' batches' + (c ? ' ≈ ' + fmtN(b * c) + ' ctn' : '') + '</div>' : ''; })() + '</td><td>' + (r.lines === 'both' ? 'Both lines' : LINES[r.lines]) + '</td><td>' + (function () { var hasSat = false; for (var d = r.from; d <= r.to; d = U.addDays(d, 1)) if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) { hasSat = true; break; } if (!hasSat) return '<span class="muted">– (ends before Saturday)</span>';
       /* the Saturdays this run really works, and on which line(s) */
       var sats = []; Object.keys(dv.lineDays).sort().forEach(function (d) { if (new Date(d + 'T00:00:00Z').getUTCDay() !== 6) return; var ls = ['SEC-1', 'SEC-2'].filter(function (s2) { return ((dv.lineDays[d] || {})[s2] || []).some(function (x) { return x.run === i; }); }); if (ls.length) sats.push(U.nice(d) + (ls.length > 1 ? ' (both lines)' : ' (' + LINES[ls[0]] + ')')); });
       return sats.length ? '<span style="white-space:nowrap">Works ' + sats.join('<br>') + '</span>' : 'No work on Saturday'; })() + '</td>' +
@@ -598,14 +622,14 @@ function vForecast(fc) {
         }).join('') + '</div></td><td>' + (spl[c.key] ? '<button class="btn ghost" data-cox="' + c.key + '">Reset</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
-  h += whyPlan(runs, dv);
+  h += whyPlan(runs, dv, fc);
   // calendar
   /* the calendar follows the factory plan: from this week to the plan's last day (at least two weeks) */
   var calEnd = (S.saved.plan && S.saved.plan.to && S.saved.plan.to > U.addDays(U.weekStart(TODAY), 13)) ? S.saved.plan.to : U.addDays(U.weekStart(TODAY), 13);
   var days = []; for (var d = U.weekStart(TODAY); d <= calEnd; d = U.addDays(d, 1)) days.push(d);
   h += '<div class="tablewrap"><table class="cal"><thead><tr><th>Line</th>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return '<th class="' + (w === 5 ? 'off' : w === 6 ? 'ot' : '') + (d === TODAY ? ' today' : '') + '">' + DAYS[w].charAt(0) + '<br>' + d.slice(8) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + '" title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '')) + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + (p && w !== 5 && typeof lotOf === 'function' ? '<div style="font:600 9.5px var(--f-mono);color:var(--muted);margin-top:2px;white-space:nowrap" title="Lot">' + lotOf(d, s) + '</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '</tbody></table></div><div class="legend">' + BASE.products.map(function (p) { return '<span><span class="pc pc-' + p.id + '">' + p.id + '</span> ' + PN[p.id] + '</span>'; }).join('') + '<span>Days after the last run use the recent average pace.</span></div>';
+    ['SEC-1', 'SEC-2'].map(function (s) { return '<tr><td><b>' + LINES[s] + '</b></td>' + days.map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(), p = dv.slots[d + '|' + s]; return '<td data-dd="' + d + '" data-ds="' + s + '" class="' + (w === 5 ? 'off' : '') + (d < TODAY ? ' past' : '') + '">' + (p && p.length > 1 ? '<span title="Changeover day">⇄</span>' : '') + (p ? ((dv.lineDays[d] || {})[s] || p.map(function (x) { return { product: x }; })).map(function (y) { var x = y.product, z = String(y.size || '').replace(/ml$/i, ''); return '<span class="pc pc-' + x + (y.run != null ? ' mv' : '') + '"' + (y.run != null ? ' draggable="true" data-cr="' + y.run + '" data-cd="' + d + '" data-cs="' + s + '"' : '') + ' title="' + esc(PN[x] + (y.size ? ' ' + y.size : '') + (y.batches != null ? ' · ' + y.batches + ' batches' : '') + (y.run != null ? ' · drag to another day or line to move the run' : '')) + '">' + x + (z ? '<br><b>' + esc(z) + '</b>' : '') + '</span>'; }).join('') : (w === 5 ? '' : '<span class="muted">·</span>')) + (p && w !== 5 && typeof lotOf === 'function' ? '<div style="font:600 9.5px var(--f-mono);color:var(--muted);margin-top:2px;white-space:nowrap" title="Lot">' + lotOf(d, s) + '</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table></div><div class="legend">' + BASE.products.map(function (p) { return '<span><span class="pc pc-' + p.id + '">' + p.id + '</span> ' + PN[p.id] + '</span>'; }).join('') + '<span>Days after the last run use the recent average pace.</span><span><b>Move a run:</b> drag it to another day or line (or tap it, then tap where it should go). Press Save plan to keep it.</span></div>';
   // 2. horizon
   var rows = fc.results.filter(function (r) { return r.active; }).map(function (r) {
     var upto = r.daily.filter(function (x) { return x.date >= TODAY && x.date <= until; });
@@ -724,10 +748,29 @@ after.forecast = function (fc) {
     runs = []; stage([], src0(), {}); toast('Plan cleared. Import the new plan or add runs, then press Save plan. (Nothing is lost until you save.)');
   };
   $('#rSave').onclick = function () { savePlan(planRuns(), S.saved.plan && S.saved.plan.source); };
-  /* change a run's dates right in the list; the advice below updates straight away */
-  var nextWork = function (d, step) { var x = d; do { x = U.addDays(x, step); } while (new Date(x + 'T00:00:00Z').getUTCDay() === 5); return x; };
-  document.querySelectorAll('.rdf,.rdt').forEach(function (el) { el.onchange = function () { var r = runs[+el.dataset.ri], v = el.value; if (!v) return; if (el.classList.contains('rdf')) { r.from = v; if (r.to < v) r.to = v; } else { r.to = v; if (r.from > v) r.from = v; } stage(runs, src0()); toast(PN[r.product] + ' ' + (r.size || '') + ': ' + U.nice(r.from) + ' – ' + U.nice(r.to) + '. Press Save plan to keep it.'); }; });
-  document.querySelectorAll('[data-sh]').forEach(function (b) { b.onclick = function () { var a = b.dataset.sh.split('|'), r = runs[+a[0]], st = +a[1]; r.from = nextWork(r.from, st); r.to = nextWork(r.to, st); stage(runs, src0()); toast(PN[r.product] + ' ' + (r.size || '') + ' moved to ' + U.nice(r.from) + ' – ' + U.nice(r.to) + '. Press Save plan to keep it.'); }; });
+  /* calendar: drag a run's day to another day or line, or tap it then tap the target cell. The whole run moves by the same
+     number of days (it keeps its length); dropped on the other line it moves to that line. */
+  var calMove = function (ri, fromD, fromS, toD, toS) {
+    var r = runs[ri]; if (!r) return; var delta = Math.round((Date.parse(toD) - Date.parse(fromD)) / 864e5), lineMsg = '';
+    if (toS !== fromS) { if (r.lines === 'both') lineMsg = ' (it runs on both lines, so only the days changed)'; else { if (r.sat === r.lines) r.sat = toS; r.lines = toS; } }
+    if (!delta && toS === fromS) return;
+    r.from = U.addDays(r.from, delta); r.to = U.addDays(r.to, delta);
+    if (new Date(r.from + 'T00:00:00Z').getUTCDay() === 5) r.from = U.addDays(r.from, 1);
+    if (r.dayCartons) { var dc = {}; Object.keys(r.dayCartons).forEach(function (k) { dc[U.addDays(k, delta)] = r.dayCartons[k]; }); r.dayCartons = dc; }
+    if (r.dayBatches) { var db = {}; Object.keys(r.dayBatches).forEach(function (k) { var q = k.split('|'); db[U.addDays(q[0], delta) + '|' + (r.lines === 'both' ? q[1] : r.lines)] = r.dayBatches[k]; }); r.dayBatches = db; }
+    stage(runs, src0()); toast(PN[r.product] + ' ' + (r.size || '') + ' moved to ' + (r.lines === 'both' ? 'both lines' : LINES[r.lines]) + ', ' + U.nice(r.from) + ' – ' + U.nice(r.to) + lineMsg + '. Press Save plan to keep it.');
+  };
+  var pick = null;
+  document.querySelectorAll('.cal .pc.mv').forEach(function (c) {
+    c.ondragstart = function (e) { pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs }; try { e.dataTransfer.setData('text/plain', 'run'); } catch (er) {} e.dataTransfer.effectAllowed = 'move'; c.classList.add('picked'); };
+    c.ondragend = function () { c.classList.remove('picked'); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); };
+    c.onclick = function (e) { e.stopPropagation(); document.querySelectorAll('.cal .picked').forEach(function (x) { x.classList.remove('picked'); }); if (pick && pick.tap && pick.r === +c.dataset.cr && pick.d === c.dataset.cd) { pick = null; return; } pick = { r: +c.dataset.cr, d: c.dataset.cd, s: c.dataset.cs, tap: true }; c.classList.add('picked'); toast('Now tap the day and line where ' + PN[runs[pick.r].product] + ' should go.'); };
+  });
+  document.querySelectorAll('.cal td[data-dd]').forEach(function (td) {
+    td.ondragover = function (e) { if (!pick) return; e.preventDefault(); document.querySelectorAll('.cal td.dropat').forEach(function (t) { t.classList.remove('dropat'); }); td.classList.add('dropat'); };
+    td.ondrop = function (e) { e.preventDefault(); if (!pick) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.dd, td.dataset.ds); };
+    td.onclick = function () { if (!pick || !pick.tap) return; var p0 = pick; pick = null; calMove(p0.r, p0.d, p0.s, td.dataset.dd, td.dataset.ds); };
+  });
   /* reorder runs: drag the ≡ handle, or the ▲ ▼ buttons on a phone */
   var moveRun = function (a, b) { if (a === b || a < 0 || b < 0 || a >= runs.length || b >= runs.length) return; var x = runs.splice(a, 1)[0]; runs.splice(b, 0, x); stage(runs, src0()); toast('Order changed: ' + PN[x.product] + ' ' + (x.size || '') + ' is now number ' + (b + 1) + '. Press Save plan to keep it.'); };
   document.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.up; moveRun(i, i - 1); }; });
