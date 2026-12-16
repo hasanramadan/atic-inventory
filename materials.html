@@ -34,6 +34,8 @@
 .advi.ok{border-left-color:#067647}.advi.sw{border-left-color:#2B79A8}
 .advi ul{margin:2px 0 2px 18px;padding:0}.advi .btn{align-self:flex-start;margin-top:4px}
 .okw{color:#067647;font-weight:600}
+.whyp ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.whyp li{font-size:14px;line-height:1.5;color:var(--ink,#122436)}
 .runtab td.dcell input[type=date]{width:150px;padding:6px 8px;font-size:13px}
 .runtab .shift{display:flex;gap:4px;margin-top:4px}
 .runtab .shift button{border:1px solid var(--line,#E0E6EC);background:var(--surface,#fff);border-radius:7px;font-size:11.5px;padding:3px 7px;cursor:pointer;color:var(--muted,#5A6B7C);white-space:nowrap}
@@ -494,6 +496,46 @@ function planAdvice(runs, dv, opt) {
   if (end && !(opt && opt.test)) h += '<p class="small muted" style="margin:8px 0 0">The plan runs until ' + U.nice(end) + '. After that nothing is planned yet.</p>';
   return h + '</div>';
 }
+/* 16 Dec 2026 · "Why this plan": short plain text before the calendar. For each run: its speed on the line it is planned on
+   (cartons a day from the Line Planner's real days) compared with the other line; and, where a line has two products on a
+   day, which should go first and why (what the line ran yesterday first, lighter before darker, same product's sizes together). */
+function lineRate(p, size, sec) {
+  var list = (window.LP && LP.list) || [], v = [];
+  list.forEach(function (a) { if (!a || !a.date || !a.sec || a.partial || a.excludeFromLearning) return; var sc = a.sec === 'S1' ? 'SEC-1' : 'SEC-2'; if (sc !== sec) return;
+    var rs = (a.runs && a.runs.length) ? a.runs : [{ product: a.product, size: a.size, boxes: a.boxes }];
+    if (rs.length !== 1) return; var r = rs[0]; if (r.product !== p || (size && r.size !== size) || !(+r.boxes > 0)) return; v.push(+r.boxes); });
+  v = v.slice(-15); return v.length ? { ctn: Math.round(v.reduce(function (x, y) { return x + y; }, 0) / v.length), n: v.length } : null;
+}
+function whyPlan(runs, dv) {
+  if (!runs.length) return '';
+  var LD = dv.lineDays || {}, nm = function (x) { return PN[x.product] + (x.size ? ' ' + x.size : ''); }, li = [], seen = {};
+  runs.forEach(function (r) {
+    if (r.to < TODAY) return;
+    (r.lines === 'both' ? ['SEC-1', 'SEC-2'] : [r.lines]).forEach(function (L) {
+      var k = r.product + '|' + r.size + '|' + L; if (seen[k]) return; seen[k] = 1;
+      var O = L === 'SEC-1' ? 'SEC-2' : 'SEC-1', a = lineRate(r.product, r.size, L), b = lineRate(r.product, r.size, O), t = '<b>' + nm(r) + ' on ' + LINES[L] + '</b>: ';
+      if (a && b) { var diff = Math.round((a.ctn - b.ctn) / b.ctn * 100);
+        t += 'about ' + fmtN(a.ctn) + ' cartons a day here, ' + fmtN(b.ctn) + ' on ' + LINES[O] + '. ' + (r.lines === 'both' ? 'It runs on both lines.' : Math.abs(diff) < 5 ? 'Both lines are about the same speed for it.' : diff > 0 ? LINES[L] + ' is faster for it by ' + diff + '%.' : '<b>' + LINES[O] + ' is faster for it by ' + (-diff) + '%</b>, worth moving if that line is free.'); }
+      else if (a) t += 'about ' + fmtN(a.ctn) + ' cartons a day here (' + a.n + ' recent day' + (a.n === 1 ? '' : 's') + '). ' + LINES[O] + ' has not run it, so there is nothing to compare.';
+      else if (b) t += '<b>' + LINES[L] + ' has not run it yet</b>; ' + LINES[O] + ' makes about ' + fmtN(b.ctn) + ' cartons a day of it.';
+      else t += 'no full days of it in the Line Planner yet, so no speed to compare.';
+      li.push(t);
+    });
+  });
+  /* order on days with two products on one line */
+  ['SEC-1', 'SEC-2'].forEach(function (L) { var prev = null; Object.keys(LD).sort().forEach(function (d) {
+    var e = (LD[d] || {})[L] || []; if (!e.length) return;
+    if (d >= TODAY && d <= U.addDays(TODAY, 13) && e.length > 1) {
+      var key = function (x) { return [prev && x.product === prev.product && x.size === prev.size ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
+      var rec = e.slice().sort(function (x, y) { var a = key(x), b = key(y); return a < b ? -1 : a > b ? 1 : 0; }), a = rec[0], b = rec[1];
+      var why = prev && a.product === prev.product && a.size === prev.size ? 'the line ran it the day before, so no changeover at 07:00' : a.product === b.product ? 'same product, only a size change between them' : 'lighter product first, so the big clean is done once, at the end';
+      var ok = rec.every(function (x, j) { return x.run === e[j].run; });
+      li.push('<b>' + DAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(d) + ', ' + LINES[L] + '</b>: ' + nm(a) + ' before ' + nm(b) + ', because ' + why + '.' + (ok ? '' : ' <span class="muted">(the plan has it the other way: drag the rows to swap.)</span>'));
+    }
+    prev = e[e.length - 1]; }); });
+  if (!li.length) return '';
+  return '<div class="panel whyp"><h3 style="font-size:17px;margin-bottom:8px">Why this plan</h3><ul>' + li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+}
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
   var h = head('Factory plan', 'What we will produce and until when. The app turns it into batches and cartons, and shows raw materials and packaging materials day by day: when each runs out and when to order.',
@@ -514,7 +556,7 @@ function vForecast(fc) {
       '<td class="n"><input type="number" min="0" step="1" class="bpd" data-ri="' + i + '" value="' + (r.batches > 0 ? r.batches : '') + '" placeholder="≈ ' + e.b + '" style="width:72px;text-align:right" title="Leave empty to use the estimate"><div class="small muted" style="white-space:nowrap">' + (r.batches > 0 ? 'Set by you' : estTxt) + '</div></td>' +
       '<td class="n">' + (r.dayCartons ? '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-end">' + Object.keys(r.dayCartons).sort().map(function (dk) { var b2 = bpbOf(r.product, r.size); return '<label class="small" style="white-space:nowrap">' + U.nice(dk) + ' <input type="number" min="0" step="1" class="ctd" data-ri="' + i + '" data-d="' + dk + '" value="' + r.dayCartons[dk] + '" style="width:80px;text-align:right"> ctn' + (b2 ? ' = ' + Math.ceil(r.dayCartons[dk] / b2) + ' bt' : '') + '</label>'; }).join('') + '</div>' : '<input type="number" min="0" step="1" class="ctn" data-ri="' + i + '" value="' + (r.cartons > 0 ? r.cartons : '') + '" placeholder="–" style="width:86px;text-align:right" title="Cartons to make: the batches follow from it">') + '<div class="small muted" style="white-space:nowrap">' + (r.dayCartons ? 'cartons each day, from the file' : r.cartons > 0 ? '= ' + (r.cartonsMode === 'day' ? Math.ceil(r.cartons / bpbOf(r.product, r.size)) + ' batches a day' : cartonBatches(r) + ' batches in all' + (r.cartonsMode === 'spread' ? '' : ', then the next run starts')) + ' (' + Math.round(bpbOf(r.product, r.size)) + ' ctn/batch)' : 'any amount') + '</div>' +
       (r.cartons > 0 ? '<select class="ctm" data-ri="' + i + '" style="font-size:12px;margin-top:2px"><option value="total"' + (!r.cartonsMode || r.cartonsMode === 'total' ? ' selected' : '') + '>whole order · next starts when done</option><option value="spread"' + (r.cartonsMode === 'spread' ? ' selected' : '') + '>whole order · spread over its days</option><option value="day"' + (r.cartonsMode === 'day' ? ' selected' : '') + '>each day</option></select>' : '') + '</td><td><button class="btn ghost" data-rr="' + i + '">Remove</button></td></tr>';
-  }).join('') + '</tbody></table></div>' + planAdvice(runs, dv);
+  }).join('') + '</tbody></table></div>';
   h += '<div class="addrun"><div class="arh"><b>＋ Add a run</b><span class="small muted">product, filling dates, lines, and the P and E printed on it</span></div><div class="argrid">' +
     '<label class="arf"><span>Product</span>' + '<select id="rP">' + BASE.products.map(function (p) { return '<option value="' + p.id + '">' + PN[p.id] + '</option>'; }).join('') + '</select>' + '</label>' +
     '<label class="arf"><span>Size</span>' + '<select id="rZ" aria-label="Size">' + (SIZES[BASE.products[0].id] || []).map(function (z) { return '<option>' + z + '</option>'; }).join('') + '</select>' + '</label>' +
@@ -556,6 +598,7 @@ function vForecast(fc) {
         }).join('') + '</div></td><td>' + (spl[c.key] ? '<button class="btn ghost" data-cox="' + c.key + '">Reset</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
+  h += whyPlan(runs, dv);
   // calendar
   /* the calendar follows the factory plan: from this week to the plan's last day (at least two weeks) */
   var calEnd = (S.saved.plan && S.saved.plan.to && S.saved.plan.to > U.addDays(U.weekStart(TODAY), 13)) ? S.saved.plan.to : U.addDays(U.weekStart(TODAY), 13);
