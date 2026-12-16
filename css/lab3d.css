@@ -216,7 +216,7 @@ h1{color:#18374B;font-weight:700;letter-spacing:-.015em}
 .rail{background:linear-gradient(180deg,#22475E 0%,#1D3F55 55%,#1A384C 100%)!important;box-shadow:inset 1px 0 0 rgba(255,255,255,.06)!important}
 .rail .tab{border-radius:10px}
 .rail .tab:hover{transform:none}
-.rail .tab.on{background:rgba(255,255,255,.14);box-shadow:inset 3px 0 0 #E0A526;transform:none}
+.rail .tab.on{background:rgba(255,255,255,.14);box-shadow:none;transform:none}
 .rail .badge{background:#E0A526;color:#1b1306}
 .insite .rail .me{display:none}
 button,.btn{border-radius:10px;font-weight:600}
