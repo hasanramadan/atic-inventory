@@ -19,6 +19,21 @@
 .ofchip button{border:0;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
 @media (max-width:640px){.ofmenu{grid-template-columns:1fr}}
 .kpi.ofk{cursor:pointer;transition:box-shadow .15s}.kpi.ofk:hover{border-color:var(--brand)}.kpi.ofk.on{box-shadow:0 0 0 2px var(--brand) inset}.card[hidden]{display:none}.card .invline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted)}.addrun{margin-top:14px;border:1px solid #d7e4dc;border-radius:14px;background:linear-gradient(180deg,#fbfdfc,#f3f8f5);padding:14px 16px;box-shadow:0 6px 16px -12px rgba(20,60,40,.35)}.addrun .arh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}.argrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.arf{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5b6b7b;font-weight:600}.arf select,.arf input{width:100%;padding:8px 10px;border:1px solid #cfdcd4;border-radius:10px;background:#fff;font-size:14px;color:#13201a}.arf select[hidden]{display:none}.arf.pe input{border-color:#e7c98a;background:#fffaf0}.arf.pe span{color:#8a5a00}
+.runtab td.drag{white-space:nowrap;vertical-align:middle}
+.runtab .dh{cursor:grab;font-size:20px;color:var(--faint,#8C9AA8);padding:0 6px;user-select:none}
+.runtab .dh:active{cursor:grabbing}
+.runtab .ud{display:inline-flex;flex-direction:column;vertical-align:middle;margin-right:6px}
+.runtab .ud button{border:1px solid var(--line,#E0E6EC);background:var(--surface,#fff);border-radius:6px;font-size:9px;line-height:1;padding:2px 5px;margin:1px 0;cursor:pointer;color:var(--muted,#5A6B7C)}
+.runtab .ud button:disabled{opacity:.35;cursor:default}
+.runtab tr.dragging td{opacity:.45}
+.runtab tr.dropat td{box-shadow:inset 0 3px 0 var(--accent,#2B79A8)}
+.advice{margin-top:14px;border:1px solid var(--line,#E0E6EC);border-radius:14px;background:var(--surface-2,#F4F7FA);padding:14px 16px}
+.advh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+.advh b{font-size:16px;color:var(--brand,#18374B)}
+.advi{background:var(--surface,#fff);border:1px solid var(--line,#E0E6EC);border-left:4px solid #E0A526;border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.advi.ok{border-left-color:#067647}.advi.sw{border-left-color:#2B79A8}
+.advi ul{margin:2px 0 2px 18px;padding:0}.advi .btn{align-self:flex-start;margin-top:4px}
+.okw{color:#067647;font-weight:600}
 </style>
 </head><body>
 <div class="app"><aside class="rail" id="rail"></aside>
@@ -423,6 +438,53 @@ function runPE(r) {
       (g.pe.length > 1 ? g.pe.map(peT).join(' <span class="muted">then, same day,</span> ') : peT(g.pe[0])) + '</div>';
   }).join('') + '</div>';
 }
+/* 15 Dec 2026 · "What to start first": reads the factory plan day by day and, where a line has two products on a day
+   (double product) or changes product (switch), recommends the order and says why. Rules of thumb:
+   1) keep what the line ran the day before first: no changeover at 07:00, filling starts sooner;
+   2) lighter before darker: white vinegar, rose water, blossom water, lemon, cordial, then grenadine molasses last,
+      so the big clean is done once, after the dark, sticky product;
+   3) the same product's sizes back to back, so there is only a size change between them. */
+var LIGHT = { WV: 1, RW: 2, BW: 3, LS: 4, FC: 5, GM: 6 };
+function planAdvice(runs, dv) {
+  if (!runs.length) return '';
+  var LD = dv.lineDays || {}, days = Object.keys(LD).sort().filter(function (d) { return d >= TODAY; }).slice(0, 14);
+  var nm = function (x) { return PN[x.product] + (x.size ? ' ' + x.size : ''); };
+  var items = [], firstDay = {};
+  ['SEC-1', 'SEC-2'].forEach(function (L) {
+    var prev = null;
+    Object.keys(LD).sort().forEach(function (d) {
+      var e = (LD[d] || {})[L] || []; if (!e.length) return;
+      if (days.indexOf(d) >= 0) {
+        var key = function (x) { return [x.product === (prev && prev.product) && x.size === (prev && prev.size) ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
+        if (e.length > 1) {
+          var rec = e.slice().sort(function (a, b) { var ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; });
+          var same = rec.every(function (x, j) { return x.run === e[j].run; }), why = [];
+          if (prev && rec[0].product === prev.product && rec[0].size === prev.size) why.push('<b>' + nm(rec[0]) + '</b> first: the line ran it yesterday, so no changeover at 07:00 and filling starts sooner.');
+          for (var j = 1; j < rec.length; j++) { var a = rec[j - 1], b = rec[j];
+            if (a.product === b.product) why.push('<b>' + nm(a) + '</b> then <b>' + nm(b) + '</b>: same product, only a size change between them.');
+            else if ((LIGHT[a.product] || 5) < (LIGHT[b.product] || 5)) why.push('<b>' + PN[a.product] + '</b> before <b>' + PN[b.product] + '</b>: lighter product first, so the big clean is done once, after ' + PN[b.product] + '.'); }
+          items.push({ d: d, L: L, kind: 'double', cur: e, rec: rec, same: same, why: why });
+        } else if (prev && (e[0].product !== prev.product || e[0].size !== prev.size)) {
+          var t = e[0].product === prev.product ? 'size change from ' + prev.size + ' to ' + e[0].size + ' at the start of the day' : 'product change from ' + nm(prev) + ': clean the line ' + ((LIGHT[prev.product] || 5) > (LIGHT[e[0].product] || 5) ? '<b>well</b> (the darker product was before)' : 'normally') + ' before starting';
+          items.push({ d: d, L: L, kind: 'switch', cur: e, txt: t });
+        }
+      }
+      prev = e[e.length - 1];
+    });
+  });
+  var end = dv.to, h = '<div class="advice"><div class="advh"><b>What to start first</b><span class="small muted">from the factory plan · rules: what the line ran yesterday first, lighter before darker, same product sizes together</span></div>';
+  if (!items.length) h += '<p class="small" style="margin:6px 0 0">No double products or switches in the next two weeks: each line keeps one product, so there is nothing to reorder.</p>';
+  items.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.L < b.L ? -1 : 1; }).forEach(function (it) {
+    var day = DAYS[new Date(it.d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(it.d) + ' · ' + LINES[it.L];
+    if (it.kind === 'switch') { h += '<div class="advi sw"><div><b>' + day + '</b> · switch to <b>' + nm(it.cur[0]) + '</b></div><div class="small">' + it.txt + '.</div></div>'; return; }
+    h += '<div class="advi' + (it.same ? ' ok' : '') + '"><div><b>' + day + '</b> · two products: ' + (it.same ? '<span class="okw">order is good</span>' : 'start with <b>' + nm(it.rec[0]) + '</b>') + '</div>' +
+      '<div class="small">Recommended: ' + it.rec.map(function (x, j) { return (j + 1) + '. ' + nm(x); }).join(' → ') + (it.same ? '' : ' <span class="muted">(now: ' + it.cur.map(nm).join(' → ') + ')</span>') + '</div>' +
+      (it.why.length ? '<ul class="small">' + it.why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
+      (it.same ? '' : '<button type="button" class="btn" data-adv="' + it.rec.map(function (x) { return x.run; }).join(',') + '">Use this order</button>') + '</div>';
+  });
+  if (end) h += '<p class="small muted" style="margin:8px 0 0">The plan runs until ' + U.nice(end) + '. After that nothing is planned yet.</p>';
+  return h + '</div>';
+}
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
   var h = head('Factory plan', 'What we will produce and until when. The app turns it into batches and cartons, and shows raw materials and packaging materials day by day: when each runs out and when to order.',
@@ -432,18 +494,18 @@ function vForecast(fc) {
   // 1. runs
   h += '<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="font-size:17px">1 · What we will produce</h3>' + (S.saved.plan && S.saved.plan.source ? '<span class="small muted">From ' + esc(S.saved.plan.source) + '</span>' : '') + '</div>';
   if (!runs.length) h += '<div class="empty">No production entered. Add a run below or import the factory manager\'s Excel. Until then the forecast uses the recent average pace.</div>';
-  else h += '<div class="tablewrap"><table><thead><tr><th>Product</th><th>Size</th><th>From</th><th>To</th><th>Lines (Sun–Thu)</th><th>Saturday</th><th class="n">Batches / day / line</th><th class="n">Cartons (optional)</th><th></th></tr></thead><tbody>' + runs.map(function (r, i) {
+  else h += '<div class="tablewrap"><table class="runtab"><thead><tr><th title="Drag to change which run starts first">Order</th><th>Product</th><th>Size</th><th>From</th><th>To</th><th>Lines (Sun–Thu)</th><th>Saturday</th><th class="n">Batches / day / line</th><th class="n">Cartons (optional)</th><th></th></tr></thead><tbody>' + runs.map(function (r, i) {
     var ln = r.lines === 'both' ? 'SEC-1' : r.lines, e = estBatches(r.product, r.size, ln), e2 = r.lines === 'both' ? estBatches(r.product, r.size, 'SEC-2') : null;
     var estTxt = '≈ ' + e.b + (e2 && e2.b !== e.b ? ' / ' + e2.b : '') + (e.src === 'Line Planner' ? ' from ' + e.n + ' Line Planner day' + (e.n === 1 ? '' : 's') : ' from history');
     var rl = recipeList(r.product);
-    return '<tr><td><b>' + PN[r.product] + '</b>' + runPE(r) + (rl.length > 1 ? '<br><span class="iuchip" title="Set in Settings → Recipes → Recipes in use">Recipe: ' + esc(window.recInUseName ? recInUseName(r.product) : '') + '</span>' : '') + '</td><td>' + (r.size ? esc(r.size) : '<span class="muted">–</span>') + '</td><td>' + U.nice(r.from) + '</td><td>' + U.nice(r.to) + (function () { var b = 0; Object.keys(dv.lineDays).forEach(function (d) { ['SEC-1', 'SEC-2'].forEach(function (s2) { ((dv.lineDays[d] || {})[s2] || []).forEach(function (x) { if (x.run === i) b += x.batches; }); }); }); var c = bpbOf(r.product, r.size); return b ? '<div class="small muted" style="white-space:nowrap">≈ ' + b + ' batches' + (c ? ' ≈ ' + fmtN(b * c) + ' ctn' : '') + '</div>' : ''; })() + '</td><td>' + (r.lines === 'both' ? 'Both lines' : LINES[r.lines]) + '</td><td>' + (function () { var hasSat = false; for (var d = r.from; d <= r.to; d = U.addDays(d, 1)) if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) { hasSat = true; break; } if (!hasSat) return '<span class="muted">– (ends before Saturday)</span>';
+    return '<tr data-row="' + i + '"><td class="drag"><span class="dh" draggable="true" data-dh="' + i + '" title="Drag up or down to change the order" aria-label="Drag to reorder">≡</span><span class="ud"><button type="button" data-up="' + i + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>▲</button><button type="button" data-dn="' + i + '" aria-label="Move down"' + (i < runs.length - 1 ? '' : ' disabled') + '>▼</button></span><span class="small muted">' + (i + 1) + '</span></td><td><b>' + PN[r.product] + '</b>' + runPE(r) + (rl.length > 1 ? '<br><span class="iuchip" title="Set in Settings → Recipes → Recipes in use">Recipe: ' + esc(window.recInUseName ? recInUseName(r.product) : '') + '</span>' : '') + '</td><td>' + (r.size ? esc(r.size) : '<span class="muted">–</span>') + '</td><td>' + U.nice(r.from) + '</td><td>' + U.nice(r.to) + (function () { var b = 0; Object.keys(dv.lineDays).forEach(function (d) { ['SEC-1', 'SEC-2'].forEach(function (s2) { ((dv.lineDays[d] || {})[s2] || []).forEach(function (x) { if (x.run === i) b += x.batches; }); }); }); var c = bpbOf(r.product, r.size); return b ? '<div class="small muted" style="white-space:nowrap">≈ ' + b + ' batches' + (c ? ' ≈ ' + fmtN(b * c) + ' ctn' : '') + '</div>' : ''; })() + '</td><td>' + (r.lines === 'both' ? 'Both lines' : LINES[r.lines]) + '</td><td>' + (function () { var hasSat = false; for (var d = r.from; d <= r.to; d = U.addDays(d, 1)) if (new Date(d + 'T00:00:00Z').getUTCDay() === 6) { hasSat = true; break; } if (!hasSat) return '<span class="muted">– (ends before Saturday)</span>';
       /* the Saturdays this run really works, and on which line(s) */
       var sats = []; Object.keys(dv.lineDays).sort().forEach(function (d) { if (new Date(d + 'T00:00:00Z').getUTCDay() !== 6) return; var ls = ['SEC-1', 'SEC-2'].filter(function (s2) { return ((dv.lineDays[d] || {})[s2] || []).some(function (x) { return x.run === i; }); }); if (ls.length) sats.push(U.nice(d) + (ls.length > 1 ? ' (both lines)' : ' (' + LINES[ls[0]] + ')')); });
       return sats.length ? '<span style="white-space:nowrap">Works ' + sats.join('<br>') + '</span>' : 'No work on Saturday'; })() + '</td>' +
       '<td class="n"><input type="number" min="0" step="1" class="bpd" data-ri="' + i + '" value="' + (r.batches > 0 ? r.batches : '') + '" placeholder="≈ ' + e.b + '" style="width:72px;text-align:right" title="Leave empty to use the estimate"><div class="small muted" style="white-space:nowrap">' + (r.batches > 0 ? 'Set by you' : estTxt) + '</div></td>' +
       '<td class="n">' + (r.dayCartons ? '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-end">' + Object.keys(r.dayCartons).sort().map(function (dk) { var b2 = bpbOf(r.product, r.size); return '<label class="small" style="white-space:nowrap">' + U.nice(dk) + ' <input type="number" min="0" step="1" class="ctd" data-ri="' + i + '" data-d="' + dk + '" value="' + r.dayCartons[dk] + '" style="width:80px;text-align:right"> ctn' + (b2 ? ' = ' + Math.ceil(r.dayCartons[dk] / b2) + ' bt' : '') + '</label>'; }).join('') + '</div>' : '<input type="number" min="0" step="1" class="ctn" data-ri="' + i + '" value="' + (r.cartons > 0 ? r.cartons : '') + '" placeholder="–" style="width:86px;text-align:right" title="Cartons to make: the batches follow from it">') + '<div class="small muted" style="white-space:nowrap">' + (r.dayCartons ? 'cartons each day, from the file' : r.cartons > 0 ? '= ' + (r.cartonsMode === 'day' ? Math.ceil(r.cartons / bpbOf(r.product, r.size)) + ' batches a day' : cartonBatches(r) + ' batches in all' + (r.cartonsMode === 'spread' ? '' : ', then the next run starts')) + ' (' + Math.round(bpbOf(r.product, r.size)) + ' ctn/batch)' : 'any amount') + '</div>' +
       (r.cartons > 0 ? '<select class="ctm" data-ri="' + i + '" style="font-size:12px;margin-top:2px"><option value="total"' + (!r.cartonsMode || r.cartonsMode === 'total' ? ' selected' : '') + '>whole order · next starts when done</option><option value="spread"' + (r.cartonsMode === 'spread' ? ' selected' : '') + '>whole order · spread over its days</option><option value="day"' + (r.cartonsMode === 'day' ? ' selected' : '') + '>each day</option></select>' : '') + '</td><td><button class="btn ghost" data-rr="' + i + '">Remove</button></td></tr>';
-  }).join('') + '</tbody></table></div>';
+  }).join('') + '</tbody></table></div>' + planAdvice(runs, dv);
   h += '<div class="addrun"><div class="arh"><b>＋ Add a run</b><span class="small muted">product, filling dates, lines, and the P and E printed on it</span></div><div class="argrid">' +
     '<label class="arf"><span>Product</span>' + '<select id="rP">' + BASE.products.map(function (p) { return '<option value="' + p.id + '">' + PN[p.id] + '</option>'; }).join('') + '</select>' + '</label>' +
     '<label class="arf"><span>Size</span>' + '<select id="rZ" aria-label="Size">' + (SIZES[BASE.products[0].id] || []).map(function (z) { return '<option>' + z + '</option>'; }).join('') + '</select>' + '</label>' +
@@ -610,6 +672,20 @@ after.forecast = function (fc) {
     runs = []; stage([], src0(), {}); toast('Plan cleared. Import the new plan or add runs, then press Save plan. (Nothing is lost until you save.)');
   };
   $('#rSave').onclick = function () { savePlan(planRuns(), S.saved.plan && S.saved.plan.source); };
+  /* reorder runs: drag the ≡ handle, or the ▲ ▼ buttons on a phone */
+  var moveRun = function (a, b) { if (a === b || a < 0 || b < 0 || a >= runs.length || b >= runs.length) return; var x = runs.splice(a, 1)[0]; runs.splice(b, 0, x); stage(runs, src0()); toast('Order changed: ' + PN[x.product] + ' ' + (x.size || '') + ' is now number ' + (b + 1) + '. Press Save plan to keep it.'); };
+  document.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.up; moveRun(i, i - 1); }; });
+  document.querySelectorAll('[data-dn]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.dn; moveRun(i, i + 1); }; });
+  var dragFrom = -1;
+  document.querySelectorAll('[data-dh]').forEach(function (hd) { hd.ondragstart = function (e) { dragFrom = +hd.dataset.dh; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (er) {} hd.closest('tr').classList.add('dragging'); }; hd.ondragend = function () { document.querySelectorAll('.runtab tr').forEach(function (t) { t.classList.remove('dragging', 'dropat'); }); }; });
+  document.querySelectorAll('.runtab tr[data-row]').forEach(function (tr) {
+    tr.ondragover = function (e) { if (dragFrom < 0) return; e.preventDefault(); document.querySelectorAll('.runtab tr').forEach(function (t) { t.classList.remove('dropat'); }); tr.classList.add('dropat'); };
+    tr.ondrop = function (e) { e.preventDefault(); var to = +tr.dataset.row, f = dragFrom; dragFrom = -1; moveRun(f, to); };
+  });
+  /* "Use this order" from the advice: put those runs in the recommended order, in the places they already hold */
+  document.querySelectorAll('[data-adv]').forEach(function (b) { b.onclick = function () {
+    var want = b.dataset.adv.split(',').map(Number), pos = want.slice().sort(function (x, y) { return x - y; }), copy = runs.slice();
+    pos.forEach(function (p, k) { runs[p] = copy[want[k]]; }); stage(runs, src0()); toast('Order set as recommended. Press Save plan to keep it.'); }; });
   document.querySelectorAll('[data-rr]').forEach(function (b) { b.onclick = function () { runs.splice(+b.dataset.rr, 1); stage(runs, S.saved.plan && S.saved.plan.source); toast('Removed. Press Save plan to keep the change.'); }; });
   $('#until').onchange = function (e) { S.until = e.target.value; render(); };
   document.querySelectorAll('[data-until]').forEach(function (b) { b.onclick = function () { S.until = b.dataset.until; render(); }; });
