@@ -529,11 +529,13 @@ function whyPlan(runs, dv, fc) {
     Object.keys(LD).sort().forEach(function (d) {
       var e = (LD[d] || {})[L] || []; if (!e.length) return;
       if (d >= TODAY && d <= end14) {
-        e.forEach(function (x) { var t = x.product + '|' + x.size; if (!seq.length || seq[seq.length - 1].t !== t) seq.push({ t: t, x: x, d: d }); });
+        seq.push({ d: d, e: e });
         if (e.length > 1) {
           var key = function (x) { return [prev && x.product === prev.product && x.size === prev.size ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
           var r2 = e.slice().sort(function (x, y) { var p1 = key(x), p2 = key(y); return p1 < p2 ? -1 : p1 > p2 ? 1 : 0; });
-          if (!r2.every(function (x, j) { return x.run === e[j].run; })) {
+          var why0 = prev && r2[0].product === prev.product && r2[0].size === prev.size ? 'the line ran it the day before, so there is no changeover at 07:00' : r2[0].product === r2[1].product ? 'it is the same product, only a size change' : 'the lighter product goes first, so the big clean is done once, at the end of the day';
+          if (r2.every(function (x, j) { return x.run === e[j].run; })) rec.push('<b>' + dn(d) + ', ' + LINES[L] + '</b>: two products, ' + nm(r2[0]) + ' then ' + nm(r2[1]) + '. The order is right: ' + nm(r2[0]) + ' first because ' + why0 + '.');
+          else {
             var why = prev && r2[0].product === prev.product && r2[0].size === prev.size ? 'the line ran it the day before, so there is no changeover at 07:00' : r2[0].product === r2[1].product ? 'it is the same product, only a size change' : 'the lighter product goes first, so the big clean is done once, at the end of the day';
             rec.push('<b>' + dn(d) + ', ' + LINES[L] + '</b>: start with <b>' + nm(r2[0]) + '</b>, then ' + nm(r2[1]) + ', because ' + why + '. Drag the rows to swap.');
           }
@@ -541,8 +543,12 @@ function whyPlan(runs, dv, fc) {
       }
       prev = e[e.length - 1];
     });
-    var cnt = {}; seq.forEach(function (q) { cnt[q.t] = (cnt[q.t] || 0) + 1; });
-    Object.keys(cnt).forEach(function (t) { if (cnt[t] > 1) { var q = seq.filter(function (z) { return z.t === t; }); rec.push('<b>' + nm(q[0].x) + '</b> runs twice on <b>' + LINES[L] + '</b> (' + q.map(function (z) { return 'from ' + U.nice(z.d); }).join(' and ') + ') with something else between: run it in one block to save ' + (cnt[t] - 1) * 2 + ' changeovers.'); } });
+    /* a product that stops for one or more days of other products, then comes back: one block saves the changeovers */
+    var blocks = {}, inb = {};
+    seq.forEach(function (q) { var here = {}; q.e.forEach(function (x) { here[x.product + '|' + x.size] = x; });
+      Object.keys(inb).forEach(function (t) { if (!here[t]) inb[t] = false; });
+      Object.keys(here).forEach(function (t) { if (!inb[t]) { (blocks[t] = blocks[t] || []).push({ d: q.d, x: here[t] }); inb[t] = true; } }); });
+    Object.keys(blocks).forEach(function (t) { var q = blocks[t]; if (q.length > 1) rec.push('<b>' + nm(q[0].x) + '</b> stops and starts again on <b>' + LINES[L] + '</b> (' + q.map(function (z) { return 'from ' + U.nice(z.d); }).join(', then ') + '): run it in one block to save ' + (q.length - 1) * 2 + ' changeovers.'); });
     var gaps = []; for (var d = TODAY; d <= U.addDays(TODAY, 6) && d <= (dv.to || TODAY); d = U.addDays(d, 1)) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w === 5 || w === 6) continue; if (!((LD[d] || {})[L] || []).length) gaps.push(U.nice(d)); }
     if (gaps.length) rec.push('<b>' + LINES[L] + '</b> has nothing planned on ' + gaps.join(', ') + '.');
   });
