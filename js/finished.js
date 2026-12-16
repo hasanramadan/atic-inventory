@@ -140,6 +140,9 @@
   /* ---------- Loads: what goes in, for whom, from which lots ---------- */
   function loadInfo(ld, L) {
     var rows = (ld.picks || []).map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0] || (p.lot ? { id: p.line, lot: p.lot, k: p.k || '?|?', prod: p.prod || null, exp: p.exp || null, left: 0 } : { lot: '?', k: '?|?' }); return { i: i, p: p, l: l, pal: p.qty / cpp(l.k) }; });
+    /* 16 Dec 2026: lots always from old to new (production date, then lot number); samples last */
+    var age = function (r) { var m = /^p(\d{4}-\d\d-\d\d)/.exec(r.p.line || ''); return (r.l.prod || (m && m[1]) || '9999') + '|' + String(r.l.lot || '').padStart(12, '0') + '|' + (m ? m[1] : ''); };
+    rows.sort(function (a, b) { return (!!a.p.sample - !!b.p.sample) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : a.i - b.i); });
     var pal = rows.reduce(function (t, r) { return t + r.pal; }, 0), ctn = rows.reduce(function (t, r) { return t + r.p.qty; }, 0);
     var prods = {}; rows.forEach(function (r) { if (!r.p.sample) prods[r.l.k] = 1; });
     var hasS = rows.some(function (r) { return r.p.sample; });

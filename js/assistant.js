@@ -706,7 +706,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       Object.keys(pkTot).forEach(function (k) { out.push(pname(k) + ': ' + Math.round(pkTot[k]).toLocaleString('en-US') + ' pcs'); });
       if (!Object.keys(pkTot).length) out.push('none or no packaging recipe');
       /* trucks */
-      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=sm1'); var fs = await window.ATICFinished.summary(A);
+      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=sm2'); var fs = await window.ATICFinished.summary(A);
         out.push('\n== TRUCKS / LOADINGS ==');
         var ld = (fs ? fs.loads : []).filter(function (x) { return lot ? String(x.items || '').indexOf('lot ' + lot) >= 0 : (x.date === date || x.planned === date); });
         out.push(ld.map(function (x) { return 'DN ' + x.dn + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED ' + (x.loadedOn || x.date) : 'PLANNED ' + (x.planned || '')) + ' · ' + x.cartons + ' ctn' + (lot ? ' · ' + String(x.items).split('; ').filter(function (i) { return i.indexOf('lot ' + lot) >= 0; }).join('; ') : ' · ' + x.items); }).join('\n') || 'none');
@@ -739,7 +739,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var M = {}, first = {}, mk = function (d) { return String(d || '').slice(0, 7); }, g = function (m) { return M[m] || (M[m] = { pd: {}, days: 0, ctn: {}, bt: {}, load: {}, lab: {}, labS: 0, labBad: 0, rec: 0 }); }, fst = function (k, d) { if (d && (!first[k] || d < first[k])) first[k] = d; };
       var act = (await A.planner.list('actuals').catch(function () { return []; })).map(function (x) { var o = x.data || {}; o.id = x.id; return o; });
       act.forEach(function (o) { var d = String(o.date || o.id).slice(0, 10), m = g(mk(d)); fst('production', d); if (!m.pd[d]) { m.pd[d] = 1; m.days++; } (o.runs && o.runs.length ? o.runs : [o]).forEach(function (q) { var k = (q.product || '?') + ' ' + (q.size || ''); m.ctn[k] = (m.ctn[k] || 0) + (Number(q.boxes) || 0); m.bt[k] = (m.bt[k] || 0) + (Number(q.batches) || 0); }); });
-      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=sm1'); var fs = await window.ATICFinished.summary(A); (fs ? fs.loads : []).forEach(function (x) { if (!x.date || x.status !== 'loaded') return; fst('loadings', x.date); var m = g(mk(x.date)); m.load[x.dest || '?'] = (m.load[x.dest || '?'] || 0) + (Number(x.cartons) || 0); }); } catch (e) {}
+      try { if (!window.ATICFinished) await loadScript('js/finished.js?v=sm2'); var fs = await window.ATICFinished.summary(A); (fs ? fs.loads : []).forEach(function (x) { if (!x.date || x.status !== 'loaded') return; fst('loadings', x.date); var m = g(mk(x.date)); m.load[x.dest || '?'] = (m.load[x.dest || '?'] || 0) + (Number(x.cartons) || 0); }); } catch (e) {}
       try { var L = await labLoad(); L.ses.forEach(function (se) { if (!se.date) return; fst('lab', se.date); var m = g(mk(se.date)), p = L.prod[se.productId] || { name: se.productId, tests: [] }, sm = L.sam.filter(function (x) { return x.sessionId === se.id; }); m.lab[p.name] = (m.lab[p.name] || 0) + 1; m.labS += sm.length; sm.forEach(function (x) { (p.tests || []).forEach(function (t) { (sampleOuts(t, (x.results || {})[t.id]) || []).forEach(function (o) { if (o.bad) m.labBad++; }); }); }); }); } catch (e) {}
       try { var d = await docsAll(); ((d.packaging || {}).receipts || []).concat(((d.inventory || {}).moves || []).filter(function (x) { return x.kind === 'receipt'; })).forEach(function (r) { var dt = String(r.date || r.at || '').slice(0, 10); if (!dt) return; fst('receipts', dt); g(mk(dt)).rec++; }); } catch (e) {}
       var top = function (o, n) { return Object.keys(o).filter(function (k) { return o[k]; }).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n || 9).map(function (k) { return k.trim() + ' ' + Math.round(o[k]); }).join(', '); };
@@ -813,13 +813,13 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       return out.join('\n');
     },
     get_finished_goods: async function () {
-      if (!window.ATICFinished) await loadScript('js/finished.js?v=sm1');
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=sm2');
       var s = await window.ATICFinished.summary(A); if (!s) return 'Finished goods are not set up.';
       var t = 0; s.stock.forEach(function (x) { t += x.cartons; });
       return cut('Warehouse now (count ' + s.countDate + ' + production after it − loaded): ' + t + ' cartons\n' + s.stock.map(function (x) { return x.item + ' · lot ' + x.lot + ' · ' + x.cartons + ' ctn · P ' + x.prod + ' E ' + x.exp + (x.destinations ? ' · for: ' + x.destinations : ' · free'); }).join('\n'), 9000);
     },
     get_loadings: async function (a) {
-      if (!window.ATICFinished) await loadScript('js/finished.js?v=sm1');
+      if (!window.ATICFinished) await loadScript('js/finished.js?v=sm2');
       var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
       var L = s.loads.filter(function (x) { return x.date ? inR(x.date, a) : x.status !== 'loaded'; });
       /* 15 Dec 2026: open (planned) trucks first with their count, then loaded trucks newest first */
