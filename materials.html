@@ -477,7 +477,7 @@ function planAdvice(runs, dv, opt) {
       prev = e[e.length - 1];
     });
   });
-  var end = dv.to, h = '<div class="advice"><div class="advh"><b>What to start first</b><span class="small muted">from the factory plan · rules: what the line ran yesterday first, lighter before darker, same product sizes together</span></div>';
+  var end = dv.to, h = '<div class="advice"><div class="advh"><b>What to start first</b><span class="small muted">' + (opt && opt.test ? 'for your test' : 'from the factory plan') + ' · rules: what the line ran yesterday first, lighter before darker, same product sizes together</span></div>';
   if (!items.length) h += '<p class="small" style="margin:6px 0 0">No double products or switches in the next two weeks: each line keeps one product, so there is nothing to reorder.</p>';
   items.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.L < b.L ? -1 : 1; }).forEach(function (it) {
     var day = DAYS[new Date(it.d + 'T00:00:00Z').getUTCDay()] + ' ' + U.nice(it.d) + ' · ' + LINES[it.L];
@@ -487,7 +487,7 @@ function planAdvice(runs, dv, opt) {
       (it.why.length ? '<ul class="small">' + it.why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
       (it.same || (opt && opt.test) ? '' : '<button type="button" class="btn" data-adv="' + it.rec.map(function (x) { return x.run; }).join(',') + '">Use this order</button>') + '</div>';
   });
-  if (end) h += '<p class="small muted" style="margin:8px 0 0">The plan runs until ' + U.nice(end) + '. After that nothing is planned yet.</p>';
+  if (end && !(opt && opt.test)) h += '<p class="small muted" style="margin:8px 0 0">The plan runs until ' + U.nice(end) + '. After that nothing is planned yet.</p>';
   if (!opt || !opt.test) h += testBoxHTML();
   return h + '</div>';
 }
