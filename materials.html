@@ -558,7 +558,7 @@ function whyPlan(runs, dv, fc) {
     Object.keys(LD).sort().forEach(function (d) { if (d < TODAY || d > end14) return; var e = (LD[d] || {})[L] || [], o = (LD[d] || {})[O] || [], w = new Date(d + 'T00:00:00Z').getUTCDay();
       if (e.length > 1 && !o.length && w !== 5) { ds.push(d); pr = e; } });
     if (ds.length) { var mv = pr.slice().sort(function (a, b) { return (LIGHT[b.product] || 5) - (LIGHT[a.product] || 5); })[0];
-      rec.unshift('<b>' + LINES[L] + '</b> has two products on ' + ds.map(U.nice).join(', ') + ' while <b>' + LINES[O] + '</b> is empty: move <b>' + nm(mv) + '</b> to ' + LINES[O] + ' (drag it in the calendar). Each line then fills one product all day, with no changeovers.'); }
+      rec.unshift('<b>' + LINES[L] + '</b> has two products on ' + ds.map(U.nice).join(', ') + ' while <b>' + LINES[O] + '</b> is empty: move <b>' + nm(mv) + '</b> to ' + LINES[O] + ' (drag its card to ' + LINES[O] + '). Each line then fills one product all day, with no changeovers.'); }
   });
   /* 5. raw materials that run out before a run ends */
   var R = (fc && fc.results) || [], mseen = {};
@@ -568,7 +568,23 @@ function whyPlan(runs, dv, fc) {
       var k = m.id + '|' + r.product; if (mseen[k]) return; mseen[k] = 1;
       rec.push('<b>' + esc(m.name) + '</b> runs out on <b>' + U.nice(m.runOut) + '</b>, before the ' + nm(r) + ' run ends on ' + U.nice(r.to) + (m.openOrders && m.openOrders.length ? ': check that the open order arrives in time.' : ': order it now, or end the run earlier.')); });
   });
-  var h = '<div class="panel whyp"><h3 style="font-size:17px;margin-bottom:8px">Recommendations for this plan</h3>';
+  /* first: which product starts first on each line on the next working day, and why there */
+  var nd = TODAY; while (new Date(nd + 'T00:00:00Z').getUTCDay() === 5 || !['SEC-1', 'SEC-2'].some(function (L) { return ((LD[nd] || {})[L] || []).length; })) { nd = U.addDays(nd, 1); if (nd > U.addDays(TODAY, 14)) break; }
+  var start = [];
+  ['SEC-1', 'SEC-2'].forEach(function (L) {
+    var e = (LD[nd] || {})[L] || []; if (!e.length) { start.push('<b>' + LINES[L] + '</b>: nothing planned on ' + dn(nd) + '.'); return; }
+    var pd = Object.keys(LD).sort().filter(function (d) { return d < nd && ((LD[d] || {})[L] || []).length; }).pop(), prv = pd ? LD[pd][L][LD[pd][L].length - 1] : null;
+    var k2 = function (x) { return [prv && x.product === prv.product && x.size === prv.size ? 0 : 1, LIGHT[x.product] || 5, x.product].join('|'); };
+    var f = e.slice().sort(function (x, y) { var p1 = k2(x), p2 = k2(y); return p1 < p2 ? -1 : p1 > p2 ? 1 : 0; })[0];
+    var O = L === 'SEC-1' ? 'SEC-2' : 'SEC-1', a = lineRate(f.product, f.size, L), o = lineRate(f.product, f.size, O), why = [];
+    if (prv && prv.product === f.product && prv.size === f.size) why.push('the line is already on it, so no changeover at 07:00');
+    else if (e.length > 1) why.push('it is the lighter product, so the big clean comes once, at the end');
+    if (a && o) why.push(a.ctn >= o.ctn ? 'this line makes more of it (' + fmtN(a.ctn) + ' a day against ' + fmtN(o.ctn) + ' on ' + LINES[O] + ')' : LINES[O] + ' would make more (' + fmtN(o.ctn) + ' a day against ' + fmtN(a.ctn) + ' here)');
+    else if (a) why.push('only this line has run it (about ' + fmtN(a.ctn) + ' a day)');
+    start.push('<b>' + LINES[L] + '</b>: start with <b>' + nm(f) + '</b>' + (e.length > 1 ? ', then ' + e.filter(function (x) { return x !== f; }).map(nm).join(', then ') : '') + (why.length ? ', because ' + why.join(', and ') : '') + '.');
+  });
+  var h = '<div class="panel whyp"><h3 style="font-size:17px;margin-bottom:8px">Recommendations for this plan</h3>' +
+    '<p class="small" style="margin:0 0 4px;color:var(--muted)">What to start first on ' + dn(nd) + ':</p><ul style="margin-bottom:10px">' + start.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
   if (rec.length) h += '<ol>' + rec.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>';
   else h += '<p class="small" style="margin:0">This plan looks good: each product is on its faster line (or the only line that runs it), no day needs a different order, no product is split, and no raw material runs out before its run ends.</p>';
   if (speeds.length) h += '<p class="small muted" style="margin:8px 0 0">Speeds used (average of recent full days in the Line Planner): ' + speeds.join(' · ') + '.</p>';
