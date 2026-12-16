@@ -638,6 +638,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     ['get_overview', 'Raw materials now (stock, use per day, run-out dates, what to order), the factory plan, recipes, Line Planner actuals of the last 3 weeks and open purchase orders. Start here for general questions.', {}],
     ['get_production', 'What was really produced (Line Planner actuals) between two dates: per day and line: product, size, cartons, batches, filling and stop minutes, lot, notes.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_factory_plan', 'The factory plan per day and line (product, size, batches) between two dates, and the Line Planner forecasts saved for those days.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
+    ['suggest_plan', 'Builds the most efficient factory plan for products the user wants to make (e.g. "I have blossom 750 and 300, rose and GM: best plan?"). Uses the real speed of each product on each line (cartons a day from the Line Planner), puts each product on the line where it is fastest, balances the two lines so they finish together, orders runs (same product sizes together, lighter before darker), and says why. Give each product with its size and, if known, cartons.', { items: 'list like "BW 750ml 3000; BW 300ml 2000; RW 750ml; GM 750ml 6000" (codes GM, RW, BW, LS, WV, FC; cartons optional)', start: 'YYYY-MM-DD (optional: first day, default tomorrow)' }],
+    ['review_plan', 'Checks the saved factory plan and recommends improvements: which product should start first on each line and why, products on their slower line, a line with two products while the other is empty, the order on changeover days, and empty days.', {}],
     ['get_finished_goods', 'Finished goods in the warehouse now, by product, size and lot, with production and expiry dates and destinations (DN).', {}],
     ['get_loadings', 'Loadings / trucks / containers (delivery notes, DN): date, destination, status (loaded or planned), cartons, pallets and items, between two dates.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_lab', 'Lab quality-control results between two dates: sessions and samples with every test result and whether it is out of limits. Optional product (e.g. GM, LS, water) to filter.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)', product: 'optional text' }],
@@ -682,7 +684,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
           out.push('  RUN ' + q.product + ' ' + (q.size || '') + (q.prepOnly ? ' (prepared only)' : '') + ' · ' + (q.boxes || 0) + ' ctn · BATCHES opening ' + (q.opening == null ? '–' : q.opening) + ', prepared ' + (q.batches == null ? '–' : q.batches) + ', closing ' + (q.closing == null ? '–' : q.closing) + (used == null ? ', USED not known (closing missing)' + (q.batches && q.boxes ? ' · about ' + Math.round(q.boxes / q.batches) + ' ctn per prepared batch' : '') : ', USED ' + used + (used && q.boxes ? ' · ' + Math.round(q.boxes / used * 100) / 100 + ' ctn/batch' : '')));
           (q.pe || []).forEach(function (g) { out.push('    P ' + g.p + ' / E ' + g.e + ' = ' + g.ctn + ' ctn'); });
           /* raw materials used = batches used × recipe of that section */
-          var rc = recipeOf(q.product, S); Object.keys(rc).forEach(function (k) { var v = Number(rc[k]) || 0; if (!v || typeof rc[k] !== 'number') return; rawTot[k] = (rawTot[k] || 0) + v * (used == null ? (Number(q.batches) || 0) : used); });
+          /* 16 Dec 2026: raw materials follow the batches MADE (prepared), as in Odoo */ var rc = recipeOf(q.product, S); Object.keys(rc).forEach(function (k) { var v = Number(rc[k]) || 0; if (!v || typeof rc[k] !== 'number') return; rawTot[k] = (rawTot[k] || 0) + v * (Number(q.batches) || 0); });
           /* packaging used = cartons × per-carton recipe */
           if (P && q.boxes > 0) { var key = Object.keys(P.recipes || {}).filter(function (k) { return k.indexOf(q.product + '|' + q.size + '|') === 0; }).sort(function (a2, b2) { return (b2.indexOf('Yamama') >= 0) - (a2.indexOf('Yamama') >= 0); })[0]; var pr = key ? P.recipes[key] : null; if (pr) Object.keys(pr).forEach(function (k) { pkTot[k] = (pkTot[k] || 0) + pr[k] * q.boxes; }); }
         });
@@ -690,8 +692,13 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
         if (o.notes) out.push('  NOTES: ' + String(o.notes).slice(0, 700));
       });
       if (!rows.length) out.push('No production saved in the Line Planner for this day.');
-      out.push('\n== RAW MATERIALS USED (batches used × recipe in use) ==');
-      Object.keys(rawTot).forEach(function (k) { var v = rawTot[k], u = munit(k), kg = KG[k] ? v * KG[k] : (u === 'kg' ? v : null); out.push(mname(k) + ': ' + Math.round(v * 100) / 100 + ' ' + u + (kg != null && u !== 'kg' ? ' = ' + Math.round(kg) + ' kg' : '')); });
+      out.push('\n== RAW MATERIALS USED (batches made × recipe) · LEFT NOW ==');
+      try { await context(); } catch (e) {}
+      var FR = (DATA && DATA.fc && DATA.fc.results) || [], tdy = (DATA && DATA.today) || '';
+      Object.keys(rawTot).forEach(function (k) { var v = rawTot[k], u = munit(k), kg = KG[k] ? v * KG[k] : (u === 'kg' ? v : null);
+        var r = FR.filter(function (x) { return x.id === k; })[0], left = '';
+        if (r) { var Dd = r.daily || [], y = Dd.filter(function (x) { return x.date < tdy; }).slice(-1)[0], ru = /^kg$/i.test(r.unit) ? 'kg' : r.unit + 's'; left = ' · left now ≈ ' + Math.round(y ? y.closing : r.stockNow).toLocaleString('en-US') + ' ' + ru; }
+        out.push(mname(k) + ': ' + Math.round(v * 100) / 100 + ' ' + u + (kg != null && u !== 'kg' ? ' = ' + Math.round(kg).toLocaleString('en-US') + ' kg' : '') + left); });
       if (!Object.keys(rawTot).length) out.push('none');
       out.push('\n== PACKAGING USED (cartons × packaging recipe) ==');
       var pname = function (k) { var it = P && (P.items || []).filter(function (x) { return x.id === k; })[0]; return it ? it.name : k; };
@@ -754,6 +761,51 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var fc = (await A.planner.list('plans').catch(function () { return []; })).map(function (x) { return x.data; }).filter(function (p) { return p && inR(p.date, a); });
       fc.forEach(function (p) { out.push('Line Planner forecast ' + p.date + ' ' + p.sec + ': ' + ((p.out && p.out.runs) || []).map(function (r) { return r.product + ' ' + r.size + ' about ' + r.boxesP50 + ' ctn (' + r.boxesP10 + '–' + r.boxesP90 + '), finish ' + r.end; }).join(' + ')); });
       return out.length ? cut(out.join('\n'), 8000) : 'No plan saved for those dates (plan covers ' + (pl.from || '?') + ' to ' + (pl.to || '?') + ').';
+    },
+    suggest_plan: async function (a) {
+      var act = (await A.planner.list('actuals')).map(function (x) { return x.data || {}; }), NM = { GM: 'Grenadine Molasses', RW: 'Rose Water', BW: 'Blossom Water', LS: 'Lemon Substitute', WV: 'White Vinegar', FC: 'Fruit Cordial' }, LIGHT = { WV: 1, RW: 2, BW: 3, LS: 4, FC: 5, GM: 6 };
+      var rate = function (p, z, sec) { var v = []; act.forEach(function (o) { if (!o || o.sec !== sec || o.partial || o.excludeFromLearning) return; var rs = (o.runs && o.runs.length) ? o.runs : [o]; if (rs.length !== 1) return; var r = rs[0]; if (r.product === p && String(r.size || '').toLowerCase() === z.toLowerCase() && +r.boxes > 0) v.push({ c: +r.boxes, d: o.date }); });
+        v.sort(function (x, y) { return x.d < y.d ? -1 : 1; }); v = v.slice(-15); return v.length ? Math.round(v.reduce(function (t, x) { return t + x.c; }, 0) / v.length) : null; };
+      var items = String(a.items || '').split(/[;\n,]+/).map(function (t) { var m = t.trim().match(/^([A-Za-z]{2})\s*([\d.]+\s*(?:ml|l|kg|g))?\s*(\d[\d,]*)?/i); if (!m) return null; var p = m[1].toUpperCase(), z = (m[2] || '').replace(/\s/g, '').replace(/^1l$/i, '1L').replace(/L$/, 'L'); return NM[p] ? { p: p, z: z || (p === 'LS' || p === 'WV' ? '1L' : '750ml'), c: m[3] ? +m[3].replace(/,/g, '') : null } : null; }).filter(Boolean);
+      if (!items.length) return 'Give the products like: BW 750ml 3000; BW 300ml 2000; RW 750ml; GM 750ml 6000';
+      var assumed = false; items.forEach(function (it) { it.r1 = rate(it.p, it.z, 'S1'); it.r2 = rate(it.p, it.z, 'S2'); if (!it.c) { it.c = /300/.test(it.z) ? 1729 : /1L/i.test(it.z) ? 2016 : 1540; assumed = true; } });
+      var n = items.length, best = null;
+      for (var m = 0; m < (1 << n); m++) { var t = [0, 0], ok = true; for (var i = 0; i < n; i++) { var L = (m >> i) & 1, r = L ? items[i].r2 : items[i].r1; if (!r) { ok = false; break; } t[L] += items[i].c / r; }
+        if (!ok) continue; var span = Math.max(t[0], t[1]), sum = t[0] + t[1]; if (!best || span < best.span - 0.01 || (Math.abs(span - best.span) < 0.01 && sum < best.sum)) best = { m: m, span: span, sum: sum, t: t }; }
+      if (!best) return 'Not enough Line Planner days to know the speed of: ' + items.filter(function (x) { return !x.r1 && !x.r2; }).map(function (x) { return x.p + ' ' + x.z; }).join(', ') + '. Speeds known: ' + items.map(function (x) { return x.p + ' ' + x.z + ' L1 ' + (x.r1 || '–') + ', L2 ' + (x.r2 || '–'); }).join(' · ');
+      var start = a.start || addD(DATA && DATA.today ? DATA.today : new Date().toISOString().slice(0, 10), 1), out = ['SUGGESTED PLAN (speeds = average cartons a day of the last full single-product days in the Line Planner; Friday off)' + (assumed ? '. Products without cartons were taken as one truck each (22 pallets 750 ml = 1,540; 24 pallets 300 ml = 1,729; 1 L = 2,016).' : '')];
+      [0, 1].forEach(function (L) {
+        var mine = items.filter(function (x, i) { return ((best.m >> i) & 1) === L; }).sort(function (x, y) { return (LIGHT[x.p] || 5) - (LIGHT[y.p] || 5) || (x.p < y.p ? -1 : x.p > y.p ? 1 : 0); });
+        out.push('\nLINE ' + (L + 1) + ' · about ' + (Math.round(best.t[L] * 10) / 10) + ' working days');
+        var d = start, left = 0;
+        mine.forEach(function (x, k) { var r = L ? x.r2 : x.r1, o = L ? x.r1 : x.r2, days = x.c / r;
+          while (new Date(d + 'T00:00:00Z').getUTCDay() === 5) d = addD(d, 1);
+          var why = o ? (r >= o ? 'faster on this line (' + r + ' a day vs ' + o + ' on Line ' + (L ? 1 : 2) + ')' : 'slower here (' + r + ' vs ' + o + ') but this keeps both lines busy and finishing together') : 'only this line has run it (' + r + ' a day)';
+          var ord = k === 0 ? 'starts first' + (mine.length > 1 ? (mine[1].p === x.p ? ' (same product next: only a size change)' : ' (lighter product first: the big clean comes once, at the end)') : '') : (mine[k - 1].p === x.p ? 'right after ' + x.p + ' ' + mine[k - 1].z + ': only a size change' : 'after the lighter product');
+          var from = d; var rem = days; while (rem > 1) { d = addD(d, 1); if (new Date(d + 'T00:00:00Z').getUTCDay() === 5) continue; rem -= 1; }
+          out.push((k + 1) + '. ' + NM[x.p] + ' ' + x.z + ' · ' + x.c.toLocaleString('en-US') + ' ctn · ≈ ' + (Math.round(days * 10) / 10) + ' days at ' + r + ' ctn/day · ' + from + ' to ' + d + ' · ' + why + ' · ' + ord + '.');
+          if (rem < 0.95) { /* the next run starts the same day */ } else d = addD(d, 1); });
+      });
+      var oneLine = items.reduce(function (t, x) { var r = Math.max(x.r1 || 0, x.r2 || 0); return t + x.c / (r || 1); }, 0);
+      out.push('\nBOTH LINES FINISH in about ' + (Math.round(best.span * 10) / 10) + ' working days (one line alone would need about ' + (Math.round(oneLine * 10) / 10) + '). Changeovers kept to the minimum: each product runs in one block.');
+      return out.join('\n');
+    },
+    review_plan: async function () {
+      var d = await docsAll(), pl = d.plan || {}, LD = pl.lineDays || {}, act = (await A.planner.list('actuals')).map(function (x) { return x.data || {}; }), LIGHT = { WV: 1, RW: 2, BW: 3, LS: 4, FC: 5, GM: 6 };
+      var today = (DATA && DATA.today) || new Date().toISOString().slice(0, 10), out = [], days = Object.keys(LD).sort().filter(function (k) { return k >= today; });
+      if (!days.length) return 'No factory plan from today. The saved plan covers ' + (pl.from || '?') + ' to ' + (pl.to || '?') + '.';
+      var rate = function (p, z, sec) { var v = []; act.forEach(function (o) { if (!o || o.sec !== sec || o.partial || o.excludeFromLearning) return; var rs = (o.runs && o.runs.length) ? o.runs : [o]; if (rs.length !== 1) return; var r = rs[0]; if (r.product === p && String(r.size || '') === z && +r.boxes > 0) v.push(+r.boxes); }); v = v.slice(-15); return v.length ? Math.round(v.reduce(function (t, x) { return t + x; }, 0) / v.length) : null; };
+      var first = days[0]; out.push('PLAN from ' + first + ' to ' + days[days.length - 1] + '. START FIRST on ' + first + ':');
+      ['SEC-1', 'SEC-2'].forEach(function (s, i) { var e = (LD[first] || {})[s] || [], sec = i ? 'S2' : 'S1', oth = i ? 'S1' : 'S2'; if (!e.length) { out.push('Line ' + (i + 1) + ': nothing planned.'); return; }
+        var f = e.slice().sort(function (x, y) { return (LIGHT[x.product] || 5) - (LIGHT[y.product] || 5); })[0], a1 = rate(f.product, f.size, sec), o1 = rate(f.product, f.size, oth);
+        out.push('Line ' + (i + 1) + ': ' + f.product + ' ' + f.size + (e.length > 1 ? ' then ' + e.filter(function (x) { return x !== f; }).map(function (x) { return x.product + ' ' + x.size; }).join(', ') : '') + ' · ' + (a1 ? a1 + ' ctn/day here' : 'not run here before') + (o1 ? ', ' + o1 + ' on Line ' + (i ? 1 : 2) : ', never run on Line ' + (i ? 1 : 2)) + '.'); });
+      out.push('\nCHECKS:'); var n0 = out.length, seen = {};
+      days.slice(0, 14).forEach(function (k) { var l1 = (LD[k] || {})['SEC-1'] || [], l2 = (LD[k] || {})['SEC-2'] || [];
+        [[l1, l2, 1], [l2, l1, 2]].forEach(function (q) { if (q[0].length > 1 && !q[1].length) out.push(k + ': Line ' + q[2] + ' has ' + q[0].length + ' products while Line ' + (q[2] === 1 ? 2 : 1) + ' is empty: move one product to the empty line.');
+          q[0].forEach(function (x) { var key = x.product + x.size + q[2]; if (seen[key]) return; seen[key] = 1; var a1 = rate(x.product, x.size, q[2] === 1 ? 'S1' : 'S2'), o1 = rate(x.product, x.size, q[2] === 1 ? 'S2' : 'S1'); if (a1 && o1 && o1 > a1 * 1.05) out.push(x.product + ' ' + x.size + ' is on Line ' + q[2] + ' (' + a1 + ' a day) but Line ' + (q[2] === 1 ? 2 : 1) + ' makes ' + o1 + ' a day: move it if that line is free.'); });
+          if (q[0].length > 1) { var s2 = q[0].slice().sort(function (x, y) { return (LIGHT[x.product] || 5) - (LIGHT[y.product] || 5); }); if (s2[0] !== q[0][0]) out.push(k + ' Line ' + q[2] + ': start with ' + s2[0].product + ' ' + s2[0].size + ' (lighter first, one big clean at the end).'); } }); });
+      if (out.length === n0) out.push('No problems: each product is on its faster line or the only line that runs it, no line carries two products while the other is empty.');
+      return out.join('\n');
     },
     get_finished_goods: async function () {
       if (!window.ATICFinished) await loadScript('js/finished.js?v=sm1');
