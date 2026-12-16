@@ -30,7 +30,8 @@
   /* everything packed from the count onward */
   function compute() {
     var c = lastCount(), from = c ? (c.after ? addDays(c.date, 1) : c.date) : '9999', used = {}, rec = {}, days = {}, rows = [], miss = {}, iDays = {}, mainOf = {}, usedBy = {};
-    ACT.forEach(function (a) { var inStock = a.date >= from;
+    /* 16 Dec 2026: opening stock of today = everything packed up to yesterday */
+    ACT.forEach(function (a) { var inStock = a.date >= from && a.date < TODAY;
       var runs = (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly; }), d = dmg(a), first = true;
       runs.forEach(function (r) {
         var br = (P.brand || {})[a.id + '|' + r.product + '|' + r.size] || 'Yamama', key = r.product + '|' + r.size + '|' + br, R = P.recipes[key], u = {};
@@ -44,7 +45,7 @@
         if (inStock) days[a.date] = 1; rows.push({ a: a, r: r, brand: br, key: key, u: u, inStock: inStock });
       });
     });
-    (P.receipts || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
+    (P.receipts || []).filter(function (x) { return x.date >= from && x.date < TODAY; }).forEach(function (x) { rec[x.item] = (rec[x.item] || 0) + x.qty; });
     var adj = {}; (P.adjust || []).filter(function (x) { return x.date >= from; }).forEach(function (x) { adj[x.item] = (adj[x.item] || 0) + x.qty; });
     var nd = Object.keys(days).length, last = Object.keys(days).sort().pop();
     var pd = Object.keys(rows.reduce(function (o, x) { if (x.u) o[x.a.date] = 1; return o; }, {})).sort(), recentDays = pd.slice(-10), lastProd = pd[pd.length - 1] || null, rUse = {}, rDays = {}, rMain = {};
@@ -290,8 +291,8 @@
       return hd + (function () {
       var ub = C.usedBy[x.i.id] || {}, by = Object.keys(ub).sort(function (a, b) { return ub[b] - ub[a]; }), uf = usedFor(x.i.id);
       return '<div class="pcard st-' + x.st + '"><div class="row" style="justify-content:space-between;gap:6px"><div><div class="small muted" style="letter-spacing:.06em;text-transform:uppercase">' + esc(x.i.group) + '</div><h3>' + esc(x.i.name) + '</h3></div>' + STC[x.st] + '</div>' +
-        '<div class="pbig"><span class="small muted">Should have now (estimate)</span><b>' + n(x.now) + '</b><span class="small muted">pieces</span></div>' +
-        '<div class="pflow"><div><span>Counted ' + (C.count ? nice(C.count.date) : '') + '</span><b>' + n(x.cnt) + '</b></div><div class="op">+</div><div><span>Received</span><b>' + n(x.got) + '</b></div>' + (x.ad ? '<div class="op">±</div><div><span>Changed by hand</span><b>' + (x.ad > 0 ? '+' : '−') + n(Math.abs(x.ad)) + '</b></div>' : '') + '<div class="op">−</div><div><span>Used</span><b>' + n(x.use) + '</b></div><div class="op">=</div><div><span>Now</span><b>' + n(x.now) + '</b></div></div>' +
+        '<div class="pbig"><span class="small muted">Opening ' + nice(TODAY) + '</span><b>' + n(x.now) + '</b><span class="small muted">pieces</span></div>' +
+        '<div class="pflow"><div><span>Counted ' + (C.count ? nice(C.count.date) : '') + '</span><b>' + n(x.cnt) + '</b></div><div class="op">+</div><div><span>Received</span><b>' + n(x.got) + '</b></div>' + (x.ad ? '<div class="op">±</div><div><span>Changed by hand</span><b>' + (x.ad > 0 ? '+' : '−') + n(Math.abs(x.ad)) + '</b></div>' : '') + '<div class="op">−</div><div><span>Used</span><b>' + n(x.use) + '</b></div><div class="op">=</div><div><span>Opening ' + nice(TODAY) + '</span><b>' + n(x.now) + '</b></div></div>' +
         (by.length ? '<div class="small" style="margin-top:8px"><b>Used by</b> <span class="muted">since ' + nice(C.from) + '</span>: ' + by.map(function (k) { var p = k.split('|'); return esc(p[0] + ' ' + p[1]) + ' ' + n(ub[k]); }).join(' · ') + '</div>' : '') +
         (function () { var lr = C.rows.filter(function (q) { return q.u && q.u[x.i.id] > 0; }), ld = lr.map(function (q) { return q.a.date; }).sort().pop(); if (!ld) return ''; var on = {}, tot = 0; lr.filter(function (q) { return q.a.date === ld; }).forEach(function (q) { var k = q.r.product + ' ' + q.r.size; on[k] = (on[k] || 0) + q.u[x.i.id]; tot += q.u[x.i.id]; });
           return '<div class="small" style="margin-top:4px"><b>Last used</b> ' + nice(ld) + (ld === addDays(TODAY, -1) ? ' (yesterday)' : ld === TODAY ? ' (today)' : '') + ': <b>' + n(tot) + '</b>' + (Object.keys(on).length > 1 || true ? ' · ' + Object.keys(on).map(function (k) { return esc(k) + ' ' + n(on[k]); }).join(' · ') : '') + '</div>'; })() +
@@ -356,7 +357,7 @@
     return sc.length ? sc.filter(function (x) { return x.s === sc[0].s; }).map(function (x) { return x.i; }) : [];
   }
   function itemCard(x) {
-    return rcHead('📦 ' + esc(x.i.name), esc(x.i.group)) + '<div class="rc-list">' + rcRow(DOT[x.st] || 'idle', 'Should have now: ' + n(x.now) + ' pieces', 'counted ' + n(x.cnt) + (x.got ? ' + received ' + n(x.got) : '') + (x.ad ? ' ± ' + n(x.ad) + ' by hand' : '') + (x.use ? ' − used ' + n(x.use) : ''), String(STC[x.st] || '').replace(/<[^>]+>/g, ''), DOT[x.st]) +
+    return rcHead('📦 ' + esc(x.i.name), esc(x.i.group)) + '<div class="rc-list">' + rcRow(DOT[x.st] || 'idle', 'Opening ' + nice(TODAY) + ': ' + n(x.now) + ' pieces', 'counted ' + n(x.cnt) + (x.got ? ' + received ' + n(x.got) : '') + (x.ad ? ' ± ' + n(x.ad) + ' by hand' : '') + (x.use ? ' − used ' + n(x.use) : ''), String(STC[x.st] || '').replace(/<[^>]+>/g, ''), DOT[x.st]) +
       (x.enough ? rcRow('ok', 'Enough for about ' + n(x.enough.ctn) + ' cartons of ' + x.enough.of, x.left != null ? 'about ' + n(x.left, 0) + ' production days at the last 10 days\' pace (' + n(x.perDay) + '/day)' : '') : '') +
       rcRow('idle', 'A new order takes ' + (x.lead != null ? x.lead + ' days' : 'an unknown time'), x.onOrder ? n(x.onOrder) + ' expected' : 'nothing expected yet') + '</div>' + (usedFor(x.i.id).length ? '<div class="rc-note">Goes into: ' + esc(usedFor(x.i.id)[0]) + '</div>' : '');
   }
@@ -395,7 +396,7 @@
   var TABS = [['overview', 'Overview'], ['report', 'Stock report'], ['usage', 'Daily use & lots'], ['receiving', 'Received & expected'], ['breakage', 'Breakage'], ['recipes', 'What one carton takes'], ['stock', 'Stock table'], ['check', 'Count check'], ['count', 'All counts']];
   function render() {
     var C = compute(), m = $('#main');
-    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials</h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) + (C.count.after ? ' (after production)' : '') : '–') + ' count, minus what the line packed' + (C.last ? ' up to ' + nice(C.last) : '') + '. Raw materials are not touched.</p></div></div>';
+    var h = '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px"><div><h1 style="font-size:26px;margin:0">Packaging materials</h1><p class="muted" style="margin:4px 0 0">From the ' + (C.count ? nice(C.count.date) + (C.count.after ? ' (after production)' : '') : '–') + ' count, minus what the line packed up to ' + nice(addDays(TODAY, -1)) + ' = opening stock of ' + nice(TODAY) + '. Raw materials are not touched.</p></div></div>';
     h += '<div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">' + TABS.map(function (t) { return '<a class="btn' + (S.tab === t[0] ? ' primary' : '') + '" href="#' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div>';
     h += S.tab === 'check' ? vCheck() : S.tab === 'overview' ? vOver(C) : S.tab === 'report' ? vReport(C) : S.tab === 'usage' ? vUsage(C) : S.tab === 'receiving' ? vRecv() : S.tab === 'breakage' ? vBreak(C) : S.tab === 'recipes' ? vRec() : S.tab === 'count' ? vCount(C) : vStock(C);
     m.innerHTML = h;

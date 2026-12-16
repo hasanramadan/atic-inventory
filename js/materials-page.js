@@ -878,7 +878,8 @@ function fixNames() {
    "Now" = every finished day up to yesterday, plus today when today's actual is already in the Line Planner. */
 function stockNumbers(r) {
   var st = (run.cache && run.cache.model.stock[r.id]) || null; if (!st || st.qty == null || !st.asOf) return null;
-  var cut = (LP.days[TODAY] || (S.saved.daily && S.saved.daily.days && S.saved.daily.days[TODAY])) ? TODAY : U.addDays(TODAY, -1);
+  /* 16 Dec 2026: the card shows the OPENING stock of today: everything really made up to yesterday, nothing planned */
+  var cut = U.addDays(TODAY, -1);
   var used = r.usedSinceCount || 0, ws = r.weeks && r.weeks[0] ? r.weeks[0].start : null;
   (r.daily || []).forEach(function (x) { if (x.date > st.asOf && x.date <= cut && (!ws || x.date >= ws)) used += x.use; });
   var rec = 0; E.orderEvents((S.saved.orders && S.saved.orders.items) || []).forEach(function (o) { if (o.material === r.id && o.received && o.eta > st.asOf && o.eta <= cut) rec += Number(o.qty) || 0; });
@@ -896,8 +897,8 @@ function stockNumbers(r) {
     if (n) {
       if (!document.getElementById('rawbigcss')) document.head.insertAdjacentHTML('beforeend', '<style id="rawbigcss">.card .pbig{display:flex;align-items:baseline;gap:8px;margin:8px 0 6px;flex-wrap:wrap}.card .pbig b{font:600 30px var(--f-display,Montserrat,sans-serif);letter-spacing:-.01em}.card .pflow{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow:hidden;background:var(--surface-2,#f3f6f4);border-radius:10px;padding:8px 10px;margin-bottom:8px}.card .pflow div{display:flex;flex-direction:column;text-align:left}.card .pflow span{font-size:11px;color:var(--muted)}.card .pflow b{font-size:13px;white-space:nowrap}.card .pflow span{white-space:nowrap}.card{align-self:start}.card .pflow .op{font-weight:700;color:var(--muted);font-size:16px}.card .bysplit{display:flex!important;flex-wrap:wrap;gap:2px 8px;justify-content:flex-end}.card .bysplit span{display:inline!important}.card dl.stat{margin:6px 0 4px;row-gap:3px}.card .invline{margin-top:6px}</style>');
       var R0 = function (x) { return fmtN(Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 100) / 100); };
-      var big = '<div class="pbig"><span class="small muted">Est. left now</span><b>' + R0(Math.max(0, n.left)) + '</b><span class="small muted">' + esc(r.unit) + '</span></div>' +
-        '<div class="pflow"><div><span>Counted ' + U.nice(n.asOf) + '</span><b>' + R0(n.counted) + '</b></div><div class="op">+</div><div><span>Received</span><b>' + R0(n.received || 0) + '</b></div><div class="op">−</div><div><span>Used</span><b>' + R0(n.used) + '</b></div><div class="op">=</div><div><span>Now</span><b>' + R0(Math.max(0, n.left)) + '</b></div></div>';
+      var big = '<div class="pbig"><span class="small muted">Opening ' + U.nice(TODAY) + '</span><b>' + R0(Math.max(0, n.left)) + '</b><span class="small muted">' + esc(r.unit) + '</span></div>' +
+        '<div class="pflow"><div><span>Counted ' + U.nice(n.asOf) + '</span><b>' + R0(n.counted) + '</b></div><div class="op">+</div><div><span>Received</span><b>' + R0(n.received || 0) + '</b></div><div class="op">−</div><div><span>Used</span><b>' + R0(n.used) + '</b></div><div class="op">=</div><div><span>Opening ' + U.nice(TODAY) + '</span><b>' + R0(Math.max(0, n.left)) + '</b></div></div>';
       var hEnd = h.indexOf('</span></div>', h.indexOf('class="chip')) + '</span></div>'.length;
       h = h.slice(0, hEnd) + big + h.slice(hEnd);
       h = h.replace(/<dt>Stock now<\/dt><dd>[^<]*<\/dd>/, (!n.used && n.next ? '<dt>Starts using</dt><dd>' + U.nice(n.next.date) + '<span class="bysplit"><span>then about ' + fmtN(n.next.use) + ' ' + esc(r.unit) + ' a production day</span></span></dd>' : ''));
@@ -1458,7 +1459,7 @@ function perBatchOf(fc, matId, p) { // average amount of this material per batch
   var _vM3 = vMaterial;
   vMaterial = function (fc) {
     var h = _vM3(fc), r = fc.results.filter(function (x) { return x.id === S.mat; })[0], n = r && stockNumbers(r); if (!n) return h;
-    return h.replace(/<span class="l">Stock now<\/span><span class="v num">[^<]*<\/span><span class="small muted">[^<]*<\/span>/, '<span class="l">Est. left now</span><span class="v num">' + fmtN(Math.max(0, n.left)) + '</span><span class="small muted">counted ' + fmtN(n.counted) + ' on ' + U.nice(n.asOf) + ' · used ' + fmtN(n.used) + (n.received ? ' · received ' + fmtN(n.received) : '') + '</span>');
+    return h.replace(/<span class="l">Stock now<\/span><span class="v num">[^<]*<\/span><span class="small muted">[^<]*<\/span>/, '<span class="l">Opening ' + U.nice(TODAY) + '</span><span class="v num">' + fmtN(Math.max(0, n.left)) + '</span><span class="small muted">counted ' + fmtN(n.counted) + ' on ' + U.nice(n.asOf) + ' · used ' + fmtN(n.used) + (n.received ? ' · received ' + fmtN(n.received) : '') + '</span>');
   };
 })();
 
