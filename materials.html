@@ -34,6 +34,11 @@
 .advi.ok{border-left-color:#067647}.advi.sw{border-left-color:#2B79A8}
 .advi ul{margin:2px 0 2px 18px;padding:0}.advi .btn{align-self:flex-start;margin-top:4px}
 .okw{color:#067647;font-weight:600}
+.tbox{margin-top:12px;border-top:1px solid var(--line,#E0E6EC);padding-top:10px}
+.tbox summary{cursor:pointer;color:var(--brand,#18374B)}
+.tgrid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px}
+.tgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted,#5A6B7C)}
+.tadv{background:var(--surface,#fff);margin-top:10px}
 </style>
 </head><body>
 <div class="app"><aside class="rail" id="rail"></aside>
@@ -445,9 +450,9 @@ function runPE(r) {
       so the big clean is done once, after the dark, sticky product;
    3) the same product's sizes back to back, so there is only a size change between them. */
 var LIGHT = { WV: 1, RW: 2, BW: 3, LS: 4, FC: 5, GM: 6 };
-function planAdvice(runs, dv) {
-  if (!runs.length) return '';
-  var LD = dv.lineDays || {}, days = Object.keys(LD).sort().filter(function (d) { return d >= TODAY; }).slice(0, 14);
+function planAdvice(runs, dv, opt) {
+  if (!runs.length) return opt && opt.test ? '' : testBoxHTML();
+  var LD = dv.lineDays || {}, days = Object.keys(LD).sort().filter(function (d) { return (opt && opt.all) || d >= TODAY; }).slice(0, 14);
   var nm = function (x) { return PN[x.product] + (x.size ? ' ' + x.size : ''); };
   var items = [], firstDay = {};
   ['SEC-1', 'SEC-2'].forEach(function (L) {
@@ -480,10 +485,39 @@ function planAdvice(runs, dv) {
     h += '<div class="advi' + (it.same ? ' ok' : '') + '"><div><b>' + day + '</b> · two products: ' + (it.same ? '<span class="okw">order is good</span>' : 'start with <b>' + nm(it.rec[0]) + '</b>') + '</div>' +
       '<div class="small">Recommended: ' + it.rec.map(function (x, j) { return (j + 1) + '. ' + nm(x); }).join(' → ') + (it.same ? '' : ' <span class="muted">(now: ' + it.cur.map(nm).join(' → ') + ')</span>') + '</div>' +
       (it.why.length ? '<ul class="small">' + it.why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
-      (it.same ? '' : '<button type="button" class="btn" data-adv="' + it.rec.map(function (x) { return x.run; }).join(',') + '">Use this order</button>') + '</div>';
+      (it.same || (opt && opt.test) ? '' : '<button type="button" class="btn" data-adv="' + it.rec.map(function (x) { return x.run; }).join(',') + '">Use this order</button>') + '</div>';
   });
   if (end) h += '<p class="small muted" style="margin:8px 0 0">The plan runs until ' + U.nice(end) + '. After that nothing is planned yet.</p>';
+  if (!opt || !opt.test) h += testBoxHTML();
   return h + '</div>';
+}
+/* "Test a plan": try runs here and see the recommended order. Nothing is saved and the real plan does not change. */
+var TEST = { runs: [] };
+function testBoxHTML() {
+  var po = BASE.products.map(function (p) { return '<option value="' + p.id + '">' + PN[p.id] + '</option>'; }).join('');
+  var h = '<details class="tbox"' + (TEST.runs.length ? ' open' : '') + '><summary><b>Test a plan</b> <span class="small muted">· try products on a day and see what to start first · nothing is saved</span></summary>' +
+    '<div class="tgrid"><label>Day<input type="date" id="tD" value="' + (TEST.d || TODAY) + '"></label>' +
+    '<label>Line<select id="tL"><option value="SEC-1">Line 1</option><option value="SEC-2">Line 2</option><option value="both">Both lines</option></select></label>' +
+    '<label>Product<select id="tP">' + po + '</select></label><label>Size<select id="tZ"></select></label>' +
+    '<label>Batches<input type="number" id="tB" min="1" step="1" placeholder="e.g. 6" style="width:90px"></label>' +
+    '<button type="button" class="btn primary" id="tAdd">Add to test</button></div>';
+  if (TEST.runs.length) {
+    h += '<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>Product</th><th>Line</th><th>Day</th><th class="n">Batches</th><th></th></tr></thead><tbody>' + TEST.runs.map(function (r, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + PN[r.product] + ' ' + esc(r.size) + '</td><td>' + (r.lines === 'both' ? 'Both lines' : LINES[r.lines]) + '</td><td>' + U.nice(r.from) + '</td><td class="n">' + (r.batches || '–') + '</td><td><button type="button" class="btn ghost" data-trm="' + i + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
+    var adv = planAdvice(TEST.runs, deriveDays(TEST.runs, {}), { test: true, all: true });
+    h += '<div class="tres">' + adv.replace('<div class="advice">', '<div class="advice tadv">') + '</div>' +
+      '<div class="row" style="margin-top:8px"><button type="button" class="btn" id="tClr">Clear the test</button><span class="small muted">The real plan above is not changed.</span></div>';
+  } else h += '<p class="small muted" style="margin:8px 0 0">Example: Line 2, today, Grenadine Molasses 750ml 7 batches, then Rose Water 750ml 4 batches. Add both and the box shows which to start first and why.</p>';
+  return h + '</details>';
+}
+function wireTest() {
+  var P = $('#tP'); if (!P) return;
+  var sz = function () { $('#tZ').innerHTML = (SIZES[P.value] || []).map(function (z) { return '<option>' + z + '</option>'; }).join(''); };
+  P.onchange = sz; sz();
+  var keepOpen = function () { var y = window.scrollY; render(); window.scrollTo(0, y); var t = document.querySelector('.tbox'); if (t) t.open = true; };
+  $('#tAdd').onclick = function () { var d = $('#tD').value || TODAY; TEST.d = d; TEST.runs.push({ product: P.value, size: $('#tZ').value || '', from: d, to: d, lines: $('#tL').value, sat: 'same', batches: Math.round(Number($('#tB').value) || 0) || null }); keepOpen(); };
+  document.querySelectorAll('[data-trm]').forEach(function (b) { b.onclick = function () { TEST.runs.splice(+b.dataset.trm, 1); keepOpen(); }; });
+  var c = $('#tClr'); if (c) c.onclick = function () { TEST.runs = []; keepOpen(); };
 }
 function vForecast(fc) {
   var runs = planRuns(), dv = deriveDays(runs), until = horizonDate();
@@ -493,7 +527,7 @@ function vForecast(fc) {
   if (S.saved.plan && S.saved.plan.unsaved) h += '<div class="banner demo"><b>Not saved yet.</b> Check the runs below, then press Save plan so everyone sees them.</div>';
   // 1. runs
   h += '<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="font-size:17px">1 · What we will produce</h3>' + (S.saved.plan && S.saved.plan.source ? '<span class="small muted">From ' + esc(S.saved.plan.source) + '</span>' : '') + '</div>';
-  if (!runs.length) h += '<div class="empty">No production entered. Add a run below or import the factory manager\'s Excel. Until then the forecast uses the recent average pace.</div>';
+  if (!runs.length) h += '<div class="empty">No production entered. Add a run below or import the factory manager\'s Excel. Until then the forecast uses the recent average pace.</div>' + '<div class="advice">' + testBoxHTML() + '</div>';
   else h += '<div class="tablewrap"><table class="runtab"><thead><tr><th title="Drag to change which run starts first">Order</th><th>Product</th><th>Size</th><th>From</th><th>To</th><th>Lines (Sun–Thu)</th><th>Saturday</th><th class="n">Batches / day / line</th><th class="n">Cartons (optional)</th><th></th></tr></thead><tbody>' + runs.map(function (r, i) {
     var ln = r.lines === 'both' ? 'SEC-1' : r.lines, e = estBatches(r.product, r.size, ln), e2 = r.lines === 'both' ? estBatches(r.product, r.size, 'SEC-2') : null;
     var estTxt = '≈ ' + e.b + (e2 && e2.b !== e.b ? ' / ' + e2.b : '') + (e.src === 'Line Planner' ? ' from ' + e.n + ' Line Planner day' + (e.n === 1 ? '' : 's') : ' from history');
@@ -672,6 +706,7 @@ after.forecast = function (fc) {
     runs = []; stage([], src0(), {}); toast('Plan cleared. Import the new plan or add runs, then press Save plan. (Nothing is lost until you save.)');
   };
   $('#rSave').onclick = function () { savePlan(planRuns(), S.saved.plan && S.saved.plan.source); };
+  wireTest();
   /* reorder runs: drag the ≡ handle, or the ▲ ▼ buttons on a phone */
   var moveRun = function (a, b) { if (a === b || a < 0 || b < 0 || a >= runs.length || b >= runs.length) return; var x = runs.splice(a, 1)[0]; runs.splice(b, 0, x); stage(runs, src0()); toast('Order changed: ' + PN[x.product] + ' ' + (x.size || '') + ' is now number ' + (b + 1) + '. Press Save plan to keep it.'); };
   document.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.up; moveRun(i, i - 1); }; });
