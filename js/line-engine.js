@@ -496,11 +496,13 @@ const ENGINE = (() => {
   }
   // plans/actuals: arrays of stored docs. Returns rows for dates in [from, to], plus per-section and combined summaries.
   function compare(P, plans, actuals, opts = {}) {
-    actuals = (actuals || []).filter(a => a && !a.noRun && !a.excludeFromLearning); // unusual days stay on record but are left out of comparisons
+    /* 16 Dec 2026: unusual days are SHOWN (marked) but left out of every score, summary and the learning */
+    const shown = (actuals || []).filter(a => a && !a.noRun);
+    actuals = shown.filter(a => !a.excludeFromLearning);
     const from = opts.from || '0000', to = opts.to || '9999';
     const pmap = {}, amap = {};
     for (const p of plans || []) if (p && p.date >= from && p.date <= to) pmap[p.date + '_' + p.sec] = p;
-    for (const a of actuals || []) if (a && a.date >= from && a.date <= to) amap[a.date + '_' + a.sec] = a;
+    for (const a of shown) if (a && a.date >= from && a.date <= to) amap[a.date + '_' + a.sec] = a;
     const keys = [...new Set([...Object.keys(pmap), ...Object.keys(amap)])].sort();
     const rows = [];
     for (const k of keys) {
@@ -513,6 +515,7 @@ const ENGINE = (() => {
       }
       const { pm, am } = rowMetrics(P, plan, a);
       const row = { date: k.slice(0, 10), sec: k.slice(11), plan, actual: a || null, source, inputs, pm, am, notes: a ? [a.reasons, a.notes].filter(Boolean).join(' · ') : '' };
+      row.unusual = !!(a && a.excludeFromLearning);
       row.items = am ? am.runs.map(r => `${r.product} ${r.size}`).join(' + ') : (pm && pm.runs ? pm.runs.map(r => `${r.product} ${r.size}`).join(' + ') : (inputs ? `${inputs.product} ${inputs.size}` : ''));
       if (pm && am && am.boxes > 0) {
         row.boxesErr = (pm.boxes - am.boxes) / am.boxes;
@@ -537,15 +540,16 @@ const ENGINE = (() => {
     // both sections combined, per day
     const combined = [];
     for (const d of [...new Set(rows.map(r => r.date))].sort()) {
-      const rs = rows.filter(r => r.date === d && r.boxesErr != null);
+      const rs = rows.filter(r => r.date === d && r.boxesErr != null && !r.unusual);
       if (!rs.length) continue;
       const pb = sum(rs, r => r.pm.boxes), ab = sum(rs, r => r.am.boxes);
       combined.push({ date: d, sections: rs.map(r => r.sec), planBoxes: pb, actualBoxes: ab, boxesErr: ab > 0 ? (pb - ab) / ab : null,
         planStopPct: sum(rs, r => r.pm.stopMin) / Math.max(1, sum(rs, r => r.pm.workMin)), actStopPct: rs.every(r => r.am.stopMin != null) ? sum(rs, r => r.am.stopMin) / Math.max(1, sum(rs, r => r.am.workMin)) : null });
     }
-    const summary = summarize(rows);
-    const bySection = { S1: summarize(rows.filter(r => r.sec === 'S1')), S2: summarize(rows.filter(r => r.sec === 'S2')) };
-    const misses = rows.filter(r => r.boxesErr != null).sort((a, b) => Math.abs(b.boxesErr) - Math.abs(a.boxesErr)).slice(0, 3);
+    const counted = rows.filter(r => !r.unusual);
+    const summary = summarize(counted);
+    const bySection = { S1: summarize(counted.filter(r => r.sec === 'S1')), S2: summarize(counted.filter(r => r.sec === 'S2')) };
+    const misses = counted.filter(r => r.boxesErr != null).sort((a, b) => Math.abs(b.boxesErr) - Math.abs(a.boxesErr)).slice(0, 3);
     return { rows, summary, bySection, combined, misses };
   }
 

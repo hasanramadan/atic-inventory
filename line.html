@@ -361,7 +361,7 @@
 <script src="js/io.js?v=202611292030"></script>
 <script src="js/excel.js?v=202611291100"></script>
 <script src="js/word.js?v=202611291100"></script>
-<script src="js/line-engine.js?v=rp1"></script>
+<script src="js/line-engine.js?v=un1"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 // The engine is in js/line-engine.js (shared with ATIC BETA 2.0, Supply Planner and Forecast Results).
@@ -1046,7 +1046,7 @@ function renderCompare() {
     const p = r.pm, a = r.am;
     const err = r.boxesErr != null ? `<span class="${r.boxesErr > 0 ? 'pos' : 'neg'}">${sgn(r.boxesErr)}</span>` : '–';
     const drv = r.mainDriver ? `${esc(r.mainDriver.name)}${r.mainDriver.unit !== '' ? `<span class="tiny">${esc(String(r.mainDriver.plan))} vs ${esc(String(r.mainDriver.actual))} ${esc(r.mainDriver.unit)}</span>` : ''}` : (a ? '' : '<span class="tiny">no actual yet</span>');
-    return `<tr><td class="n">${r.date.slice(5)}<br><span class="tiny" title="Lot number">${esc((r.actual && r.actual.lot) || ATIC.lot(r.date))}</span></td><td>${r.sec}</td><td>${esc(r.items)}${r.source === 'reforecast' ? '<span class="tiny" title="No forecast was saved; the model re-forecast the day with what it knew before it">re-forecast</span>' : ''}</td>
+    return `<tr${r.unusual ? ' style="opacity:.6" title="Unusual day: kept on record, not counted in accuracy or learning"' : ''}><td class="n">${r.date.slice(5)}<br><span class="tiny" title="Lot number">${esc((r.actual && r.actual.lot) || ATIC.lot(r.date))}</span></td><td>${r.sec}</td><td>${esc(r.items)}${r.unusual ? '<span class="tiny">Unusual day · not counted</span>' : ''}${r.source === 'reforecast' ? '<span class="tiny" title="No forecast was saved; the model re-forecast the day with what it knew before it">re-forecast</span>' : ''}</td>
       <td class="n">${fp(p && p.boxes)}</td><td class="n">${fp(a && a.boxes)}</td><td class="n">${err}</td>
       <td class="n">${fa(p && p.closing, a && a.closing, fmt1)}</td><td class="n">${fa(p && p.stopPct, a && a.stopPct, x => pct(x))}</td>
       <td class="n">${fa(p && p.changeMin, a && a.changeMin)}</td><td class="n">${fa(p && p.prepMin, a && a.prepMin)}</td><td class="n">${fa(p && p.cleanMin, a && a.cleanMin)}</td>
