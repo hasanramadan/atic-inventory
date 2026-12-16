@@ -303,8 +303,21 @@
   function sampleSpec(ld, picks) {
     if (ld && ld.status === 'loaded') { var o = {}; (picks || ld.picks || []).forEach(function (p) { if (p.sample) o[p.line] = (o[p.line] || 0) + p.qty; }); return o; }
     var own = (F.tsamples || {})[tkey(ld && ld.dest, ld && ld.dn)] || {}, out = {};
-    Object.keys(own).forEach(function (id) { if (id.indexOf('|') < 0 && Number(own[id]) > 0) out[id] = Number(own[id]); }); return out;
+    /* 16 Dec 2026: production lot ids contain "|" (p2026-12-13_S2|GM|750ml); only old item keys like "GM|750ml" are skipped */
+    Object.keys(own).forEach(function (id) { if (!isOldKey(id) && id.indexOf('__') !== 0 && Number(own[id]) > 0) out[id] = Number(own[id]); });
+    /* every truck takes 1 sample carton from its newest lot, on top of its cartons, unless samples were set or cleared by hand */
+    if (!Object.keys(out).length && !own.__none) { var last = newestLine(picks || (ld && ld.picks) || []); if (last) out[last] = 1; }
+    return out;
   }
+  function isOldKey(id) { return id.indexOf('|') >= 0 && !/^p\d{4}-\d\d-\d\d_/.test(id); }
+  function newestLine(picks) {
+    var best = null, bd = '';
+    (picks || []).forEach(function (p) { if (p.sample || !(p.qty > 0)) return; var m = /^p(\d{4}-\d\d-\d\d)/.exec(p.line), d = m ? m[1] : '';
+      if (!d) { var l = (linesMemoF() || []).filter(function (x) { return x.id === p.line; })[0]; d = (l && (l.prod || '')) || ''; }
+      if (!best || d >= bd) { best = p.line; bd = d; } });
+    return best;
+  }
+  function linesMemoF() { return (F && F.lines) || []; } /* raw lines only: calling lines() here could loop through the trucks */
   function sampleTotal(spec) { return Object.keys(spec || {}).reduce(function (t, k) { return t + (Number(spec[k]) || 0); }, 0); }
   function withSamples(picks, ld) {
     var out = picks.filter(function (p) { return !p.sample; }).map(function (p) { return Object.assign({}, p); }), spec = sampleSpec(Object.assign({}, ld, { status: 'planned' }), picks);
@@ -328,12 +341,12 @@
       var sp = x.picks.filter(function (p) { return p.sample && p.line === id; });
       if (sp.length) { sp[0].qty = q; sp.slice(1).forEach(function (p) { p.qty = 0; }); } else if (q > 0) x.picks.push({ line: id, qty: q, sample: true });
       x.picks = x.picks.filter(function (p) { return !(p.sample && !(p.qty > 0)); }); });
-    if (!done) { F.tsamples = F.tsamples || {}; var cur = F.tsamples[key] || {}; Object.keys(cur).forEach(function (k) { if (k.indexOf('|') >= 0) delete cur[k]; });
+    if (!done) { F.tsamples = F.tsamples || {}; var cur = F.tsamples[key] || {}; Object.keys(cur).forEach(function (k) { if (isOldKey(k)) delete cur[k]; });
       /* a sample from a lot already on this truck is one of the truck's own cartons: that lot's cartons on the truck go down by the same amount (1,540 + 1 sample = 1,541) */
       var old = Number(cur[id]) || 0, delta = q - old;
       if (delta) { (F.alloc = F.alloc || {}); var al = F.alloc[id] || (function () { var l = lines().filter(function (x) { return x.id === id; })[0]; return l && l.alloc.length ? (F.alloc[id] = l.alloc.map(function (x) { return Object.assign({}, x); })) : null; })();
         var a = al && al.filter(function (x) { return x.dn && tkey(x.dest, x.dn) === key; })[0]; if (a) a.qty = Math.max(0, Math.round((a.qty - delta) * 2) / 2); }
-      if (q > 0) cur[id] = q; else delete cur[id]; F.tsamples[key] = cur; }
+      if (q > 0) { cur[id] = q; delete cur.__none; } else { delete cur[id]; if (!Object.keys(cur).some(function (k) { return k.indexOf('__') !== 0; })) cur.__none = 1; } F.tsamples[key] = cur; }
     save();
   }
   /* ---------- Delivery note: one printable page per truck ---------- */
