@@ -37,7 +37,7 @@
       (a.runs || []).filter(function (r) { return r.boxes > 0 && !r.prepOnly && !(a.lot && inFile[String(a.lot) + '|' + r.product + '|' + r.size]); }).forEach(function (r) {
         var pe = peOf(a, r), base = 'p' + a.id + '|' + r.product + '|' + r.size, split = pe.length > 1 && pe.every(function (q) { return q.ctn > 0; }) && pe.reduce(function (t, q) { return t + q.ctn; }, 0) === r.boxes;
         (split ? pe : [pe[0] || {}]).forEach(function (q, j) {
-          out.push({ id: base + (split && j ? '#' + j : ''), name: NAMES[r.product] || r.product, product: r.product, brand: 'Yamama', size: r.size, section: a.sec, qty: split ? q.ctn : r.boxes, prod: q.p || null, exp: q.e || null, lot: a.lot || '', dest: '', dn: '', loadDate: null, remark: !split && pe.length > 1 ? 'Two P/E in this run: ' + pe.map(function (x) { return 'P ' + nice(x.p) + ' E ' + nice(x.e) + (x.ctn ? ' (' + n(x.ctn) + ')' : ''); }).join(' + ') : '', src: 'line' });
+          out.push({ id: base + (split && j ? '#' + j : ''), name: NAMES[r.product] || r.product, product: r.product, brand: 'Yamama', size: r.size, section: a.sec, qty: split ? q.ctn : r.boxes, prod: q.p || null, exp: q.e || null, lot: (split && q.lot) || a.lot || '', dest: '', dn: '', loadDate: null, remark: !split && pe.length > 1 ? 'Two P/E in this run: ' + pe.map(function (x) { return 'P ' + nice(x.p) + ' E ' + nice(x.e) + (x.ctn ? ' (' + n(x.ctn) + ')' : ''); }).join(' + ') : '', src: 'line' });
         });
       });
     });
@@ -58,7 +58,7 @@
   }
   /* P and E of a run: the Line report first (it can have two P/E with cartons), then the saved lot dates */
   function peOf(a, r) {
-    if (r && r.pe && r.pe.length) return r.pe.map(function (q) { return { p: q.p, e: q.e, ctn: r.pe.length > 1 ? q.ctn : (q.ctn || r.boxes) }; });
+    if (r && r.pe && r.pe.length) return r.pe.map(function (q) { return { p: q.p, e: q.e, lot: q.lot || null, ctn: r.pe.length > 1 ? q.ctn : (q.ctn || r.boxes) }; });
     var t = a.notes || '', re = /P\s*(\d{1,2})\/(\d{1,2})\/(\d{4})[,;]?\s*E\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/g, m, out = [];
     var iso = function (d, mo, y) { return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2); };
     while ((m = re.exec(t))) { var af = t.slice(m.index + m[0].length, m.index + m[0].length + 40), bf = t.slice(Math.max(0, m.index - 40), m.index), c = (af.match(/^\)?:?\s*([\d,]+)\s*cartons/) || bf.match(/([\d,]+)\s*cartons\s*\(?$/) || [])[1]; out.push({ p: iso(m[1], m[2], m[3]), e: iso(m[4], m[5], m[6]), ctn: c ? +c.replace(/,/g, '') : null }); }
