@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b11"></script>
+<script src="js/assistant.js?v=b12"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -318,7 +318,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     if (R.day && !R.tools.length) R.tools = ['get_day'];
     R.tools = R.tools.filter(allowed); if (LABONLY && !R.tools.length) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
-      var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : (fn === 'get_sales' || fn === 'get_pending_orders') ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : (fn === 'get_sales' || fn === 'get_pending_orders' || fn === 'get_trucks_to_send') ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
       var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
       li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
