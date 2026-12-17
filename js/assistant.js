@@ -944,6 +944,20 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var CLN = function (d) { return ((D.CL || [])[d.c] || [''])[0]; }, low = function (x) { return String(x || '').toLowerCase(); };
       /* client: given, or found in the question (e.g. "Abudawood"); type: invoices, sales support (credit notes) or all */
       var cl = low(a.client), q = low(a.question);
+      /* 17 Dec 2026: the period comes from the question when no dates were passed ("this month", "last month", "today", "November", "2025"...) */
+      if (!a.from && !a.to && q) { var T0 = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), Y = +T0.slice(0, 4), M = +T0.slice(5, 7), pad = function (n) { return (n < 10 ? '0' : '') + n; }, eom = function (y, m) { return y + '-' + pad(m) + '-' + pad(new Date(Date.UTC(y, m, 0)).getUTCDate()); };
+        var MN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], mi = -1; MN.forEach(function (x, i) { if (new RegExp('\\b' + x).test(q)) mi = i; });
+        var yq = (q.match(/\b(20\d\d)\b/) || [])[1];
+        if (/this month|الشهر هذا|هالشهر|month to date|mtd/.test(q)) { a.from = Y + '-' + pad(M) + '-01'; a.to = T0; }
+        else if (/last month|previous month|الشهر الماضي/.test(q)) { var lm = M === 1 ? 12 : M - 1, ly = M === 1 ? Y - 1 : Y; a.from = ly + '-' + pad(lm) + '-01'; a.to = eom(ly, lm); }
+        else if (/yesterday|امبارح|أمس/.test(q)) { a.from = a.to = addD(T0, -1); }
+        else if (/today|اليوم/.test(q)) { a.from = a.to = T0; }
+        else if (/this week|هالأسبوع/.test(q)) { var wd = new Date(T0 + 'T00:00:00Z').getUTCDay(); a.from = addD(T0, -((wd + 1) % 7)); a.to = T0; }
+        else if (/last week|الأسبوع الماضي/.test(q)) { var wd2 = new Date(T0 + 'T00:00:00Z').getUTCDay(), st = addD(T0, -((wd2 + 1) % 7)); a.from = addD(st, -7); a.to = addD(st, -1); }
+        else if (mi >= 0) { var yy = yq ? +yq : (mi + 1 > M ? Y - 1 : Y); a.from = yy + '-' + pad(mi + 1) + '-01'; a.to = eom(yy, mi + 1); }
+        else if (/this year|هالسنة|السنة هذه|ytd/.test(q)) { a.from = Y + '-01-01'; a.to = T0; }
+        else if (/last year|السنة الماضية/.test(q)) { a.from = (Y - 1) + '-01-01'; a.to = (Y - 1) + '-12-31'; }
+        else if (yq) { a.from = yq + '-01-01'; a.to = yq + '-12-31'; } }
       if (!cl && q) { var names = {}; (D.CL || []).forEach(function (c) { names[c[0]] = 1; }); Object.keys(names).forEach(function (nm) { var w = low(nm).split(/[^a-z0-9]+/).filter(function (x) { return x.length > 3 && ['company', 'trading', 'group', 'llc', 'technical', 'general'].indexOf(x) < 0; }); if (w.some(function (x) { return q.indexOf(x) >= 0; })) cl = cl ? cl + '|' + low(nm) : low(nm); }); }
       var ty = a.type || (/sales support|credit|refund|return|rinv|مرتجع|دعم/.test(q) ? 'sales_support' : /invoice|فاتور/.test(q) && !/support/.test(q) ? 'invoices' : 'all');
       var rows = (D.INV || []).filter(function (d) { return inR(d.d, a) && (!cl || cl.split('|').some(function (c) { return low(CLN(d)).indexOf(c) >= 0 || c.indexOf(low(CLN(d))) >= 0; })) && (ty === 'all' || (ty === 'sales_support' ? d.rf : !d.rf)); });
