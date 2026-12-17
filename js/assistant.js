@@ -647,6 +647,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     ['get_lab_stock', 'Lab stock (apparatus, reagents and media, equipment): quantity, place, expiry date, and which items are EXPIRED, expiring within 90 days, finished, or hazardous.', { filter: 'optional: expired, soon, out, hazard, or a name to search' }],
     ['get_receipts', 'Materials received (raw materials and packaging) between two dates, and purchase orders.', { from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }],
     ['get_material', 'One raw material in detail: stock, counts, daily use and closing stock day by day, deliveries, run-out date.', { name: 'material name, e.g. sugar' }],
+    ['get_trucks_to_send', 'TRUCKS STILL TO SEND for sales: how many trucks are still pending / to send / to load for the sales orders NOT INVOICED yet, in total and per client, with what goes on each truck. Use this for every question about trucks pending, trucks to send, trucks remaining for sales or for a client. (get_loadings is only for trucks already planned in Finished goods with a DN, or loaded.)', { client: 'client name (optional)' }],
     ['get_pending_orders', 'Pending sales orders: confirmed orders (SO numbers) with cartons NOT INVOICED yet, from the Pending orders report: client, order date, each product with cartons ordered, invoiced and still to invoice, and the value still to invoice. Only for people allowed to see sales.', { client: 'optional client name', question: 'the person\'s question' }],
     ['get_sales', 'Sales (invoices and sales support = credit notes, before VAT, by invoice date): totals, totals by client, and every document. Filter by client and type. Only for people allowed to see sales.', { client: 'optional: client name, e.g. Abudawood, Lebanese Fruits, Gulf Technical, Kuwait Proteins', type: 'optional: invoices, sales_support or all', from: 'YYYY-MM-DD (optional: leave out for the whole history)', to: 'YYYY-MM-DD (optional: leave out for up to today)' }]
   ].map(function (t) { var props = {}, req = []; Object.keys(t[2]).forEach(function (k) { props[k] = { type: 'string', description: t[2][k] }; if (!/optional/.test(t[2][k])) req.push(k); }); return { type: 'function', function: { name: t[0], description: t[1], parameters: { type: 'object', properties: props, required: req } } }; });
@@ -888,6 +889,32 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       if (!r) return 'No material called "' + a.name + '". Materials: ' + DATA.fc.results.map(function (x) { return x.name; }).join(', ');
       var today = DATA.today, rows = (r.daily || []).filter(function (x) { return x.date >= addD(today, -14) && x.date <= addD(today, 45); });
       var U = /^kg$/i.test(r.unit) ? 'kg' : r.unit + 's'; return cut('UNIT: every number below is in ' + U.toUpperCase() + (U === 'kg' ? '' : ' (NOT kg; say ' + U + ')') + '. ' + r.name + ' · counted ' + r.stockCounted + ' ' + U + ' on the last physical count · ' + matNow(r, today, U) + ' · runs out ' + (r.runOut || 'not in 26 weeks') + (r.replacedBy ? ' · FINISHED, replaced by ' + r.replacedByName : '') + (r.openOrders && r.openOrders.length ? ' · coming: ' + r.openOrders.map(function (o) { return o.qty + ' on ' + o.eta; }).join(', ') : '') + '\nDay · use (' + U + ') · received (' + U + ') · closing stock (' + U + '):\n' + rows.map(function (x) { return x.date + ' · ' + n(x.use) + ' · ' + n(x.received) + ' · ' + n(x.closing); }).join('\n'), 7000);
+    },
+    get_trucks_to_send: async function (a) {
+      var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
+      var r = await A.sb.from('app_docs').select('data').eq('name', 'reports').single(), it = ((r.data && r.data.data && r.data.data.items) || []).filter(function (i) { return i.id === 'rpending'; })[0];
+      if (!it) return 'No Pending orders report saved yet.'; var h = it.html, i0 = h.indexOf('const D='), D = JSON.parse(h.slice(i0 + 8, h.indexOf('\n', i0)).replace(/;\s*$/, ''));
+      var FC = { 'Grenadine Molasses': 'GM', 'Lemon Substitute': 'LS', 'White Vinegar': 'WV', 'Orange Blossom Water': 'BW', 'Rose Water': 'RW', 'Cordial Syrup': 'FC' };
+      var CPP = { LS1L: 84, WV1L: 84, BW300: 84, BW750: 70, GM300: 72, GM500: 70, GM750: 70, RW300: 84, RW750: 70, FC710: 70, GM710: 70, 'WV3.785L': 54 };
+      var cpp = function (p) { var x = D.P[p] || []; return CPP[(FC[x[1]] || '') + String(x[2] || '').replace(/ml$/i, '')] || null; }, cap = function (p) { return /Lemon|Vinegar/.test((D.P[p] || [])[1]) ? 24 : 22; };
+      var PN = function (p) { var x = D.P[p] || []; return (x[1] || '') + ' ' + (x[2] || ''); }, cl = String(a.client || '').toLowerCase();
+      var by = {}, unk = 0;
+      (D.ORD || []).forEach(function (o) {
+        var cn = ((D.CL || [])[o.c] || [''])[0]; if (cl && cn.toLowerCase().indexOf(cl) < 0) return;
+        var m = {}; (o.L || []).forEach(function (l) { var left = (+l[1] || 0) - (+l[2] || 0); if (left <= 0.5) return; if (!cpp(l[0])) { unk += left; return; } m[l[0]] = (m[l[0]] || 0) + left; });
+        if (!Object.keys(m).length) return; var T = [], rest = {};
+        Object.keys(m).forEach(function (k) { var p = +k, cp = cpp(p), cc = cap(p), pal = m[k] / cp, full = Math.floor(pal / cc + 1e-9); for (var i = 0; i < full; i++) T.push({ so: o.n, it: [[p, cc * cp]] }); pal -= full * cc; if (pal > 0.05) (rest[cc] = rest[cc] || []).push([p, pal]); });
+        Object.keys(rest).forEach(function (cc) { cc = +cc; var cur = null; rest[cc].forEach(function (x) { var rr = x[1]; while (rr > 0.05) { if (!cur || cur.used >= cc - 0.05) { cur = { so: o.n, it: [], used: 0 }; T.push(cur); } var put = Math.min(rr, cc - cur.used); cur.it.push([x[0], Math.round(put * cpp(x[0]))]); cur.used += put; rr -= put; } }); });
+        var g = by[cn] = by[cn] || { T: [], ctn: 0 }; g.T = g.T.concat(T); g.ctn += Object.keys(m).reduce(function (t, k) { return t + m[k]; }, 0);
+      });
+      var L = Object.keys(by).sort(function (x, y) { return by[y].T.length - by[x].T.length || by[y].ctn - by[x].ctn; }), N = L.reduce(function (t, k) { return t + by[k].T.length; }, 0), C = L.reduce(function (t, k) { return t + by[k].ctn; }, 0);
+      var out = ['TRUCKS STILL TO SEND for sales orders not invoiced yet (Pending orders report' + (it.at ? ', updated ' + String(it.at).slice(0, 16).replace('T', ' ') : '') + '). Estimate: a full truck is 24 pallets for lemon and vinegar, 22 for the others; each SO fills its own trucks.',
+        'TOTAL: ' + N + ' trucks · ' + Math.round(C).toLocaleString('en-US') + ' cartons not invoiced' + (cl ? ' (client filter: ' + a.client + ')' : '') + '.', '', 'PER CLIENT:'];
+      L.forEach(function (k) { out.push('- ' + k + ': ' + by[k].T.length + ' truck' + (by[k].T.length === 1 ? '' : 's') + ' · ' + Math.round(by[k].ctn).toLocaleString('en-US') + ' ctn'); });
+      if (cl || L.length <= 3) L.forEach(function (k) { out.push('', k + ' trucks:'); by[k].T.forEach(function (t, i) { out.push('  ' + (i + 1) + '. ' + t.so + ': ' + t.it.map(function (x) { return PN(x[0]) + ' ' + x[1] + ' ctn'; }).join(' + ')); }); });
+      if (unk) out.push('', 'Not counted in trucks (no pallet size known): ' + Math.round(unk) + ' ctn.');
+      out.push('', 'Answer with the TOTAL first, then a table per client (client, trucks, cartons). These are trucks still to send for sales, NOT the trucks open in Finished goods.');
+      return out.join('\n');
     },
     get_pending_orders: async function (a) {
       var p = A.profile || {}; if (!(A.salesOK ? A.salesOK(p) : p.is_owner)) return 'Sales are private: only Mohamad (general manager), Bashar (financial manager) and Hasan (data analyst) can see sales.';
