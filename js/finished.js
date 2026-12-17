@@ -28,6 +28,9 @@
   function flag(dest) { var f = FLAGS.filter(function (x) { return x[0].test(dest || ''); })[0]; return f ? '<img class="flg" src="https://flagcdn.com/24x18/' + f[1] + '.png" alt="" title="' + f[2] + '" width="20" height="15">' : '<span class="flg nf">◆</span>'; }
   function destTag(l) { return l.dest ? '<span class="dtag">' + flag(l.dest) + '<b>' + esc(l.dest) + '</b>' + (l.dn ? '<span>DN ' + esc(l.dn) + '</span>' : '') + (l.loadDate ? '<span>' + nice(l.loadDate) + '</span>' : '') + '</span>' : '<span class="dtag free">Free · no destination</span>'; }
 
+  /* 17 Dec 2026: lots ALWAYS from old to new: lot number (YYDDD = made that day), then suffix, then production date */
+  function lotKey(l) { var lot = String(l.lot || ''), m = /^(\d{5})(.*)$/.exec(lot), d = /^p(\d{4}-\d\d-\d\d)/.exec(l.id || ''); return (m ? m[1] : '99999') + '|' + (d ? d[1] : (l.prod || '9999')) + '|' + (m ? m[2] : lot) + '|' + (l.id || ''); }
+  function byAge(a, b) { var x = lotKey(a), y = lotKey(b); return x < y ? -1 : x > y ? 1 : 0; }
   /* all lots: the count + runs packed after it */
   function lines() {
     var out = (F.lines || []).map(function (l) { return Object.assign({}, l); });
@@ -54,7 +57,7 @@
     var took = {}, plan = {};
     (F.loads || []).forEach(function (ld) { (ld.picks || []).forEach(function (p) { var t = ld.status === 'loaded' ? took : plan; t[p.line] = (t[p.line] || 0) + p.qty; }); });
     out.forEach(function (l) { l.loaded = took[l.id] || 0; l.planned = plan[l.id] || 0; l.left = l.qty - l.loaded; l.k = itemKey(l); var a = 0; l.alloc.forEach(function (x) { a += x.qty || 0; }); l.dq = Math.min(l.left, a); l.dest = l.alloc.length ? l.alloc.map(function (x) { return x.dest; }).join(', ') : ''; });
-    return out;
+    return out.sort(byAge);
   }
   /* P and E of a run: the Line report first (it can have two P/E with cartons), then the saved lot dates */
   function peOf(a, r) {
@@ -132,7 +135,7 @@
       var p = g.k.split('|'), im = IMG[p[0] + '|' + p[1]], col = COL[p[0]] || '#888', bh = /300/.test(p[1]) ? 150 : 178;
       var bottle = im ? '<img class="bt" src="img/products/' + im + '.webp" alt="" draggable="false" style="height:' + bh + 'px' + (p[2] ? ';filter:saturate(.55) brightness(.9)' : '') + '">' : '<div class="bt gl" style="height:150px;background:linear-gradient(180deg,' + shade(col, .35) + ',' + shade(col, -.2) + ')"></div>';
       return '<div class="fgc" style="--c:' + col + '"><div class="stagew"><div class="stage"><div class="plinth"></div>' + tower(g, max) + bottle + '</div></div><div class="pinfo"><h3>' + esc(itemName(g.k)) + '</h3><div class="nums"><div><b>' + n(g.t) + '</b><span>cartons</span></div><div><b>' + n1(g.t / cpp(g.k)) + '</b><span>pallets</span></div><div><b class="gd">' + n(g.d) + '</b><span>with destination</span></div><div><b>' + n(g.t - g.d) + '</b><span>free</span></div></div>' +
-        '<div class="lots">' + g.lots.sort(function (a, b) { return (a.prod || '9') < (b.prod || '9') ? -1 : 1; }).map(lotRow).join('') + '</div></div></div>';
+        '<div class="lots">' + g.lots.sort(byAge).map(lotRow).join('') + '</div></div></div>';
     }).join('') + '</div>' + (G.length ? '' : '<p class="muted">Nothing matches this filter.</p>');
     return h;
   }
@@ -141,7 +144,7 @@
   function loadInfo(ld, L) {
     var rows = (ld.picks || []).map(function (p, i) { var l = L.filter(function (x) { return x.id === p.line; })[0] || (p.lot ? { id: p.line, lot: p.lot, k: p.k || '?|?', prod: p.prod || null, exp: p.exp || null, left: 0 } : { lot: '?', k: '?|?' }); return { i: i, p: p, l: l, pal: p.qty / cpp(l.k) }; });
     /* 16 Dec 2026: lots always from old to new (production date, then lot number); samples last */
-    var age = function (r) { var m = /^p(\d{4}-\d\d-\d\d)/.exec(r.p.line || ''); return (r.l.prod || (m && m[1]) || '9999') + '|' + String(r.l.lot || '').padStart(12, '0') + '|' + (m ? m[1] : ''); };
+    var age = function (r) { return lotKey(Object.assign({}, r.l, { id: r.l.id || r.p.line })); };
     rows.sort(function (a, b) { return (!!a.p.sample - !!b.p.sample) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : a.i - b.i); });
     var pal = rows.reduce(function (t, r) { return t + r.pal; }, 0), ctn = rows.reduce(function (t, r) { return t + r.p.qty; }, 0);
     var prods = {}; rows.forEach(function (r) { if (!r.p.sample) prods[r.l.k] = 1; });
@@ -334,7 +337,7 @@
     var col = function (id) { var l = L.filter(function (x) { return x.id === id; })[0], p = (ld.picks || []).filter(function (q) { return q.line === id; })[0] || {}, k = (l && l.k) || p.k || '?'; return COL[k.split('|')[0]] || '#888'; };
     return '<div class="smpbox"><span class="smpt">Samples</span>' + (ids.length ? '' : '<span class="small muted">none</span>') +
       ids.map(function (id) { return '<span class="smp"><span class="dot" style="background:' + col(id) + '"></span>' + esc(lab(id)) + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(id) + '" data-d="-0.5">−</button>' : '') + ' <b>' + n1(spec[id]) + '</b>' + (ed ? ' <button class="mini" data-smp="' + key + '" data-k="' + esc(id) + '" data-d="0.5">+</button>' : '') + '</span>'; }).join('') +
-      (ed ? '<select class="smpadd" data-smpadd="' + key + '"><option value="">+ Add a sample from a lot…</option>' + L.filter(function (l) { return l.left >= 0.5 && ids.indexOf(l.id) < 0; }).sort(function (a, b) { var A1 = (a.prod || '9') + String(a.lot || '').padStart(12, '0'), B1 = (b.prod || '9') + String(b.lot || '').padStart(12, '0'); return a.k < b.k ? -1 : a.k > b.k ? 1 : A1 < B1 ? -1 : A1 > B1 ? 1 : 0; }).map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(lotLabel(l)) + ' (' + n(l.left) + ' ctn)</option>'; }).join('') + '</select>' : '') +
+      (ed ? '<select class="smpadd" data-smpadd="' + key + '"><option value="">+ Add a sample from a lot…</option>' + L.filter(function (l) { return l.left >= 0.5 && ids.indexOf(l.id) < 0; }).sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : byAge(a, b); }).map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(lotLabel(l)) + ' (' + n(l.left) + ' ctn)</option>'; }).join('') + '</select>' : '') +
       (ids.length ? '<span class="small muted">Total ' + n1(sampleTotal(spec)) + ' carton' + (sampleTotal(spec) === 1 ? '' : 's') + '</span>' : '') + '</div>';
   }
   function setSample(key, id, q) {
@@ -431,7 +434,7 @@
     $$('[data-fill]').forEach(function (b) { b.onclick = function () {
       var ld = ldOf(S.load), L = lines(), k = b.dataset.fill, I = loadInfo(ld, L), need = Math.floor((I.cap - I.pal) * cpp(k) + 1e-6);
       if (need <= 0) { A.toast('The load is already full'); return; }
-      L.filter(function (l) { return l.k === k && l.left - l.planned > 0 && (!l.alloc.length || !ld.dest || l.alloc.some(function (x) { return x.dest.toLowerCase() === ld.dest.toLowerCase(); })); }).sort(function (a, c) { return (a.prod || '9') < (c.prod || '9') ? -1 : 1; }).forEach(function (l) { if (need <= 0) return; var q = Math.min(need, l.left - l.planned); ld.picks.push({ line: l.id, qty: q }); need -= q; });
+      L.filter(function (l) { return l.k === k && l.left - l.planned > 0 && (!l.alloc.length || !ld.dest || l.alloc.some(function (x) { return x.dest.toLowerCase() === ld.dest.toLowerCase(); })); }).sort(byAge).forEach(function (l) { if (need <= 0) return; var q = Math.min(need, l.left - l.planned); ld.picks.push({ line: l.id, qty: q }); need -= q; });
       save();
     }; });
     $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
@@ -532,7 +535,7 @@
     var keys = Object.keys(site).concat(Object.keys(file)).filter(function (k, i, a) { return a.indexOf(k) === i; });
     var sig = function (a) { return a.map(function (x) { return (x.dest || '').toLowerCase() + ':' + (x.dn || '') + ':' + (x.qty || 0); }).sort().join('|'); };
     return keys.map(function (k) { var s = site[k], f = file[k]; return { k: k, s: s, f: f, item: (s || f).item, lot: (s || f).lot, prod: (f || s).prod, exp: (f || s).exp, sq: s ? s.qty : 0, fq: f ? f.qty : 0, destDiff: !!(s && f && sig(s.alloc) !== sig(f.dests)) }; })
-      .sort(function (a, b) { return a.item < b.item ? -1 : a.item > b.item ? 1 : a.lot < b.lot ? -1 : 1; });
+      .sort(function (a, b) { return a.item < b.item ? -1 : a.item > b.item ? 1 : byAge(a, b); });
   }
   function checkDialog(R) {
     if (!R || !R.rows.length) { A.toast('No finished goods lines found. The file needs a header row with Item, Qty and lot.'); return; }
