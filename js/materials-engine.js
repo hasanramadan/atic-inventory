@@ -72,6 +72,14 @@
     Object.keys(m.variants).forEach(function (p) { Object.keys(m.variants[p] || {}).forEach(function (v) {
       var r = m.variants[p][v]; ['SEC-1', 'SEC-2'].forEach(function (s) { var o = s === 'SEC-1' ? 'SEC-2' : 'SEC-1'; r[s] = Object.assign({}, r[s] || {}); Object.keys(r[o] || {}).forEach(function (k) { if (!(Number(r[s][k]) > 0) && Number(r[o][k]) > 0) r[s][k] = Number(r[o][k]); }); });
     }); });
+    /* 19 Dec 2026: citric acid is ALWAYS monohydrate (the factory has no anhydrous; Odoo CTA002). Any recipe still written
+       with anhydrous takes monohydrate instead: WV the same amount (5 kg a batch, as in Odoo), others +9.4% by weight. */
+    if (m.materials.some(function (x) { return x.id === 'citricmono'; })) {
+      var toMono = function (prod, r) { if (!r || !(Number(r.citric) > 0)) return; var f = prod === 'WV' ? 1 : 210.14 / 192.12; r.citricmono = (Number(r.citricmono) || 0) + Number(r.citric) * f; r.citric = 0; };
+      Object.keys(m.recipes || {}).forEach(function (p) { ['SEC-1', 'SEC-2'].forEach(function (s) { toMono(p, (m.recipes[p] || {})[s]); }); });
+      Object.keys(m.variants || {}).forEach(function (p) { Object.keys(m.variants[p] || {}).forEach(function (v) { ['SEC-1', 'SEC-2'].forEach(function (s) { toMono(p, (m.variants[p][v] || {})[s]); }); }); });
+      Object.keys(m.recHist || {}).forEach(function (d) { var h = m.recHist[d]; if (h && typeof h === 'object') Object.keys(h).forEach(function (k) { var x = h[k]; if (x && typeof x === 'object' && !Array.isArray(x)) toMono(String(k).split('|')[0], x); }); });
+    }
     var st = (saved.stock && saved.stock.items) || {};
     Object.keys(st).forEach(function (k) { m.stock[k] = st[k]; });
     m.plan = (saved.plan && saved.plan.days) ? saved.plan : { days: {}, weeks: [] };
