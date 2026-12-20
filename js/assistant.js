@@ -822,10 +822,16 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
     get_loadings: async function (a) {
       if (!window.ATICFinished) await loadScript('js/finished.js?v=ag1');
       var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
-      var L = s.loads.filter(function (x) { return x.date ? inR(x.date, a) : x.status !== 'loaded'; });
+      /* 20 Dec 2026: a loaded truck counts on the day it was LOADED */
+      var L = s.loads.filter(function (x) { var d = x.status === 'loaded' ? (x.loadedOn || x.date) : x.date; return d ? inR(d, a) : x.status !== 'loaded'; });
       /* 15 Dec 2026: open (planned) trucks first with their count, then loaded trucks newest first */
       var P = L.filter(function (x) { return x.status !== 'loaded'; }), D = L.filter(function (x) { return x.status === 'loaded'; }).sort(function (x, y) { return (y.loadedOn || y.date || '') < (x.loadedOn || x.date || '') ? -1 : 1; }); L = P.concat(D);
-      var head = 'OPEN TRUCKS being filled (planned, not loaded yet): ' + P.length + (P.length ? ' = DN ' + P.map(function (x) { return x.dn + ' ' + x.dest; }).join(', ') : '') + '\nLOADED trucks in this period: ' + D.length + '\n';
+      /* 20 Dec 2026: totals worked out here, so the answer never adds them up itself (it got the destinations and the total wrong) */
+      var tot = { n: 0, c: 0, p: 0 }, byD = {}, byDay = {};
+      D.forEach(function (x) { var c = Number(x.cartons) || 0, k = String(x.dest || '–'), d = x.loadedOn || x.date || '–'; tot.n++; tot.c += c; tot.p += Number(x.pallets) || 0; byD[k] = byD[k] || { n: 0, c: 0, dn: [] }; byD[k].n++; byD[k].c += c; byD[k].dn.push(x.dn); byDay[d] = byDay[d] || { n: 0, c: 0 }; byDay[d].n++; byDay[d].c += c; });
+      var fmt = function (v) { return Math.round(v).toLocaleString('en-US'); };
+      var totals = D.length ? 'TOTALS OF LOADED TRUCKS (exact, already added up: copy these numbers, never add them yourself): ' + tot.n + ' trucks, ' + fmt(tot.c) + ' cartons (samples included), ' + tot.p + ' pallets.\nBY DESTINATION: ' + Object.keys(byD).sort().map(function (k) { return k + ' ' + byD[k].n + ' truck' + (byD[k].n > 1 ? 's' : '') + ' ' + fmt(byD[k].c) + ' ctn (DN ' + byD[k].dn.join(', ') + ')'; }).join(' | ') + '\nBY LOADING DAY: ' + Object.keys(byDay).sort().map(function (k) { return k + ' ' + byDay[k].n + ' truck' + (byDay[k].n > 1 ? 's' : '') + ' ' + fmt(byDay[k].c) + ' ctn'; }).join(' | ') + '\n' : '';
+      var head = totals + 'OPEN TRUCKS being filled (planned, not loaded yet): ' + P.length + (P.length ? ' = DN ' + P.map(function (x) { return x.dn + ' ' + x.dest; }).join(', ') : '') + '\nLOADED trucks in this period: ' + D.length + '\n';
       return L.length ? head + cut(L.map(function (x) { return (x.date || 'no date') + ' · DN ' + (x.dn || '–') + ' · ' + x.dest + ' · ' + (x.status === 'loaded' ? 'LOADED on ' + (x.loadedOn || x.date) + (x.planned && x.planned !== x.loadedOn ? ' (was planned for ' + x.planned + ')' : '') : 'PLANNED, not loaded yet' + (x.planned ? ', loading date ' + x.planned : '')) + ' · ' + x.cartons + ' ctn' + (x.pallets ? ' · ' + x.pallets + ' pallets' : '') + ' · ' + x.items; }).join('\n'), 9000) : 'No loadings between those dates.';
     },
     get_lab: async function (a) {

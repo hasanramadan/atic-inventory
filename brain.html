@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b14"></script>
+<script src="js/assistant.js?v=b15"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -295,6 +295,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
   function route(q) {
     var t = [], today = DUBAI(0), y = DUBAI(-1);
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
+    /* 20 Dec 2026: "how many trucks did we load last week" asks about loadings done, not trucks still to send for sales */
+    if (t.indexOf('get_trucks_to_send') >= 0 && /loaded|did we load|we load|shipped|went out|حملنا|حمّلنا/i.test(q) && !/still|pending|remaining|to send|left to|باقي|باقية/i.test(q)) t = t.filter(function (x) { return x !== 'get_trucks_to_send'; });
     if (/lab|مختبر/i.test(q) && /inventor|stock|how many|do we have|left|finished|where is|place|cabinet|item|مخزون|جرد|كم|عنا|موجود/i.test(q) && !/result|test|sample|نتيجة|نتائج|فحص|عينة/i.test(q) && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab_stock');
     if (/lab|مختبر/i.test(q)) { var labT = t.filter(function (x) { return /^get_lab/.test(x); }); if (labT.length) t = labT.concat(t.filter(function (x) { return !/^get_lab/.test(x) && x !== 'get_overview' && x !== 'get_finished_goods'; })); if (t.indexOf('get_lab') < 0 && t.indexOf('get_lab_specs') < 0 && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab'); }
     if (t.indexOf('get_lab_specs') >= 0 && !/lab|test|ph\b|brix|micro|فحص|مختبر|مواصفات/i.test(q)) t = t.filter(function (x) { return x !== 'get_lab_specs'; });
