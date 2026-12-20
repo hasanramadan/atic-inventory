@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b15"></script>
+<script src="js/assistant.js?v=b16"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -254,6 +254,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       (spoken ? '' : 'INTERACTIVE: when it helps, add these blocks (they become live widgets). 2-4 headline numbers: ```kpi\n[{\"label\":\"Loaded today\",\"value\":\"1,681 ctn\",\"note\":\"DN 777\"}]\n``` . Numbers over days/months or a comparison: ```chart\n{\"type\":\"bar\",\"title\":\"Cartons per month\",\"labels\":[\"Oct\",\"Nov\"],\"series\":[{\"name\":\"GM\",\"values\":[1200,1500]}]}\n``` (type bar or line, max 4 series, max 31 labels, numbers only in values). Tables can be sorted by the person.\n') +
       'ACTIONS: you can PREPARE changes, you never save them yourself. WHAT YOU CAN DO (say this when asked what you can do): 1) READ everything (production, plan, warehouse, trucks, lab, receipts, materials, packaging, sales for allowed people). 2) RECEIVE: prepare a packaging receipt (propose_packaging_receipt) or a raw-material receipt, added to the open purchase order when there is one (propose_raw_receipt). 3) WAREHOUSE: give cartons of a lot a destination, with DN and loading date (propose_destination); mark a planned truck as loaded (propose_truck_loaded). 4) CONFIRM: every change is a card; nothing is saved until a person who can edit presses Confirm. For other changes (lab results, production actuals, plans), say you cannot prepare them yet and name the page to use. Tell them to check the card below and press Confirm; do not draw a button or repeat the details as a list, the card shows them. Ask if the item, quantity or date is not clear.\n' +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
+      'PRODUCTION ANSWERS: always show the LOT of every line. When a run has P/E GROUPS with their own LOT, show each lot on its own row with its cartons (e.g. 26350-A 808 ctn and 26350 294 ctn). Use the DAY TOTALS given in the data for totals of cartons and stoppage minutes; never add them yourself. Do not say a plan was met or that the lab found nothing unless that data was read.\n' +
       (L.length ? 'LESSONS people taught you (always follow them):\n' + L.map(function (x) { return '- ' + x.text; }).join('\n') + '\n' : '') +
       '';
   }
@@ -306,12 +307,20 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var dm = q.match(/\b(20\d\d-\d\d-\d\d)\b/); if (dm) day = dm[1];
     var dd = q.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if (dd && !dm) { var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1, yr = new Date().getFullYear(); day = yr + '-' + String(mo).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); }
     var lotm = q.match(/\b(26\d{3}(?:-[12])?)\b/);
+    /* 20 Dec 2026: week and month ranges (week = Sunday to Saturday) */
+    var rng = null, wd = new Date(today + 'T12:00:00Z').getUTCDay();
+    if (!day) {
+      if (/last week|previous week|past week|الأسبوع الماضي|الاسبوع الماضي|الجمعة الماضية/i.test(q)) rng = { from: DUBAI(-wd - 7), to: DUBAI(-wd - 1) };
+      else if (/this week|هالأسبوع|هذا الأسبوع|الاسبوع هذا|هالاسبوع/i.test(q)) rng = { from: DUBAI(-wd), to: today };
+      else if (/last month|previous month|الشهر الماضي/i.test(q)) { var d1 = new Date(today.slice(0, 7) + '-01T12:00:00Z'); d1.setUTCDate(0); rng = { from: d1.toISOString().slice(0, 7) + '-01', to: d1.toISOString().slice(0, 10) }; }
+      else if (/this month|هالشهر|هذا الشهر/i.test(q)) rng = { from: today.slice(0, 7) + '-01', to: today };
+    }
     if (/(full|food|ful|fool|whole) report|complete report|everything about|all (the )?details|تقرير كامل|كل شي|تقرير شامل/i.test(q)) {
       if (/sale|invoice|مبيعات/i.test(q)) return { tools: ['get_sales'], day: day, full: 'sales' };
-      return { tools: ['get_full_report'], day: day, lot: lotm ? lotm[1] : null, full: 'factory' };
+      return { tools: ['get_full_report'], day: day, lot: lotm ? lotm[1] : null, full: 'factory', range: rng };
     }
     var mt = matOf(q); if (mt && !/lab|مختبر/i.test(q)) { t = t.filter(function (x) { return x !== 'get_overview'; }); t.unshift('get_material'); }
-    return { tools: t.slice(0, 2), day: day, mat: mt };
+    return { tools: t.slice(0, 2), day: day, mat: mt, range: rng };
   }
   /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
   var FULLRPT = '', LASTQ = '';
@@ -321,6 +330,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     R.tools = R.tools.filter(allowed); if (LABONLY && !R.tools.length) R.tools = ['get_lab'];
     for (var i = 0; i < R.tools.length; i++) {
       var fn = R.tools[i], args = fn === 'get_material' ? { name: R.mat } : (fn === 'get_sales' || fn === 'get_pending_orders' || fn === 'get_trucks_to_send') ? { question: q } : fn === 'get_full_report' ? (R.lot ? { lot: R.lot } : { date: R.day || new Date(Date.now() - 864e5 + 4 * 3600e3).toISOString().slice(0, 10) }) : {}; if (fn !== 'get_full_report' && R.day && fn !== 'get_packaging' && fn !== 'get_finished_goods' && fn !== 'get_overview' && fn !== 'get_history') { if (fn === 'get_day') args.date = R.day; else { args.from = R.day; args.to = R.day; } }
+      if (!R.day && R.range && !args.from && /^get_(production|loadings|lab|receipts|factory_plan|sales)$/.test(fn)) { args.from = R.range.from; args.to = R.range.to; }
       var lbl = ((TOOLNAME[fn] || [fn])[0]) + (args.from ? ' ' + args.from : args.date ? ' ' + args.date : ''), ts = Date.now(), li = trace('read ' + lbl); window.HOLO.set('tool');
       var r = ''; try { r = await window.ATIC_TOOLS.run(fn, args); } catch (e) { r = 'could not read'; }
       li.className = 'ok'; li.querySelector('i').textContent = '●'; li.querySelector('small').textContent = (Date.now() - ts) + ' ms';
