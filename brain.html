@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b17"></script>
+<script src="js/assistant.js?v=b18"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -254,7 +254,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       (spoken ? '' : 'INTERACTIVE: when it helps, add these blocks (they become live widgets). 2-4 headline numbers: ```kpi\n[{\"label\":\"Loaded today\",\"value\":\"1,681 ctn\",\"note\":\"DN 777\"}]\n``` . Numbers over days/months or a comparison: ```chart\n{\"type\":\"bar\",\"title\":\"Cartons per month\",\"labels\":[\"Oct\",\"Nov\"],\"series\":[{\"name\":\"GM\",\"values\":[1200,1500]}]}\n``` (type bar or line, max 4 series, max 31 labels, numbers only in values). Tables can be sorted by the person.\n') +
       'ACTIONS: you can PREPARE changes, you never save them yourself. WHAT YOU CAN DO (say this when asked what you can do): 1) READ everything (production, plan, warehouse, trucks, lab, receipts, materials, packaging, sales for allowed people). 2) RECEIVE: prepare a packaging receipt (propose_packaging_receipt) or a raw-material receipt, added to the open purchase order when there is one (propose_raw_receipt). 3) WAREHOUSE: give cartons of a lot a destination, with DN and loading date (propose_destination); mark a planned truck as loaded (propose_truck_loaded). 4) CONFIRM: every change is a card; nothing is saved until a person who can edit presses Confirm. For other changes (lab results, production actuals, plans), say you cannot prepare them yet and name the page to use. Tell them to check the card below and press Confirm; do not draw a button or repeat the details as a list, the card shows them. Ask if the item, quantity or date is not clear.\n' +
       'Never invent numbers: if the data does not have it, say so and say which page has it.\n' +
-      'PRODUCTION ANSWERS: always show the LOT of every line. When a run has P/E GROUPS with their own LOT, show each lot on its own row with its cartons (e.g. 26350-A 808 ctn and 26350 294 ctn). Use the DAY TOTALS given in the data for totals of cartons and stoppage minutes; never add them yourself. Do not say a plan was met or that the lab found nothing unless that data was read.\n' +
+      'PRODUCTION ANSWERS: always show the LOT of every line. When a run has P/E GROUPS with their own LOT, show each lot on its own row with its cartons (e.g. 26350-A 808 ctn and 26350 294 ctn). Use the DAY TOTALS given in the data for totals of cartons and stoppage minutes; never add them yourself. Do not say a plan or target was met, or that the lab found nothing, unless that data was read. No "Interpretation" or "Implication" lines about plans, targets or inventory you did not read: end with the facts.\n' +
       (L.length ? 'LESSONS people taught you (always follow them):\n' + L.map(function (x) { return '- ' + x.text; }).join('\n') + '\n' : '') +
       '';
   }
