@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b26"></script>
+<script src="js/assistant.js?v=b27"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -322,6 +322,8 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
       if (/sale|invoice|مبيعات/i.test(q)) return { tools: ['get_sales'], day: day, full: 'sales' };
       return { tools: ['get_full_report'], day: day, lot: lotm ? lotm[1] : null, full: 'factory', range: rng };
     }
+    /* 21 Dec 2026: cartons per batch comes from the production days (the history counts prepared batches, not used ones) */
+    if (/per batch|ctn\/batch|cartons\/batch|boxes per batch|لكل طبخة|بالطبخة/i.test(q)) { t = ['get_production']; if (!day && !rng) rng = { from: DUBAI(-45), to: today }; }
     var mt = matOf(q); if (mt && !/lab|مختبر/i.test(q)) { t = t.filter(function (x) { return x !== 'get_overview'; }); t.unshift('get_material'); }
     return { tools: t.slice(0, 2), day: day, mat: mt, range: rng };
   }

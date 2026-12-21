@@ -833,7 +833,7 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       if (!window.ATICFinished) await loadScript('js/finished.js?v=ag5');
       var s = await window.ATICFinished.summary(A); if (!s) return 'No loadings data.';
       /* 20 Dec 2026: a loaded truck counts on the day it was LOADED */
-      var L = s.loads.filter(function (x) { var d = x.status === 'loaded' ? (x.loadedOn || x.date) : x.date; return d ? inR(d, a) : x.status !== 'loaded'; });
+      var L = s.loads.filter(function (x) { if (x.status !== 'loaded') return true; /* 21 Dec 2026: open trucks are open now, whatever date they were planned for */ var d = x.loadedOn || x.date; return d ? inR(d, a) : false; });
       /* 15 Dec 2026: open (planned) trucks first with their count, then loaded trucks newest first */
       var P = L.filter(function (x) { return x.status !== 'loaded'; }), D = L.filter(function (x) { return x.status === 'loaded'; }).sort(function (x, y) { return (y.loadedOn || y.date || '') < (x.loadedOn || x.date || '') ? -1 : 1; }); L = P.concat(D);
       /* 20 Dec 2026: totals worked out here, so the answer never adds them up itself (it got the destinations and the total wrong) */
