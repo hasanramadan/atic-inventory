@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b31"></script>
+<script src="js/assistant.js?v=b32"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -272,7 +272,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     return null;
   }
   var ROUTES = [
-    [/trucks? (still|left|remaining|pending|to send|to load)|(pending|remaining) trucks?|how many trucks|trucks? (for|of) (sales|client)|trucks? still|كم سيارة|سيارات باقية/i, 'get_trucks_to_send'],
+    [/trucks? (still|left|remaining|pending|to send|to load)|(pending|remaining) trucks?|how many trucks|trucks? (for|of) (sales|client)|trucks? still|كم سيارة|سيارات باقية|شاحنة باقية|شاحنات باقية|كم شاحنة|كم تريلا/i, 'get_trucks_to_send'],
     [/truck|load|lorr|container|shipment|dispatch|deliver|\bdn\b|delivery note|شحن|شحنة|تحميل|حمّل|حملنا|تريلا|كونتينر|سيارة|سيارات/i, 'get_loadings'],
     [/packag|empty carton|label|\bcaps?\b|\blids?\b|bottle|shrink|sleeve|preform|tape|partition|تغليف|كرتون|ليبل|ملصق|غطا|أغطية|قناني|قنينة|علب/i, 'get_packaging'],
     [/limit|spec|standard|range|allowed|acceptable|should be|حد|حدود|مواصفات|المسموح/i, 'get_lab_specs'],

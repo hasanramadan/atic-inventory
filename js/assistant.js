@@ -919,6 +919,8 @@ if (!window.ATIC_ENGINE_EXTRAS && !document.querySelector('script[src*="engine-i
       var cpp = function (p) { var x = D.P[p] || []; return CPP[(FC[x[1]] || '') + String(x[2] || '').replace(/ml$/i, '')] || null; }, cap = function (p) { return /Lemon|Vinegar/.test((D.P[p] || [])[1]) ? 24 : 22; };
       var PN = function (p) { var x = D.P[p] || []; return (x[1] || '') + ' ' + (x[2] || ''); }, cl = String(a.client || '').toLowerCase();
       var qq = String(a.question || '').toLowerCase();
+      /* 21 Dec 2026: client names said in Arabic */
+      [[/عبد ?ال?داود|ابو ?داود|أبو ?داود/, 'abudawood'], [/كويت|بروتين/, 'kuwait'], [/لبنان|فواكه/, 'lebanese'], [/لايفكو|ليفكو|قطر/, 'lifco'], [/الخليج|خليج|جلف/, 'gulf']].forEach(function (m) { if (m[0].test(qq)) qq += ' ' + m[1]; });
       if (!cl && qq) (D.CL || []).forEach(function (c) { var w = String(c[0]).toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x.length > 3 && ['company', 'trading', 'group', 'technical', 'general', 'food', 'style'].indexOf(x) < 0; }); if (w.some(function (x) { return qq.indexOf(x) >= 0; })) cl = cl ? cl + '|' + String(c[0]).toLowerCase() : String(c[0]).toLowerCase(); });
       var by = {}, unk = 0;
       (D.ORD || []).forEach(function (o) {
