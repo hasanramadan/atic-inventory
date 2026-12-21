@@ -131,7 +131,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=202611291100"></script>
 <script src="js/shell.js?v=ui3"></script>
-<script src="js/assistant.js?v=b29"></script>
+<script src="js/assistant.js?v=b30"></script>
 
 <!-- ======================= 1. THE CORE (Jarvis style, light) ======================= -->
 <script>
@@ -277,7 +277,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     [/packag|empty carton|label|\bcaps?\b|\blids?\b|bottle|shrink|sleeve|preform|tape|partition|تغليف|كرتون|ليبل|ملصق|غطا|أغطية|قناني|قنينة|علب/i, 'get_packaging'],
     [/limit|spec|standard|range|allowed|acceptable|should be|حد|حدود|مواصفات|المسموح/i, 'get_lab_specs'],
     [/reagent|chemical|media|glassware|apparatus|equipment|instrument|meter|balance|incubator|oven|autoclave|pipett|beaker|flask|burette|cylinder|bottle of|expired|expir|hazard|lab stock|lab inventory|lab item|in the lab do we|do we have in the lab|كواشف|مواد المختبر|مخزون المختبر|جرد المختبر|أجهزة|جهاز|زجاجيات|منتهي/i, 'get_lab_stock'],
-    [/lab|test|brix|ph\b|micro|e\.? ?coli|sample|quality|qc|مختبر|فحص|عينة|عينات|جودة/i, 'get_lab'],
+    [/\blab\b|test|brix|ph\b|micro|e\.? ?coli|sample|quality|qc|مختبر|فحص|عينة|عينات|جودة/i, 'get_lab'],
     [/plan|schedule|tomorrow|next week|خطة|بكرا|الأسبوع الجاي/i, 'get_factory_plan'],
     [/finished|warehouse|stock of (gm|rw|bw|ls|wv)|expiry|lot\b|مستودع|بضاعة جاهزة|انتهاء/i, 'get_finished_goods'],
     [/stoppage|stopped|downtime|breakdown|توقف|توقفات|عطل/i, 'get_production'],
@@ -299,9 +299,9 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     ROUTES.forEach(function (r) { if (r[0].test(q) && t.indexOf(r[1]) < 0) t.push(r[1]); });
     /* 20 Dec 2026: "how many trucks did we load last week" asks about loadings done, not trucks still to send for sales */
     if (t.indexOf('get_trucks_to_send') >= 0 && /loaded|did we load|we load|shipped|went out|حملنا|حمّلنا/i.test(q) && !/still|pending|remaining|to send|left to|باقي|باقية/i.test(q)) t = t.filter(function (x) { return x !== 'get_trucks_to_send'; });
-    if (/lab|مختبر/i.test(q) && /inventor|stock|how many|do we have|left|finished|where is|place|cabinet|item|مخزون|جرد|كم|عنا|موجود/i.test(q) && !/result|test|sample|نتيجة|نتائج|فحص|عينة/i.test(q) && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab_stock');
-    if (/lab|مختبر/i.test(q)) { var labT = t.filter(function (x) { return /^get_lab/.test(x); }); if (labT.length) t = labT.concat(t.filter(function (x) { return !/^get_lab/.test(x) && x !== 'get_overview' && x !== 'get_finished_goods'; })); if (t.indexOf('get_lab') < 0 && t.indexOf('get_lab_specs') < 0 && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab'); }
-    if (t.indexOf('get_lab_specs') >= 0 && !/lab|test|ph\b|brix|micro|فحص|مختبر|مواصفات/i.test(q)) t = t.filter(function (x) { return x !== 'get_lab_specs'; });
+    if (/\blab\b|مختبر/i.test(q) && /inventor|stock|how many|do we have|left|finished|where is|place|cabinet|item|مخزون|جرد|كم|عنا|موجود/i.test(q) && !/result|test|sample|نتيجة|نتائج|فحص|عينة/i.test(q) && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab_stock');
+    if (/\blab\b|مختبر/i.test(q)) { var labT = t.filter(function (x) { return /^get_lab/.test(x); }); if (labT.length) t = labT.concat(t.filter(function (x) { return !/^get_lab/.test(x) && x !== 'get_overview' && x !== 'get_finished_goods'; })); if (t.indexOf('get_lab') < 0 && t.indexOf('get_lab_specs') < 0 && t.indexOf('get_lab_stock') < 0) t.unshift('get_lab'); }
+    if (t.indexOf('get_lab_specs') >= 0 && !/\blab\b|test|ph\b|brix|micro|فحص|مختبر|مواصفات/i.test(q)) t = t.filter(function (x) { return x !== 'get_lab_specs'; });
     if (/short|shortage|نقص|ناقص/i.test(q) && /packag|تغليف|pack\b/i.test(q)) { t = t.filter(function (x) { return x !== 'get_packaging' && x !== 'get_overview'; }); t.unshift('get_packaging'); }
     var day = /today|اليوم|هلق|now\b/i.test(q) ? today : /yesterday|مبارح|امبارح|البارحة/i.test(q) ? y : null;
     if (!day) day = dayName(q);
@@ -309,7 +309,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     var dd = q.match(/\b(\d{1,2})\s*(?:th|st|nd|rd)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i); if (dd && !dm) { var mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(dd[2].toLowerCase().slice(0, 3)) / 3 + 1, yr = new Date().getFullYear(); day = yr + '-' + String(mo).padStart(2, '0') + '-' + String(dd[1]).padStart(2, '0'); }
     var lotm = q.match(/\b(26\d{3}(?:-[12AQaq])?)(?![\w-])/);
     /* 21 Dec 2026: a question about one lot reads that lot's full story (production, materials, which trucks took it) */
-    if (lotm && !/(full|food|ful|fool|whole) report|تقرير كامل/i.test(q) && !/lab|test|مختبر|فحص/i.test(q)) return { tools: ['get_full_report'], day: null, lot: lotm[1].toUpperCase(), full: 'factory' };
+    if (lotm && !/(full|food|ful|fool|whole) report|تقرير كامل/i.test(q) && !/\blab\b|test|مختبر|فحص/i.test(q)) return { tools: ['get_full_report'], day: null, lot: lotm[1].toUpperCase(), full: 'factory' };
     /* 20 Dec 2026: week and month ranges (week = Sunday to Saturday) */
     var rng = null, wd = new Date(today + 'T12:00:00Z').getUTCDay();
     if (!day) {
@@ -325,7 +325,7 @@ main{padding-block:18px 18px!important;height:100vh;overflow:hidden}
     /* 21 Dec 2026: cartons per batch comes from the production days (the history counts prepared batches, not used ones) */
     if (/per batch|ctn\/batch|cartons\/batch|boxes per batch|لكل طبخة|بالطبخة/i.test(q)) { t = ['get_production']; if (!day && !rng) rng = { from: DUBAI(-45), to: today }; }
     var mt = matOf(q); if (mt === 'uae' && /truck|\bdn\b|load|container|ship|شاحنة|تحميل|سيارة/i.test(q)) mt = null;
-    if (mt && !/lab|مختبر/i.test(q)) { t = t.filter(function (x) { return x !== 'get_overview'; }); t.unshift('get_material'); }
+    if (mt && !/\blab\b|مختبر/i.test(q)) { t = t.filter(function (x) { return x !== 'get_overview'; }); t.unshift('get_material'); }
     return { tools: t.slice(0, 2), day: day, mat: mt, range: rng };
   }
   /* she reads the routed data BEFORE asking the AI: one round less, fewer tokens */
