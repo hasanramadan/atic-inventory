@@ -426,18 +426,24 @@
     $$('[data-lopen]').forEach(function (b) { b.onclick = function () { S.load = b.dataset.lopen; render(); }; });
     $$('[data-lclose]').forEach(function (b) { b.onclick = function () { S.load = null; render(); }; });
     $$('[data-all]').forEach(function (b) { b.onclick = function () { var i = $('[data-q="' + b.dataset.all + '"]'); i.value = i.max; }; });
+    /* 21 Dec 2026: lots put on a truck from "Loads & containers" also get the truck as their destination (DN 792 showed full while its lots looked free) */
+    function syncAlloc(ld) { if (!ld || !ld.dn || !ld.dest || ld.status === 'loaded') return; F.alloc = F.alloc || {}; var want = {};
+      (ld.picks || []).forEach(function (p) { if (!p.sample && p.qty > 0) want[p.line] = (want[p.line] || 0) + Number(p.qty); });
+      Object.keys(F.alloc).forEach(function (lid) { F.alloc[lid] = (F.alloc[lid] || []).filter(function (x) { return !(x.dn && tkey(x.dest, x.dn) === tkey(ld.dest, ld.dn) && !want[lid]); }); if (!F.alloc[lid].length) delete F.alloc[lid]; });
+      Object.keys(want).forEach(function (lid) { var a = (F.alloc[lid] = F.alloc[lid] || []), mine = a.filter(function (x) { return x.dn && tkey(x.dest, x.dn) === tkey(ld.dest, ld.dn); });
+        if (mine.length) { mine[0].qty = want[lid]; mine.slice(1).forEach(function (x) { a.splice(a.indexOf(x), 1); }); } else a.push({ at: new Date().toISOString(), by: who(), dn: ld.dn, qty: want[lid], dest: ld.dest, note: 'truck DN ' + ld.dn, loadDate: null }); }); }
     if ($('#pAdd')) $('#pAdd').onclick = function () {
       var ld = ldOf(this.dataset.ld), L = lines(), add = [], bad = '';
       $$('[data-q]').forEach(function (i) { var q = Number(i.value); if (!(q > 0)) return; var l = L.filter(function (x) { return x.id === i.dataset.q; })[0]; if (!l) return; if (q > l.left - l.planned) { bad = 'Lot ' + l.lot + ' has only ' + n(l.left - l.planned) + ' cartons free'; return; } add.push({ line: l.id, qty: q }); });
-      if (bad) { A.toast(bad); return; } if (!add.length) { A.toast('Type the cartons next to a lot'); return; } ld.picks = ld.picks.concat(add); save();
+      if (bad) { A.toast(bad); return; } if (!add.length) { A.toast('Type the cartons next to a lot'); return; } ld.picks = ld.picks.concat(add); syncAlloc(ld); save();
     };
     $$('[data-fill]').forEach(function (b) { b.onclick = function () {
       var ld = ldOf(S.load), L = lines(), k = b.dataset.fill, I = loadInfo(ld, L), need = Math.floor((I.cap - I.pal) * cpp(k) + 1e-6);
       if (need <= 0) { A.toast('The load is already full'); return; }
       L.filter(function (l) { return l.k === k && l.left - l.planned > 0 && (!l.alloc.length || !ld.dest || l.alloc.some(function (x) { return x.dest.toLowerCase() === ld.dest.toLowerCase(); })); }).sort(byAge).forEach(function (l) { if (need <= 0) return; var q = Math.min(need, l.left - l.planned); ld.picks.push({ line: l.id, qty: q }); need -= q; });
-      save();
+      syncAlloc(ld); save();
     }; });
-    $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); save(); }; });
+    $$('[data-pdel]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pdel.split('|'), ld = ldOf(p[0]); ld.picks.splice(+p[1], 1); syncAlloc(ld); save(); }; });
     $$('[data-aload]').forEach(function (b) { b.onclick = function () { var al = allLoads(lines()).filter(function (x) { return x.id === b.dataset.aload; })[0]; if (!al) return; var d = prompt('Loaded on which day? (YYYY-MM-DD)\nThe samples you set on the truck leave the stock with it.', al.date || TODAY); if (!d) return; F.loads = (F.loads || []).concat([{ id: 'L' + Date.now().toString(36), dest: al.dest, dn: al.dn, date: al.date, pallets: al.pallets, picks: withSamples(al.picks, al), status: 'loaded', loadedOn: d, loadedBy: who(), at: new Date().toISOString(), fromDn: true }]); save(); }; });
     function truckOf(id) { return allLoads(lines()).filter(function (x) { return x.id === id; })[0]; }
     function allocsOn(t) { var out = []; Object.keys(F.alloc || {}).forEach(function (lid) { (F.alloc[lid] || []).forEach(function (x, i) { if (x.dn && tkey(x.dest, x.dn) === tkey(t.dest, t.dn)) out.push({ lid: lid, i: i, x: x }); }); }); return out; }
