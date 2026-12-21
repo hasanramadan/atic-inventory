@@ -658,7 +658,7 @@
       return {
         countDate: F.asOf,
         stock: L.filter(function (l) { return l.left > 0; }).map(function (l) { return { item: shortName(l.k), lot: l.lot || '', cartons: Math.round(l.left), prod: l.prod || '', exp: l.exp || '', destinations: l.alloc.map(function (x) { return (x.dest || '') + (x.dn ? ' DN ' + x.dn : '') + ' ' + (x.qty || 0) + ' ctn'; }).join('; ') }; }),
-        loads: allLoads(L).map(function (x) { var t = 0; (x.picks || []).forEach(function (q) { t += q.qty || 0; }); return { dn: x.dn || '', dest: x.dest || '', date: (x.status === 'loaded' ? (x.loadedOn || x.date) : x.date) || '', planned: x.date || '', loadedOn: x.loadedOn || '', status: x.status || '', cartons: t, pallets: x.pallets || '', items: (x.picks || []).map(function (q) { return name(q.line) + ' ' + q.qty; }).join('; ') }; })
+        loads: allLoads(L).map(function (x) { var t = 0; (x.picks || []).forEach(function (q) { t += q.qty || 0; }); return { dn: x.dn || '', dest: x.dest || '', date: (x.status === 'loaded' ? (x.loadedOn || x.date) : x.date) || '', planned: x.date || '', loadedOn: x.loadedOn || '', status: x.status || '', by: byOf(x), loadedBy: x.loadedBy ? String(x.loadedBy).split(' ')[0] : '', cartons: t, pallets: x.pallets || '', items: (x.picks || []).map(function (q) { return name(q.line) + ' ' + q.qty; }).join('; ') }; })
       };
     },
     /* for ATIC actions (13 Dec 2026): find lots, and give cartons of one lot a destination (called only after a person presses Confirm) */
