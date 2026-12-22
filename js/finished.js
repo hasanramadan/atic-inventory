@@ -314,9 +314,12 @@
     /* 16 Dec 2026: production lot ids contain "|" (p2026-12-13_S2|GM|750ml); only old item keys like "GM|750ml" are skipped */
     Object.keys(own).forEach(function (id) { if (!isOldKey(id) && id.indexOf('__') !== 0 && Number(own[id]) > 0) out[id] = Number(own[id]); });
     /* every truck takes 1 sample carton from its newest lot, on top of its cartons, unless samples were set or cleared by hand */
+    /* 22 Dec 2026: trucks inside Oman (Gulf Technical and other local clients) never take a sample */
+    if (isOman(ld && ld.dest)) return out;
     if (!Object.keys(out).length && !own.__none) { var last = newestLine(picks || (ld && ld.picks) || []); if (last) out[last] = 1; }
     return out;
   }
+  function isOman(d) { return /^(gulf|oman|muscat|local)/i.test(String(d || '').trim()) || /gulf tech/i.test(String(d || '')); }
   function isOldKey(id) { return id.indexOf('|') >= 0 && !/^p\d{4}-\d\d-\d\d_/.test(id); }
   function newestLine(picks) {
     var best = null, bd = '';
